@@ -188,8 +188,31 @@ define([
        * so filling the pop-up enables the button for somebody with no
        * account.
        */
+      /**
+       * ===============================================================
+       * AND PICKUP NEEDS A LOCATION TO COLLECT FROM
+       * ===============================================================
+       * Choosing the `استلام من الفرع` segment selects the branch
+       * carrier straight away (see js/view/delivery-mode.js), which is
+       * what makes the totals recalculate the moment the shopper moves
+       * to it. So `quote.shippingMethod()` is truthy on a pickup
+       * segment from the first click — before any branch or depot has
+       * been picked — and this branch used to return true on the
+       * strength of it.
+       *
+       * The CTA was therefore live over an incomplete step, and
+       * pressing it reached the server, which is the only layer that
+       * knows no location was sent: `ApplyPickupLocation` answers
+       * "برجاء اختيار مكان الاستلام قبل المتابعة". Correct, and far too
+       * late — the button should not have invited the press.
+       *
+       * `currentLocationId()` is the same value the payload carries and
+       * is already scoped to the segment on screen (a branch id does
+       * not count as a depot choice), so the button and the request
+       * cannot disagree about whether a location was chosen.
+       */
       if (deliveryMode.isPickup()) {
-        return true;
+        return deliveryMode.currentLocationId() !== null;
       }
 
       return addressList().length > 0;

@@ -1168,6 +1168,38 @@ button.spartrak-checkout-progress__marker {
 }
 
 // ---------------------------------------------------------------------------
+// THE METHOD FORM IS A WRAPPER, NOT A BOX — IT TAKES UP NO ROOM OF ITS OWN
+// ---------------------------------------------------------------------------
+// `#co-shipping-method-form` exists to carry `setShippingInformation`, and on
+// the pickup segments that is ALL it carries: the heading and the cards are
+// behind `spartrakShowDeliveryMethods()`, the `Next` button is displayed none
+// and the error strip is conditional, so the form is an empty element sitting
+// between the segments and the location list.
+//
+// Porto gives it a box anyway, at max-width @screen__s:
+//
+//     .opc-wrapper .methods-shipping  margin  20px -15px 15px
+//                                     padding 20px 15px
+//
+// which is 40px of vertical padding plus 35 of margin around nothing — dead
+// space on the branch and depot segments, and on the delivery segment an inset
+// that pushes the cards inside the column gutter Figma draws them at
+// (683:16009 runs to the column's own edges).
+//
+// Zeroed rather than tuned: the spacing on both sides of this form is stated
+// by the blocks that own it — `.spartrak-delivery-modes` above and
+// `li.checkout-shipping-address` below — and an empty element that contributes
+// nothing is what lets those two meet at the 32 (20 on mobile) they specify.
+//
+// (0,3,0) against Porto's (0,2,0), so it holds wherever the two stylesheets
+// land relative to each other, and unscoped by width because the rule it
+// answers is a mobile one while the emptiness is true at every width.
+.checkout-index-index .opc-wrapper .methods-shipping {
+  margin: 0;
+  padding: 0;
+}
+
+// ---------------------------------------------------------------------------
 // THE STEP LIST ITSELF
 // ---------------------------------------------------------------------------
 // `<ol class="opc">` is core's. Porto gives every `ol > li` in this theme a
@@ -1192,12 +1224,22 @@ button.spartrak-checkout-progress__marker {
   }
 }
 
-// The class is on both the <li> and a <div> inside it, so the element type is
-// named — without it the gap would be applied twice, once nested inside the
-// other. The payment step is deliberately NOT listed: it is the only step
-// visible on its own screen, so its distance from the top is the column's
-// padding and nothing else.
-.checkout-index-index li.checkout-shipping-method {
+// ON THE ADDRESS STEP, WHICH IS THE SECOND ONE. The gap measured above is the
+// one between 549:26260 and 549:26266 — shipping TYPE and shipping ADDRESS, in
+// that order — and the two `<li>` are now emitted in that order too (see
+// Magento_Checkout/web/template/shipping.html). It used to sit on the method
+// step, which read the same 32 off the same pair of frames and then applied it
+// to whichever step happened to be second in core's markup.
+//
+// The method step gets nothing: it leads the column now, so its distance from
+// the top is the column's padding and nothing else — the same reason the
+// payment step is not listed here either.
+//
+// The element type is named because the step classes are Porto's as well as
+// core's, and the method step carries its own on a <div> inside the <li> too —
+// naming `li` keeps a gap like this one from ever being applied twice, once
+// nested inside the other.
+.checkout-index-index li.checkout-shipping-address {
   margin-block-start: 32px;
 }
 
@@ -2112,11 +2154,17 @@ button.spartrak-checkout-progress__marker {
 // SHIPPING ADDRESS BOOK — Figma 549:26266
 // ===========================================================================
 
+// No top margin of its own. The 32px that separates this container from the
+// `وسيلة الشحن` block above it is the gap BETWEEN THE TWO STEPS, and it is
+// stated once, on `li.checkout-shipping-address` — which also spaces the
+// pickup lists that stand here on the branch and depot segments. A second
+// copy here would collapse through `.step-content` and land against the
+// `عنوان الشحن` heading instead, pushing the heading away from the section it
+// heads.
 .spartrak-address-book {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  margin-block-start: 32px;
 }
 
 .spartrak-address-book__header {
@@ -2836,8 +2884,34 @@ button.spartrak-checkout-progress__marker {
     gap: 16px;
   }
 
-  // The street textarea and the governorate select run the full width.
-  #shipping-new-address-form .field[name$=".street"],
+  // -------------------------------------------------------------------------
+  // THE STREET TEXTAREA AND THE GOVERNORATE SELECT RUN THE FULL WIDTH
+  // -------------------------------------------------------------------------
+  // 557:10340 (`المحافظة`) and 721:29509 (`تفاصيل العنوان`) are both 752 wide
+  // in a 752 row; the four name and phone fields are the 368 halves.
+  //
+  // THE TWO ARE REACHED DIFFERENTLY, AND THAT IS NOT A STYLE CHOICE — they are
+  // two different templates.
+  //
+  //   region_id  is a plain field, rendered by `ui/form/field`, which writes
+  //              `attr: {'name': element.dataScope}` on its wrapper. So the
+  //              attribute selector is the only handle it has.
+  //
+  //   street     is a GROUP, rendered by `ui/group/group`:
+  //
+  //                  <fieldset class="field" data-bind="css: additionalClasses">
+  //
+  //              — no `name` attribute anywhere on it. It carries the class
+  //              `street` instead, from the `additionalClasses` that
+  //              AttributeMerger::getMultilineFieldConfig() sets to the
+  //              attribute code.
+  //
+  // REPORTED DEFECT: this block named `[name$=".street"]`, which matches
+  // nothing, so `تفاصيل العنوان` stayed a half-width grid cell beside the
+  // phone row instead of spanning the form. The same file was already reaching
+  // this element correctly as `.field.street` twenty lines below, which is how
+  // one selector could be wrong while the other worked.
+  #shipping-new-address-form .field.street,
   #shipping-new-address-form .field[name$=".region_id"] {
     grid-column: 1 / -1;
   }
@@ -3795,9 +3869,10 @@ button.spartrak-checkout-progress__marker {
   }
 
   // 683:16007 ends at y=348 and 683:15821 starts at y=368: the sections sit
-  // 20 apart on mobile where the desktop leaves 32.
-  .checkout-index-index li.checkout-shipping-method,
-  .spartrak-address-book {
+  // 20 apart on mobile where the desktop leaves 32 — and in the same order,
+  // methods then addresses, which is why this is the ADDRESS step here as it
+  // is on desktop.
+  .checkout-index-index li.checkout-shipping-address {
     margin-block-start: 20px;
   }
 

@@ -443,11 +443,41 @@ class AddressFormLayout
                  *
                  * `Magento_Ui/js/form/element/textarea` is `abstract` plus
                  * exactly the three defaults the template wants — cols, rows and
-                 * that same elementTmpl. Naming the component supplies all
-                 * three, so there is no list of properties here to keep in step
-                 * with a template this module does not own.
+                 * that same elementTmpl — so there is no list of properties here
+                 * to keep in step with a template this module does not own.
+                 *
+                 * ===========================================================
+                 * AND THE TEMPLATE IS NAMED AS WELL, BECAUSE A DEFAULT CANNOT
+                 * WIN AGAINST A VALUE THE LAYOUT ALREADY STATES
+                 * ===========================================================
+                 * REPORTED DEFECT: the dialog drew `تفاصيل العنوان` as a
+                 * one-line input, where Figma 721:29511 draws a 120px-tall box.
+                 *
+                 * Naming the component alone was not enough, and the comment
+                 * above used to claim it was. A component's `defaults` are its
+                 * FALLBACK; anything the jsLayout node states for the same key
+                 * is applied over them — and AttributeMerger::
+                 * getMultilineFieldConfig() states this one for every street
+                 * line it builds:
+                 *
+                 *     'config' => [
+                 *         'customScope' => $dataScopePrefix,
+                 *         'template'    => 'ui/form/field',
+                 *         'elementTmpl' => 'ui/form/element/input',
+                 *     ]
+                 *
+                 * So the line was a textarea COMPONENT rendering core's INPUT
+                 * template — which is also why the defect was invisible to the
+                 * eye that only checked the component: `cols` and `rows` were
+                 * present and correct, and nothing was there to read them.
+                 *
+                 * Overwriting the key core wrote is the whole fix. The
+                 * component stays because `ui/form/element/textarea` binds
+                 * `cols` and `rows`, which `abstract` does not have — see the
+                 * throw documented below.
                  */
                 $line['component'] = 'Magento_Ui/js/form/element/textarea';
+                $line['config']['elementTmpl'] = 'ui/form/element/textarea';
                 // Figma 721:29511 draws a 120px-tall box; the width is the
                 // grid's, so `cols` is left at the component's own default.
                 $line['config']['rows'] = 4;

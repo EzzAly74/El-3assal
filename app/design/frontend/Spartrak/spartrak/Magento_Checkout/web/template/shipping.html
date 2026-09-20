@@ -8,12 +8,37 @@
  * bodies rather than three screens.
  *
  * ===========================================================================
+ * THE TWO STEPS ARE IN FIGMA'S ORDER, WHICH IS NOT CORE'S
+ * ===========================================================================
+ * Core prints the shipping ADDRESS step first and the shipping METHOD step
+ * under it. Figma's step column (549:26258) reads the other way, and says so
+ * with coordinates rather than impression — on desktop:
+ *
+ *   551:4510   "Segements"                   y=48,  ends 92
+ *   549:26260  "Shipping type container"     y=124  ("وسيلة الشحن" + the cards)
+ *   549:26266  "Shipping address container"  y=306  (the header + the list)
+ *
+ * and the mobile frames do the same (683:16009 ends at y=348, 683:15821 opens
+ * at y=368). So the two `<li>` are emitted in that order here.
+ *
+ * SWAPPED IN THE MARKUP, NOT TURNED AROUND IN CSS. `order` on a flex column
+ * would move the boxes and leave the tab order and the screen-reader reading
+ * order in core's sequence — announcing an address book before the choice that
+ * governs whether it is even shown (CLAUDE.md §15). It also costs a rule; this
+ * costs none.
+ *
+ * NOTHING INSIDE EITHER `<li>` MOVED WITH THEM except the segments, which have
+ * to lead the column and therefore travel with whichever step is now first.
+ * They belong to that one on their own merits: they are the step's
+ * `role="radiogroup"` for `طريقة الاستلام`, which is a delivery-method choice.
+ *
+ * ===========================================================================
  * WHAT IS ADDED TO CORE'S TEMPLATE, AND WHAT IS UNTOUCHED
  * ===========================================================================
  * Added, in three places only:
  *
  *   1. the `spartrak-delivery-mode` region, above everything — Figma puts the
- *      segments at y=48, before the address container at y=124;
+ *      segments at y=48, before the shipping-type container at y=124;
  *   2. an `if` around the address block, so branch and depot replace the
  *      address book rather than appearing beneath it (inspected, not assumed:
  *      554:13119's "Shipping address container" holds branch rows and no form
@@ -71,12 +96,75 @@
  * `spartrakMode` is added to this component by js/view/shipping-mixin.js.
  */
 -->
+<!--Shipping method template-->
+<li id="opc-shipping_method" class="checkout-shipping-method" data-bind="fadeVisible: visible(), blockLoader: isLoading"
+    role="presentation">
+    <div class="checkout-shipping-method">
+        <!-- Figma 551:4510 — the segmented control, above everything. -->
+        <each args="getRegion('spartrak-delivery-mode')" render=""></each>
+
+        <!--
+          ===================================================================
+          THE HEADING AND ITS CARDS ASK ONE QUESTION, IN ONE PLACE
+          ===================================================================
+          `spartrakShowDeliveryMethods()` is the whole condition — is this the
+          delivery segment, is there an address to ship to, and is there a rate
+          to draw a card for. Its three parts, and the reported defect behind
+          the second, are written out in js/view/shipping-mixin.js.
+
+          The heading and the card list below used to carry two DIFFERENT
+          subsets of it, which is how they came to disagree on screen. Both now
+          read the same computed.
+
+          THE CONDITION WRAPS THE TITLE AND THE LIST ONLY.
+          `#co-shipping-method-form` and its `setShippingInformation` submit
+          stay outside it and stay mounted, because the pickup flows advance
+          the checkout through that same form — they change what is selected,
+          never how it is submitted.
+        -->
+        <!-- ko if: spartrakShowDeliveryMethods() -->
+        <div class="step-title" translate="'Shipping Methods'" data-role="title"></div>
+        <!-- /ko -->
+
+        <each args="getRegion('before-shipping-method-form')" render=""></each>
+
+        <div id="checkout-step-shipping_method" class="step-content" data-role="content" role="tabpanel"
+            aria-hidden="false">
+            <form id="co-shipping-method-form" class="form methods-shipping" if="rates().length"
+                submit="setShippingInformation" novalidate="novalidate">
+
+                <!--
+                  Same condition as the heading above, deliberately — see the
+                  note there. The form around this list, and its submit, stay
+                  exactly where they were.
+                -->
+                <!-- ko if: spartrakShowDeliveryMethods() -->
+                <render args="shippingMethodListTemplate"></render>
+                <!-- /ko -->
+
+                <div id="onepage-checkout-shipping-method-additional-load">
+                    <each args="getRegion('shippingAdditional')" render=""></each>
+                </div>
+                <div role="alert" if="errorValidationMessage().length" class="message notice">
+                    <span text="errorValidationMessage()"></span>
+                </div>
+                <div class="actions-toolbar" id="shipping-method-buttons-container">
+                    <div class="primary">
+                        <button data-role="opc-continue" type="submit" class="button action continue primary">
+                            <span translate="'Next'"></span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+            <div class="no-quotes-block" ifnot="rates().length > 0"
+                translate="'Sorry, no quotes are available for this order at this time'"></div>
+        </div>
+    </div>
+</li>
+
 <li id="shipping" class="checkout-shipping-address" data-bind="fadeVisible: visible()">
     <div class="step-title" translate="'Shipping Address'" data-role="title"></div>
     <div id="checkout-step-shipping" class="step-content" data-role="content">
-
-        <!-- Figma 554:13250 — the segmented control, above everything. -->
-        <each args="getRegion('spartrak-delivery-mode')" render=""></each>
 
         <each if="!quoteIsVirtual" args="getRegion('customer-email')" render=""></each>
 
@@ -155,68 +243,5 @@
 
         <!-- Figma 554:13119 / 554:13750 — branch and depot replace the above. -->
         <each args="getRegion('spartrak-pickup-locations')" render=""></each>
-    </div>
-</li>
-
-<!--Shipping method template-->
-<li id="opc-shipping_method" class="checkout-shipping-method" data-bind="fadeVisible: visible(), blockLoader: isLoading"
-    role="presentation">
-    <div class="checkout-shipping-method">
-        <!--
-          ===================================================================
-          THE HEADING AND ITS CARDS ASK ONE QUESTION, IN ONE PLACE
-          ===================================================================
-          `spartrakShowDeliveryMethods()` is the whole condition — is this the
-          delivery segment, is there an address to ship to, and is there a rate
-          to draw a card for. Its three parts, and the reported defect behind
-          the second, are written out in js/view/shipping-mixin.js.
-
-          The heading and the card list below used to carry two DIFFERENT
-          subsets of it, which is how they came to disagree on screen. Both now
-          read the same computed.
-
-          THE CONDITION WRAPS THE TITLE AND THE LIST ONLY.
-          `#co-shipping-method-form` and its `setShippingInformation` submit
-          stay outside it and stay mounted, because the pickup flows advance
-          the checkout through that same form — they change what is selected,
-          never how it is submitted.
-        -->
-        <!-- ko if: spartrakShowDeliveryMethods() -->
-        <div class="step-title" translate="'Shipping Methods'" data-role="title"></div>
-        <!-- /ko -->
-
-        <each args="getRegion('before-shipping-method-form')" render=""></each>
-
-        <div id="checkout-step-shipping_method" class="step-content" data-role="content" role="tabpanel"
-            aria-hidden="false">
-            <form id="co-shipping-method-form" class="form methods-shipping" if="rates().length"
-                submit="setShippingInformation" novalidate="novalidate">
-
-                <!--
-                  Same condition as the heading above, deliberately — see the
-                  note there. The form around this list, and its submit, stay
-                  exactly where they were.
-                -->
-                <!-- ko if: spartrakShowDeliveryMethods() -->
-                <render args="shippingMethodListTemplate"></render>
-                <!-- /ko -->
-
-                <div id="onepage-checkout-shipping-method-additional-load">
-                    <each args="getRegion('shippingAdditional')" render=""></each>
-                </div>
-                <div role="alert" if="errorValidationMessage().length" class="message notice">
-                    <span text="errorValidationMessage()"></span>
-                </div>
-                <div class="actions-toolbar" id="shipping-method-buttons-container">
-                    <div class="primary">
-                        <button data-role="opc-continue" type="submit" class="button action continue primary">
-                            <span translate="'Next'"></span>
-                        </button>
-                    </div>
-                </div>
-            </form>
-            <div class="no-quotes-block" ifnot="rates().length > 0"
-                translate="'Sorry, no quotes are available for this order at this time'"></div>
-        </div>
     </div>
 </li>

@@ -156,6 +156,7 @@
 "Shipping charges","مصاريف الشحن"
 "Order grand total","المجموع الكلي"
 "Shipping Methods","وسيلة الشحن"
+"The shipping method is missing. Select the shipping method and try again.","برجاء اختيار وسيلة الشحن قبل المتابعة."
 "Ship Here","الشحن إلى هنا"
 "Ship To:","الشحن إلى:"
 "Shipping Method:","طريقة الشحن:"

@@ -155,6 +155,51 @@ define([
             this.modes.subscribe(this.spartrakEnsureModeIsOffered, this);
             this.spartrakEnsureModeIsOffered(this.modes());
 
+            /**
+             * ===============================================================
+             * AND THE SELECTED RATE HAS TO BELONG TO THE SEGMENT ON SCREEN
+             * ===============================================================
+             * REPORTED DEFECT: a shopper on `الشحن` with no `وسيلة الشحن` card
+             * selected pressed `المتابعة الي الدفع` and was answered
+             * "برجاء اختيار مكان الاستلام قبل المتابعة" — the PICKUP message,
+             * on the delivery segment, where there is no pickup location to
+             * choose.
+             *
+             * The CTA is disabled while `quote.shippingMethod()` is empty (see
+             * js/view/place-order.js), so for it to have been pressable at all
+             * a method WAS selected — a pickup carrier's, while the segmented
+             * control read `الشحن`. The client then validated the submission
+             * against the delivery rules, which ask only that SOME method is
+             * chosen, and the server rejected it as the pickup order its
+             * carrier code said it was.
+             *
+             * The two come apart because they are restored from different
+             * places. `selectedMode` is seeded from the pickup location the
+             * QUOTE carries (see js/model/delivery-mode.js), while the method
+             * is restored by core's own checkout-data-resolver, which reaches
+             * for `checkoutData.getSelectedShippingRate()` — a localStorage
+             * entry that survives the reload and that glancing at a pickup
+             * segment is enough to write. No location was ever chosen, so the
+             * quote carries none, so the segment says delivery while the rate
+             * says branch.
+             *
+             * A rate whose carrier belongs to another mode is not this
+             * segment's selection, so it is dropped — both from the quote and
+             * from the stored entry, or core's resolver would simply put it
+             * back on the next rate refresh. The shopper is then left in the
+             * state the design draws for "nothing chosen yet": the CTA
+             * disabled (Figma 552:11748) and no card selected, instead of a
+             * live button that submits an order the server will refuse.
+             *
+             * ON THE METHOD, NOT ON THE MODE. `selectMode()` below already
+             * ends by putting the segment's own rate on the quote, so a
+             * segment change reconciles itself; what this covers is the rate
+             * changing UNDER a segment that did not change, which is exactly
+             * the asynchronous restore above.
+             */
+            quote.shippingMethod.subscribe(this.spartrakReconcileRateWithMode, this);
+            this.spartrakReconcileRateWithMode(quote.shippingMethod());
+
             return this;
         },
 
@@ -187,6 +232,48 @@ define([
             if (offered.indexOf(deliveryMode.selectedMode()) === -1) {
                 this.selectMode(modes[0]);
             }
+        },
+
+        /**
+         * Drops a selected rate that belongs to a different segment.
+         *
+         * The reasoning is in initialize(), where this is subscribed. Two
+         * outcomes, and the first is the narrow one:
+         *
+         *   a PICKUP segment whose location the shopper has already chosen
+         *   takes its own carrier back, rather than losing a selection that is
+         *   still on screen to a delivery rate core restored over it;
+         *
+         *   everything else clears, because there is nothing to restore — the
+         *   shopper has not chosen anything in this segment yet.
+         *
+         * `currentLocationId()` is already scoped to the current mode and
+         * answers null for delivery, so it is the whole of the first test.
+         *
+         * @param {Object|null} method - the new value of quote.shippingMethod()
+         * @return {void}
+         */
+        spartrakReconcileRateWithMode: function (method) {
+            var mode = deliveryMode.selectedMode(),
+                entry;
+
+            if (!method || deliveryMode.modeForCarrier(method['carrier_code']) === mode) {
+                return;
+            }
+
+            entry = deliveryMode.currentLocationId()
+                ? this.modes().filter(function (candidate) {
+                    return candidate.mode === mode;
+                })[0]
+                : null;
+
+            if (entry) {
+                this.applyRate(entry.rate);
+
+                return;
+            }
+
+            this.clearRate();
         },
 
         isSelected: function (mode) {
@@ -227,6 +314,21 @@ define([
         applyRate: function (rate) {
             selectShippingMethodAction(rate);
             checkoutData.setSelectedShippingRate(rate['carrier_code'] + '_' + rate['method_code']);
+        },
+
+        /**
+         * The mirror of applyRate: no method selected, and nothing stored that
+         * would select one again.
+         *
+         * BOTH HALVES ARE REQUIRED. Core's own resolveShippingRates() clears
+         * `quote.shippingMethod` alone when a rate goes away and leaves the
+         * stored entry behind — so clearing only the quote here would be
+         * undone by that same resolver on the very next rate refresh, which
+         * an address change is enough to trigger.
+         */
+        clearRate: function () {
+            selectShippingMethodAction(null);
+            checkoutData.setSelectedShippingRate(null);
         }
     });
 });
