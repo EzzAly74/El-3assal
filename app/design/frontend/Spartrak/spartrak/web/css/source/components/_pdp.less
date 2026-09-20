@@ -1410,6 +1410,65 @@
     .catalog-product-view .product.info.detailed table.additional-attributes td.data {
         font-size: var(--text-14);
     }
+
+    // --- THE RESPONSIVE-TABLE COLLAPSE, OFF --------------------------------
+    // The reason this panel did not read like desktop on a phone.
+    //
+    // Magento's attributes.phtml wraps this table in `.table-wrapper`, and
+    // both blank and Porto treat any `.table-wrapper .table` under @screen__s
+    // (<= 639px) as a stack-into-cards table. Read off Porto's own
+    // _tables.less (:57-:88) and _extends.less (:1216), not assumed:
+    //
+    //   ._lib-responsive-table()   -> table / tbody / tr / th / td all get
+    //                                 `display: block`
+    //   `&.additional-attributes tbody th :extend(.abs-no-display-s all)`
+    //                              -> the REAL label cell `display: none`
+    //   `td[data-th]:before { content: attr(data-th)': ' }`
+    //                              -> the label returns as a pseudo-element,
+    //                                 in Porto's table typography
+    //   `&.additional-attributes tbody td:last-child { padding: 0 0 8px }`
+    //                              -> and the 12/16 cell padding is dropped
+    //
+    // Net effect on a phone: a single full-width column of "Label: value"
+    // strings in the wrong type, where Figma 650:33796 draws the SAME
+    // two-column label/value table as 527:13623 does at 1440 — only the type
+    // steps down, which is the rule directly above. So the collapse is simply
+    // unwanted here, and what follows restores the table box tree.
+    //
+    // Specificity, not !important (CLAUDE.md §9): qualifying with
+    // `.additional-attributes-wrapper` takes the cell rules to (0,7,4), which
+    // clears Porto's heaviest selector on this table, its `td:last-child` at
+    // (0,7,1). Nothing else needs undoing — `@table__background-color` and
+    // `@table-responsive-th__background-color` are both `false`, so the
+    // mixin's background declarations are never emitted.
+    //
+    // Declared across the whole <= 767px block rather than in a second
+    // `max-width: 639px` query: from 640 to 767 there is no collapse to undo,
+    // so these re-state the UA defaults and cost nothing, and every mobile
+    // spec-table rule stays in one place.
+    .catalog-product-view .product.info.detailed .additional-attributes-wrapper table.additional-attributes {
+        display: table;
+
+        > tbody {
+            display: table-row-group;
+        }
+
+        > tbody > tr {
+            display: table-row;
+        }
+
+        > tbody > tr > th.label,
+        > tbody > tr > td.data {
+            display: table-cell;
+            padding: 12px 16px;
+        }
+
+        // `data-th` stays on the cell — it is core markup — but the real <th>
+        // is visible again, so printing it here too would double every label.
+        > tbody > tr > td.data::before {
+            content: none;
+        }
+    }
 }
 
 // ===========================================================================

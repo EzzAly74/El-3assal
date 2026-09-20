@@ -103,6 +103,14 @@ class KeepSessionAfterEmailChange
      */
     private ?string $confirmationBefore = null;
 
+    /**
+     * The session watermark standing BEFORE core ran, or null for none.
+     *
+     * Captured so a watermark core stamps during THIS request can be told from
+     * one that was already there. See repairCutoffStampedForAFailedChange().
+     */
+    private ?int $cutoffBefore = null;
+
     public function __construct(
         private readonly RequestInterface $request,
         private readonly CustomerSession $session,
@@ -148,6 +156,8 @@ class KeepSessionAfterEmailChange
         $this->customerId = $customerId;
         $this->applies = true;
 
+        $this->cutoffBefore = $this->customerResource->findSessionCutOff($customerId);
+
         try {
             // The same repository call core's execute() makes on the next line,
             // and the repository memoises by id — the same loaded instance
@@ -173,10 +183,19 @@ class KeepSessionAfterEmailChange
 
         // Still signed in means core never reached its logout branch — the save
         // failed and core is already redirecting back to the form with its own
-        // error. Nothing to do, and nothing to repair: clearFor() only runs
-        // once the password has been accepted, and a rejected password throws
-        // before it.
+        // error.
+        //
+        // THAT USED TO BE THE END OF IT, on the reading that a failed save
+        // leaves nothing to repair. It does not, and this is the second half of
+        // the reported defect: clearFor() runs inside
+        // processChangeEmailRequest(), BEFORE the save that can throw, so a
+        // refused email change stamps the watermark anyway. The session survives
+        // this request and is destroyed by CutoffValidator on the next one — the
+        // shopper reads the error, clicks anything, and is signed out by a
+        // change that never happened.
         if ($this->session->isLoggedIn()) {
+            $this->repairCutoffStampedForAFailedChange();
+
             return $result;
         }
 
@@ -242,6 +261,40 @@ class KeepSessionAfterEmailChange
         $this->keepVisitorPastSessionCutoff();
 
         return true;
+    }
+
+    /**
+     * Undoes a watermark core stamped for an email change that then failed.
+     *
+     * ONLY ONE THAT CORE STAMPED ON THIS REQUEST. A cutoff already standing
+     * when the request began belongs to something else — a password change, an
+     * admin signing every device out — and this browser is plainly past it
+     * already, or CutoffValidator would have destroyed the session before the
+     * form was ever submitted. Moving the visitor record to `that cutoff + 1`
+     * would push it BACKWARDS, which is how a repair becomes the bug.
+     *
+     * So the two values are compared, and nothing happens unless they differ.
+     *
+     * It is the same one-record move, with the same limits, as the success
+     * path below: every OTHER device the customer has stays signed out, which
+     * on a failed change is a side effect core caused and this plugin
+     * deliberately does not reach back to undo — those sessions are already
+     * gone, and re-establishing sessions it never authenticated is not
+     * something this plugin may do.
+     */
+    private function repairCutoffStampedForAFailedChange(): void
+    {
+        if ($this->customerId === null) {
+            return;
+        }
+
+        $cutoffNow = $this->customerResource->findSessionCutOff($this->customerId);
+
+        if ($cutoffNow === null || $cutoffNow === $this->cutoffBefore) {
+            return;
+        }
+
+        $this->keepVisitorPastSessionCutoff();
     }
 
     /**

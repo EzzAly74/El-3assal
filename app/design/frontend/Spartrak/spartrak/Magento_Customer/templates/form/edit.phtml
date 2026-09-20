@@ -65,6 +65,7 @@
  */
 
 use Spartrak\CustomerAccount\ViewModel\Profile;
+use Spartrak\CustomerAccount\Model\Account\FieldErrors;
 use Spartrak\CustomerAuth\ViewModel\CustomerEmail;
 
 /** @var Profile|null $profile */
@@ -75,6 +76,18 @@ $customerEmail = $block->getData('customer_email');
 $storedEmail = (string) $block->getCustomer()->getEmail();
 $isPlaceholder = $customerEmail !== null && $customerEmail->isPlaceholder($storedEmail);
 $emailValue = $isPlaceholder ? '' : $storedEmail;
+
+/**
+ * A failure a controller plugin recorded against a named field before
+ * redirecting back here. READ ONCE — `take()` clears as it reads, so a refusal
+ * cannot reappear on the shopper's next visit attached to a value they have
+ * since corrected.
+ *
+ * @var FieldErrors|null $fieldErrors
+ */
+$fieldErrors = $block->getData('field_errors');
+$emailError = $fieldErrors instanceof FieldErrors ? $fieldErrors->take('email') : null;
+$emailErrorId = 'spartrak-account-email-error';
 
 /** @var \Spartrak\CustomerAuth\ViewModel\AuthConfig|null $authConfig */
 $authConfig = $block->getData('auth_config');
@@ -151,11 +164,34 @@ $codeLength = $authConfig !== null ? $authConfig->getCodeLength() : 4;
             </div>
         </div>
 
+        <?php /*
+          ===================================================================
+          THE FIELD CARRIES ITS OWN REFUSAL
+          ===================================================================
+          REPORTED DEFECT: saving this card with an email another account
+          already uses showed a page-wide banner, in English, truncated to its
+          first line, while the email input sat looking untouched beside it.
+
+          Three separate faults, fixed in three places, and this is the one
+          that answers "the error message is not displayed clearly under the
+          Email field". The message is put here by
+          Plugin\Customer\RejectTakenEmail — which also stops core spending
+          the shopper's session on a change it is about to refuse — and the
+          wording is a __() string in this project's own vocabulary rather than
+          core's "…in an associated website", so the Arabic store view has one.
+
+          `aria-describedby` and `aria-invalid` rather than the message alone:
+          a shopper using a screen reader reaches the input and is told it is
+          invalid and why, in that order, without having to go looking for a
+          banner they have already passed (CLAUDE.md section 15).
+        */ ?>
         <div class="spartrak-account-field">
             <label class="spartrak-account-field__label" for="email">
                 <?= $escaper->escapeHtml(__('Email address')) ?>
             </label>
-            <div class="spartrak-account-field__band">
+            <div class="spartrak-account-field__band<?= $emailError !== null
+                    ? ' spartrak-account-field__band--invalid'
+                    : '' ?>">
                 <input type="email"
                        name="email"
                        id="email"
@@ -164,8 +200,17 @@ $codeLength = $authConfig !== null ? $authConfig->getCodeLength() : 4;
                        class="spartrak-account-field__input"
                        data-input="change-email"
                        placeholder="<?= $escaper->escapeHtmlAttr(__('name@example.com')) ?>"
+                       <?php if ($emailError !== null) : ?>
+                       aria-invalid="true"
+                       aria-describedby="<?= $escaper->escapeHtmlAttr($emailErrorId) ?>"
+                       <?php endif; ?>
                        data-validate="{'validate-email':true}">
             </div>
+            <?php if ($emailError !== null) : ?>
+                <p class="spartrak-account-field__error"
+                   id="<?= $escaper->escapeHtmlAttr($emailErrorId) ?>"
+                   role="alert"><?= $escaper->escapeHtml($emailError) ?></p>
+            <?php endif; ?>
         </div>
 
         <?php /*

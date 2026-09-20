@@ -769,100 +769,22 @@
 }
 
 // ---------------------------------------------------------------------------
-// Totals (core's Knockout table, restyled — see this file's header)
+// Totals — no longer core's table, and no longer styled here
 // ---------------------------------------------------------------------------
-.spartrak-cart-summary__card {
-  .table-wrapper {
-    margin: 0;
-  }
-
-  .table.totals {
-    inline-size: 100%;
-    border-collapse: collapse;
-
-    // Core prints a <caption> for assistive tech. Keep it available and
-    // out of sight.
-    .table-caption {
-      .spartrak-visually-hidden();
-    }
-
-    th,
-    td {
-      padding: 0;
-      border: 0;
-      font-size: var(--text-16);
-      line-height: 1.5;
-      vertical-align: baseline;
-    }
-
-    // ------------------------------------------------------------------
-    // 16 ABOVE AND BELOW EVERY DIVIDER, AND NOTHING ABOVE THE FIRST ROW
-    // ------------------------------------------------------------------
-    // Read off 553:4774: subtotal 0..24, divider at 40, shipping 56..80,
-    // divider at 96, grand total 112..138 — a 138-tall stack that is
-    // 24 + 16 + 16 + 24 + 16 + 16 + 26 exactly.
-    //
-    // It was a flat `padding-block: 8px`, which put 8 either side of each
-    // divider instead of 16 and 8 above the first row where the design has
-    // none: the whole totals block came out 16px short and sat too close to
-    // the title above it.
-    //
-    // Stated as "space BELOW every row that has a divider" plus "space
-    // ABOVE every row that follows one", rather than as a uniform padding,
-    // so a total another module inserts joins the rhythm instead of
-    // doubling a gap.
-    tr:not(.grand) > * {
-      padding-block-end: 16px;
-      border-block-end: 1px solid var(--color-border-default);
-    }
-
-    tr + tr > * {
-      padding-block-start: 16px;
-    }
-
-    // Figma: the label is text/secondary regular at the reading start...
-    th {
-      font-weight: 400;
-      color: var(--color-text-secondary);
-      text-align: start;
-    }
-
-    // ...and the value is text/primary medium at the reading end.
-    td {
-      font-weight: 500;
-      color: var(--color-text-primary);
-      text-align: end;
-      white-space: nowrap;
-    }
-
-    // Figma 817:22725 — free shipping reads in text/success.
-    .totals.shipping td .price {
-      color: var(--color-text-success);
-    }
-
-    // Figma 817:22729 — value Heading/H3 20/700 in text/link, label 18/500
-    // in text/secondary.
-    tr.grand {
-      th {
-        font-size: var(--text-18);
-        font-weight: 500;
-        color: var(--color-text-secondary);
-      }
-
-      td {
-        font-size: var(--text-20);
-        font-weight: 700;
-        line-height: 1.3;
-        color: var(--color-text-link);
-      }
-
-      strong {
-        font: inherit;
-        color: inherit;
-      }
-    }
-  }
-}
+// This block restyled core's `<table class="totals">` into something that
+// resembled Figma's summary. It resembled it without carrying its content: the
+// item count beside `المجموع الفرعي` and the `مصاريف الشحن` row were both
+// missing, because core's cart row templates have neither.
+//
+// The cart now renders the SAME rows the checkout does — see
+// Magento_Checkout/layout/checkout_cart_index.xml — so the styling is the same
+// styling too, in components/_totals.less, imported by both bundles. Ninety
+// lines of table overrides deleted rather than left to rot beside selectors
+// that no longer match anything.
+//
+// The savings row went with them: it was hooked on a `totals-discount` class
+// that only existed because core gave every `<tr>` the same one. The row is a
+// `.spartrak-total--savings` div now, styled with its siblings.
 
 // ---------------------------------------------------------------------------
 // The checkout CTA (817:22733) — 48 tall, full width, action/primary, square.
@@ -1277,26 +1199,3 @@
 // the collapsible states around them — now lives in one place with the rest of
 // its layout, under "THE SHIP-TO ROW" above. It was split across two sections
 // only because the pin was added in a later pass.
-
-// The savings row — Figma 669:13034.
-//
-// Reached through the `totals-discount` class added in this theme's override of
-// Magento_SalesRule/cart/totals/discount.html; core gives every totals row the
-// same class, so there was nothing else to hook on. See that file for why the
-// row is shown on the cart at all.
-.spartrak-cart-summary__card .table.totals tr.totals-discount {
-  td,
-  td .price {
-    color: var(--color-text-success);
-  }
-
-  // The info icon Figma puts before the word `وفرت`, at the reading start of
-  // the label.
-  th .title::before {
-    content: "";
-    display: inline-block;
-    vertical-align: -3px;
-    margin-inline-end: 8px;
-    .spartrak-icon("savings-info.svg"; 16px; var(--color-text-disabled));
-  }
-}

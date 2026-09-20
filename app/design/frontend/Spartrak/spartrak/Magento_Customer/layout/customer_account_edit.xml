@@ -47,6 +47,20 @@
                   code.
                 -->
                 <argument name="auth_config" xsi:type="object">Spartrak\CustomerAuth\ViewModel\AuthConfig</argument>
+                <!--
+                  The one-shot validation failure a controller plugin recorded
+                  against a named field before redirecting back here — today,
+                  only "that email belongs to another account". Core has no
+                  per-field channel for this form: everything it can refuse ends
+                  as one page-wide string, which on a five-field card says what
+                  went wrong and not where.
+
+                  Read and cleared by the template as it renders the field. See
+                  Spartrak\CustomerAccount\Model\Account\FieldErrors for why
+                  the store is a model rather than a view model, and
+                  Plugin\Customer\RejectTakenEmail for what writes to it.
+                -->
+                <argument name="field_errors" xsi:type="object">Spartrak\CustomerAccount\Model\Account\FieldErrors</argument>
             </arguments>
         </referenceBlock>
     </body>

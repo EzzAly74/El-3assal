@@ -1,0 +1,44 @@
+<!--
+/**
+ * Spartrak cart totals container — Figma 817:22725 (`ملخص الطلب`).
+ *
+ * ===========================================================================
+ * THE CART AND THE CHECKOUT NOW DRAW THE SAME ROWS
+ * ===========================================================================
+ * REPORTED DEFECT: the cart's summary was missing the item count beside
+ * `المجموع الفرعي` and had no `مصاريف الشحن` row at all, while the checkout's
+ * summary — the same three numbers about the same quote — had both.
+ *
+ * The cause was not the components. Magento_Tax's cart totals extend its
+ * checkout ones, which extend Magento_Checkout's, so Spartrak_Checkout's
+ * subtotal and shipping mixins were already applied here and
+ * `spartrakItemCount()` was already answering. What differed was the
+ * TEMPLATES: core points the cart at `Magento_Checkout/cart/totals*` and the
+ * checkout at `Magento_Checkout/summary/*`, and only the second set was
+ * overridden. The cart was rendering core's markup, restyled by
+ * components/_cart.less into something that resembled the design without
+ * carrying its content.
+ *
+ * checkout_cart_index.xml now names the `summary/*` row templates here too, so
+ * there is one set of rows and one place to change them.
+ *
+ * ===========================================================================
+ * A LIST, NOT A TABLE — AND THAT IS WHY THIS FILE EXISTS
+ * ===========================================================================
+ * Core's version of this file is `<table class="totals"><tbody>`, and every row
+ * template it hosts emits a `<tr>`. The Spartrak rows are `<div>`s (see
+ * summary/totals.html for the reasoning), and a `<div>` inside a `<tbody>` is
+ * hoisted out of the table by the HTML parser — the rows would have rendered
+ * above the summary card, unstyled. So the container has to change with them.
+ *
+ * `blockLoader` IS KEPT, which is the one thing this does not share with the
+ * checkout's container. The cart's shipping estimator recalculates these
+ * totals over AJAX, and the loader is what covers the stale figures while it
+ * does. The checkout has its own full-step loader and needs none here.
+ */
+-->
+<div class="spartrak-summary-totals" data-bind="blockLoader: isLoading">
+    <!-- ko foreach: elems() -->
+    <!-- ko template: getTemplate() --><!-- /ko -->
+    <!-- /ko -->
+</div>

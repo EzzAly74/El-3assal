@@ -155,6 +155,8 @@
 "Shipping Address","عنوان الشحن"
 "Shipping charges","مصاريف الشحن"
 "Order grand total","المجموع الكلي"
+"You saved","وفرت"
+"Not yet calculated","لم يتم حسابها بعد"
 "Shipping Methods","وسيلة الشحن"
 "The shipping method is missing. Select the shipping method and try again.","برجاء اختيار وسيلة الشحن قبل المتابعة."
 "Ship Here","الشحن إلى هنا"
@@ -262,3 +264,7 @@
 "Pending PayPal","في انتظار باي بال"
 "PayPal Reversed","تم عكس عملية باي بال"
 "PayPal Canceled Reversal","تم إلغاء عكس عملية باي بال"
+
+"This email address is already used by another account. Please enter a different one.","هذا البريد الإلكتروني مستخدم بالفعل في حساب آخر. برجاء إدخال بريد آخر."
+"A customer with the same email address already exists in an associated website.","يوجد حساب آخر بنفس البريد الإلكتروني. برجاء إدخال بريد آخر."
+"The password doesn't match this account. Verify the password and try again.","كلمة المرور غير صحيحة. برجاء التحقق منها والمحاولة مرة أخرى."

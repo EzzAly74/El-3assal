@@ -132,6 +132,116 @@
             </arguments>
         </referenceBlock>
 
+        <!--
+          ===================================================================
+          THE SUMMARY ROWS ARE THE CHECKOUT'S ROWS — Figma 817:22725
+          ===================================================================
+          REPORTED DEFECT: the cart's `ملخص الطلب` showed a bare
+          `المجموع الفرعي` with no item count, and no `مصاريف الشحن` row at
+          all, while the checkout's summary showed both about the same quote.
+
+          It was never a COMPONENT problem. Magento_Tax's cart totals extend
+          its checkout ones, which extend Magento_Checkout's, so
+          Spartrak_Checkout's subtotal and shipping mixins were already applied
+          here — `spartrakItemCount()` was answering, and nothing was reading
+          it. What differed was the TEMPLATE: core points the cart at
+          `Magento_Checkout/cart/totals/*` and the checkout at
+          `Magento_Checkout/summary/*`, and only the second set was ever
+          overridden. The cart rendered core's table markup, restyled by
+          components/_cart.less into something that resembled the design
+          without carrying its content.
+
+          So the rows are named back to the same four templates the checkout
+          uses. ONE set of rows, one place to change them — and the shipping
+          row appears from the moment the cart is opened, because
+          summary/shipping.html draws it with a `pending` value until a method
+          is chosen instead of hiding it. That is the row Figma draws
+          (`مصاريف الشحن 0 ج.م (مجانا)`) and the one that was missing.
+
+          The COMPONENTS are untouched, deliberately. They are Magento_Tax's,
+          they are the tax-aware ones, and the cart's own overrides on them —
+          `isCalculated()` answering off `quote.shippingMethod()` rather than
+          off the checkout's step state — are exactly right for this page.
+
+          TITLES are set for the two rows whose wording Figma states, using the
+          SAME source strings the checkout declares (551:11185 / 551:11189).
+          Core's cart calls the last row "Order Total", which is a third
+          spelling of a number the design calls `المجموع الكلي` in both places;
+          sharing the string means one translation rather than two that can
+          drift.
+
+          The container template is not named here: `Magento_Checkout/cart/
+          totals` resolves through theme fallback to this theme's own div-list
+          version, which had to change with the rows — see that file for why a
+          `<tr>` could not survive in it.
+        -->
+        <referenceBlock name="checkout.cart.totals">
+            <arguments>
+                <argument name="jsLayout" xsi:type="array">
+                    <item name="components" xsi:type="array">
+                        <item name="block-totals" xsi:type="array">
+                            <item name="children" xsi:type="array">
+                                <item name="subtotal" xsi:type="array">
+                                    <item name="config" xsi:type="array">
+                                        <item name="template" xsi:type="string">Magento_Checkout/summary/subtotal</item>
+                                    </item>
+                                </item>
+                                <!--
+                                  `notCalculatedMessage` for the same reason the
+                                  checkout sets it: core's default here is
+                                  "Selected shipping method is not available.
+                                  Please select another shipping method for this
+                                  order." — an error sentence, printed whenever
+                                  no method has been chosen, which on the CART is
+                                  every visit until the shopper opens the
+                                  estimator. Nothing is wrong at that moment; the
+                                  charge simply is not known yet, and Magento's
+                                  own wording for that state is the one used.
+                                -->
+                                <item name="shipping" xsi:type="array">
+                                    <item name="config" xsi:type="array">
+                                        <item name="template" xsi:type="string">Magento_Checkout/summary/shipping</item>
+                                        <item name="title" xsi:type="string" translate="true">Shipping charges</item>
+                                        <item name="notCalculatedMessage" xsi:type="string" translate="true">Not yet calculated</item>
+                                    </item>
+                                </item>
+                                <item name="grand-total" xsi:type="array">
+                                    <item name="config" xsi:type="array">
+                                        <item name="template" xsi:type="string">Magento_Checkout/summary/grand-total</item>
+                                        <item name="title" xsi:type="string" translate="true">Order grand total</item>
+                                    </item>
+                                </item>
+                                <!--
+                                  Figma draws neither and this store collects
+                                  neither today. Pointed at the generic Spartrak
+                                  row anyway: both components stay registered,
+                                  both decide for themselves whether to display,
+                                  and the day a merchant switches one on it joins
+                                  the stack as a styled row rather than a stray
+                                  `<tr>` the container would drop on the floor.
+
+                                  Both children are declared by core
+                                  (Magento_Tax and Magento_Weee each add one to
+                                  this block), so neither of these is creating a
+                                  component-less child.
+                                -->
+                                <item name="tax" xsi:type="array">
+                                    <item name="config" xsi:type="array">
+                                        <item name="template" xsi:type="string">Magento_Checkout/summary/total-row</item>
+                                    </item>
+                                </item>
+                                <item name="weee" xsi:type="array">
+                                    <item name="config" xsi:type="array">
+                                        <item name="template" xsi:type="string">Magento_Checkout/summary/total-row</item>
+                                    </item>
+                                </item>
+                            </item>
+                        </item>
+                    </item>
+                </argument>
+            </arguments>
+        </referenceBlock>
+
         <referenceContainer name="spartrak.cart.summary.panel">
             <!-- The white card: title, totals and the checkout CTA. -->
             <container name="spartrak.cart.summary.card"

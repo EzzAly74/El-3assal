@@ -973,6 +973,37 @@
     background-color: var(--color-bg-surface-subtle);
   }
 
+  // ---------------------------------------------------------------------
+  // REFUSED — the band the server has just objected to
+  // ---------------------------------------------------------------------
+  // Figma draws no error state for this component, which is flagged rather
+  // than invented: the border takes the SAME token the error text below it
+  // takes, so the pair reads as one statement and neither is a colour
+  // chosen by eye. Nothing else about the band moves — no icon, no fill, no
+  // change in height — so a field that comes back refused is still in the
+  // same place, the same size, with the value the shopper typed in it.
+  //
+  // Colour alone never carries the meaning (CLAUDE.md section 15): the
+  // message is rendered as text under the band and the input carries
+  // `aria-invalid`, so the state survives a colourblind reader and a screen
+  // reader alike.
+  &__band--invalid {
+    border-color: var(--color-text-price-sale);
+  }
+
+  // The message itself. Start-aligned, unlike the dialog's centred one —
+  // this belongs to a field in a column of fields and lines up with its
+  // label, where the eye is already looking.
+  &__error {
+    margin: 0;
+    font-family: var(--font-arabic);
+    font-size: var(--text-14);
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--color-text-price-sale);
+    text-align: start;
+  }
+
   &__value {
     flex: 1 1 auto;
     min-inline-size: 0;

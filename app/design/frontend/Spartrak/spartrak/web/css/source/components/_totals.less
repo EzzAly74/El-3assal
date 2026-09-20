@@ -1,0 +1,108 @@
+// ===========================================================================
+// SUMMARY TOTALS — Figma 551:11170 (checkout) / 817:22725 (cart)
+// ===========================================================================
+// SHARED, and that is the whole reason this is its own file. These rules used
+// to live in components/_checkout.less, which is bundled into
+// spartrak-checkout.css and loaded on the checkout handle alone. The CART page
+// loads spartrak-cart.css and nothing else, so the moment its summary started
+// rendering the same `.spartrak-total` rows as the checkout, every one of them
+// would have arrived unstyled.
+//
+// Imported by spartrak-checkout.less and spartrak-cart.less. It is NOT in
+// spartrak-components.css: that bundle is render-blocking on every page, and
+// nothing outside those two handles matches a selector in here.
+//
+// Rows are a 12px stack. The dividers Figma draws before the shipping row and
+// before the grand total are borders on those two rows, not elements: that way
+// a total this store does not have yet (tax, a fee, store credit) simply joins
+// the stack instead of landing on the wrong side of a hardcoded rule.
+//
+// The 16px Figma leaves either side of each divider is 12 (the stack gap) + 4
+// (this margin) above, and 16 of padding below.
+
+.spartrak-summary-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spartrak-total {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.spartrak-total__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-16);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.spartrak-total__value {
+  // `nowrap` is right for the figure this cell exists to print — a price must
+  // never break across lines. It is NOT right for the sentence that stands in
+  // for one before the charge is known: an unbreakable sentence in a cell
+  // sized for "0 ج.م." pushed the row past the edge of the summary card, which
+  // is what the pending shipping value did. `min-width: 0` lets this flex item
+  // shrink to its track at all; the pending variant below is the only thing
+  // allowed to use that room by wrapping.
+  min-width: 0;
+  font-size: var(--text-16);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  font-family: var(--font-numeral);
+  white-space: nowrap;
+}
+
+.spartrak-total__info {
+  .spartrak-icon("savings-info.svg"; 16px; var(--color-text-disabled));
+}
+
+.spartrak-total--savings .spartrak-total__value {
+  color: var(--color-text-success);
+}
+
+.spartrak-total--shipping,
+.spartrak-total--grand {
+  margin-block-start: 4px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--color-border-default);
+}
+
+.spartrak-total--free .spartrak-total__value {
+  color: var(--color-text-success);
+}
+
+// Not a price yet, so it is not typeset as one: the numeral face and the
+// no-wrap rule are both stood down, and the words are aligned to the reading
+// end like the figure they replace.
+.spartrak-total__value--pending {
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-weight: 400;
+  white-space: normal;
+  text-align: end;
+}
+
+.spartrak-total--grand {
+  align-items: baseline;
+
+  .spartrak-total__label {
+    font-size: var(--text-18);
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  .spartrak-total__value {
+    font-size: var(--text-20);
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--color-text-link);
+  }
+}

@@ -55,6 +55,10 @@
  *     ViewModel's own flag on the value; see it for the 375px measurement
  *     behind it. The email deliberately does not carry it.
  *
+ *  d. EVERY VALUE CARRIES `dir="ltr"`. Not a divergence from Figma so much as
+ *     what Figma already draws: `+20 122 314 9614`, in that order. See the
+ *     note on the anchor.
+ *
  * @var \Magento\Framework\View\Element\Template $block
  * @var \Magento\Framework\Escaper $escaper
  */
@@ -111,7 +115,38 @@ $titleId = 'spartrak-contact-dialog-title';
                                              non-breaking so the separator cannot start a line. */ ?>
                                     <span class="spartrak-dialog__card-separator" aria-hidden="true">&nbsp;&nbsp;·&nbsp;&nbsp;</span>
                                 <?php endif; ?>
+                                <?php /*
+                                  ===============================================
+                                  REPORTED DEFECT: `+20 122 314 9614` RENDERED AS
+                                  `9614 314 122 20+`
+                                  ===============================================
+                                  A phone number written in groups is, to the
+                                  Unicode bidi algorithm, several separate
+                                  left-to-right runs joined by neutral spaces.
+                                  Inside this RTL paragraph the digits inside each
+                                  group survive, and the GROUPS are laid out from
+                                  the right — so the number reads back to front and
+                                  the leading `+` lands at the end. The hotline
+                                  looked fine only because `12384` is a single run
+                                  with nothing to reorder.
+
+                                  `dir` is the fix rather than a CSS rule because
+                                  the direction of a phone number is a fact about
+                                  the CONTENT, not about how this dialog is
+                                  painted — and HTML's own UA stylesheet gives a
+                                  `dir` element `unicode-bidi: isolate`, so the
+                                  number is sealed off from the Arabic around it
+                                  with no stylesheet involved. _dialog.less repeats
+                                  the isolation only so a stray `unicode-bidi` in
+                                  an inherited sheet cannot undo it.
+
+                                  It is on the ANCHOR, not the paragraph: the
+                                  paragraph is Arabic and must stay RTL, which is
+                                  what puts the first-listed number at the reading
+                                  start where Figma has it.
+                                */ ?>
                                 <a class="spartrak-dialog__card-link<?= $value['unbreakable'] ? ' spartrak-dialog__card-link--unbreakable' : '' ?>"
+                                   dir="ltr"
                                    href="<?= $escaper->escapeUrl($value['href']) ?>"><?= $escaper->escapeHtml($value['text']) ?></a>
                             <?php endforeach; ?>
                         </p>

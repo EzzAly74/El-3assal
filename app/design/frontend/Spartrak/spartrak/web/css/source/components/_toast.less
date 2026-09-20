@@ -262,15 +262,32 @@
     // `:has()` — the same browser would collapse the body and action of every
     // structured toast into a hidden single line.
     //
-    // THE TRADE-OFF, STATED. A long ERROR is now visually truncated. The full
-    // string stays in the DOM, so assistive tech still receives all of it
-    // (CLAUDE.md section 15) and nothing is lost to a screen reader — but a
-    // sighted shopper sees the first line and an ellipsis. That is the
-    // instruction, and it is recorded here so it reads as a decision rather
-    // than an oversight: if a validation error ever needs to be read in full
+    // ERRORS ARE NOT CLAMPED, AND THAT EXCEPTION IS NOW LOAD-BEARING.
+    // ======================================================================
+    // The trade-off was stated here when the clamp went in: a long error would
+    // be visually truncated, the full string would stay in the DOM for
+    // assistive tech, and `if a validation error ever needs to be read in full
     // on this surface, this is the rule to relax, and relaxing it for
-    // `.message-error` alone is a one-selector change.
-    > div:not(:has(.spartrak-toast__text)) {
+    // `.message-error` alone is a one-selector change`.
+    //
+    // REPORTED DEFECT, and it is exactly that case. Saving the account card
+    // with an email another account already uses produced
+    // `A customer with the same email address already exists in an associated
+    // website.` — clamped to `A customer with the same email address…`, which
+    // names neither the field at fault nor what to do about it. A shopper read
+    // an ellipsis where the instruction was.
+    //
+    // So `.message-error` is excluded. A SUCCESS toast is a confirmation and
+    // one line is plenty of it; an ERROR is an instruction, and an instruction
+    // truncated is an instruction withheld (CLAUDE.md section 15). Notices and
+    // warnings keep the clamp: neither is something the shopper must act on to
+    // continue.
+    //
+    // The account card ALSO renders this particular failure under the email
+    // field itself — see Spartrak\CustomerAccount\Model\Account\FieldErrors.
+    // This rule is what makes every OTHER error on the storefront readable;
+    // the two are not alternatives.
+    &:not(.message-error) > div:not(:has(.spartrak-toast__text)) {
         display: -webkit-box;
         -webkit-line-clamp: 1;
         line-clamp: 1;

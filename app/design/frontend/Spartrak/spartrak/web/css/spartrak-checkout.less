@@ -29,4 +29,9 @@
 // until the account pages were found rendering it unstyled; see that file.
 @import "source/components/_address-modal.less";
 
+// Shared with the CART, which draws the same summary rows from the same
+// templates and loads a different bundle. Extracted from _checkout.less for
+// the same reason _address-modal.less was.
+@import "source/components/_totals.less";
+
 @import "source/components/_checkout.less";

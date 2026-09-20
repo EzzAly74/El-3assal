@@ -3,16 +3,22 @@
  * Spartrak cart savings row - Figma 669:13034.
  *
  * ===========================================================================
- * ONE CLASS IS ADDED, AND THAT IS THE WHOLE OVERRIDE
+ * IT IS THE CHECKOUT'S SAVINGS ROW, ON THE CART
  * ===========================================================================
- * Core emits this row as `<tr class="totals">` - the same class the subtotal
- * and the shipping rows carry. So there is no way, in CSS alone, to give the
- * savings row the green treatment Figma draws without also hitting the rows
- * either side of it.
+ * Byte for byte the markup of Magento_SalesRule/summary/discount.html in this
+ * same theme, because it is the same row about the same discount and there is
+ * no reason for the two surfaces to draw it differently. Read that file for the
+ * icon, the tooltip and why catalog-rule savings are deliberately not added in.
  *
- * `totals-discount` is that hook. Everything else - the title, the coupon
- * label, the value - is core's, and the amount is still Magento's own discount
- * total. Nothing here calculates a saving.
+ * IT USED TO BE A `<tr>` WITH ONE EXTRA CLASS. That was correct while the cart
+ * rendered core's `<table class="totals">`; it is not now. The cart's container
+ * (Magento_Checkout/cart/totals.html in this theme) is a `<div>` list, and a
+ * `<tr>` outside a table is dropped by the HTML parser — this row would have
+ * vanished from the cart entirely, silently, and only when a shopper had a
+ * discount to see.
+ *
+ * Nothing here calculates a saving: `getValue()` is still Magento's own
+ * discount total and `getCouponCode()` the code that produced it.
  *
  * ===========================================================================
  * THIS ROW IS SHOWN ON THE CART
@@ -29,13 +35,12 @@
  */
 -->
 <!-- ko if: isDisplayed() -->
-<tr class="totals totals-discount">
-    <th colspan="1" class="mark" scope="row">
-        <span class="title" data-bind="text: getTitle()"></span>
-        <span class="discount coupon" data-bind="text: getCouponLabel()"></span>
-    </th>
-    <td class="amount" data-bind="attr: {'data-th': title}">
-        <span><span class="price" data-bind="text: getValue()"></span></span>
-    </td>
-</tr>
+<div class="spartrak-total spartrak-total--savings">
+    <span class="spartrak-total__label">
+        <span data-bind="i18n: 'You saved'"></span>
+        <span class="spartrak-total__info" aria-hidden="true"
+            data-bind="attr: { title: getCouponCode() || getTitle() }"></span>
+    </span>
+    <span class="spartrak-total__value" data-bind="text: getValue()"></span>
+</div>
 <!-- /ko -->

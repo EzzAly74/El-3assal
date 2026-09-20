@@ -8,6 +8,27 @@
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
     <type name="Magento\Customer\Controller\Account\EditPost">
+        <!--
+          FIRST, and the sort order is the whole point of it.
+
+          An email another account already uses is caught by core at the unique
+          index — which is AFTER processChangeEmailRequest() has stamped
+          `session_cutoff`. So the change failed and the shopper was signed out
+          on their next click anyway, reading a page-wide English banner
+          truncated to its first line. This answers before core is entered at
+          all, so no watermark is written and nothing has to be undone.
+
+          It is the only `around` here, and an `around` at the LOWEST sort order
+          is the outermost link in the chain: when it declines to call the next
+          plugin, neither of the two below runs either. That is deliberate — a
+          request this one refuses never happened as far as the rest of the
+          chain is concerned, so neither of them can be left holding state for
+          an execute() that was never reached.
+        -->
+        <plugin name="spartrak_reject_taken_email"
+                type="Spartrak\CustomerAccount\Plugin\Customer\RejectTakenEmail"
+                sortOrder="5"/>
+
         <plugin name="spartrak_split_account_full_name"
                 type="Spartrak\CustomerAccount\Plugin\Customer\SplitFullName"
                 sortOrder="10"/>
