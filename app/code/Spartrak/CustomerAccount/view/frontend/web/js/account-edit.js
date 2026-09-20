@@ -76,12 +76,12 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
     emailInput: '[data-input="change-email"]',
     emailBand: "[data-spartrak-email-band]",
     emailError: "[data-spartrak-email-error]",
-  };
 
-  /* How long after the last keystroke the address is checked. Long enough that
-     typing an address end to end costs ONE request, short enough that the
-     answer is there before the shopper reaches Save. */
-  var EMAIL_CHECK_DELAY = 400;
+    save: ".spartrak-account-card__save",
+    /* Everything the validator can mark. Not jQuery's `:input`, which is an
+       extension selector and cannot use querySelectorAll. */
+    field: "input, select, textarea",
+  };
 
   return function (config, element) {
     var $host = $(element),
@@ -93,13 +93,13 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
       hasModal = false,
       pendingPhone = "",
       verificationToken = "",
+      $save = $form.find(SEL.save),
       $emailInput = $form.find(SEL.emailInput),
       $emailBand = $form.find(SEL.emailBand),
       $emailError = $form.find(SEL.emailError),
-      emailCheckTimer = null,
-      /* Which check is the current one. A slow earlier answer must not
-         overwrite a fast later one - see checkEmail(). */
-      emailCheckSeq = 0,
+      /* One save at a time. A second press while the first answer is in flight
+         would ask twice and, on success, open the dialog twice. */
+      emailCheckPending = false,
       /* The address the message under the field is ABOUT, or null for none.
          Seeded from the server-rendered error so a refusal that arrived with
          the page blocks the submit exactly as a live one does. */
@@ -362,12 +362,78 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
     }
 
     /* ------------------------------------------------------------------
-     * Email availability, asked while the shopper types
+     * Save is off while the card cannot be saved
      * ----------------------------------------------------------------
-     * The store knows an address is taken the moment it has been typed. It
-     * used to say so only after the shopper had also filled in their current
-     * password, submitted the whole card and loaded a new page - so a password
-     * was collected for a change that was never going to be accepted.
+     * Two things can make it un-saveable, and both are already drawn beside
+     * the field that caused them: a field Magento's validator has marked, and
+     * an email address the server has refused. The button reflects that rather
+     * than inviting a press that is going to be rejected.
+     *
+     * NOTHING IS HIDDEN BY IT. The reasons are on screen, under the fields,
+     * before the button ever goes grey — a disabled control whose cause is not
+     * visible is the trap this pattern usually is, and it is why the state is
+     * derived from messages the shopper can already read.
+     */
+
+    /**
+     * How many fields the validator currently considers invalid.
+     *
+     * `numberOfInvalids()`, NOT `form()`. The first reports what validation has
+     * ALREADY found; the second RUNS validation, and running it here would mark
+     * every untouched required field the moment the shopper typed into one. The
+     * card has a defect on record from exactly that eagerness one gate along
+     * ("if i enter non valid email password popup also show").
+     *
+     * No validator yet means nothing has objected, which is the same answer it
+     * would give — see cardIsValid(), which reads it the same way.
+     */
+    function invalidFieldCount() {
+      var validator = $form.data("validator");
+
+      return validator ? validator.numberOfInvalids() : 0;
+    }
+
+    /**
+     * Is the box still holding the address the server refused?
+     *
+     * Editing it clears the message, so a corrected value never keeps the
+     * button locked.
+     */
+    function emailStillRefused() {
+      return (
+        rejectedEmail !== null &&
+        String($emailInput.val() || "").trim() === rejectedEmail
+      );
+    }
+
+    function refreshSaveState() {
+      $save.prop("disabled", emailStillRefused() || invalidFieldCount() > 0);
+    }
+
+    /**
+     * The same, on the next tick.
+     *
+     * Magento's validator keeps its tally from handlers bound to this very
+     * form, and which of the two runs first is not ours to choose. Reading a
+     * tick later reads it AFTER, whichever way round they are bound — without
+     * this the button lags one keystroke behind the error it is about.
+     */
+    function refreshSaveStateSoon() {
+      window.setTimeout(refreshSaveState, 0);
+    }
+
+    /* ------------------------------------------------------------------
+     * Email availability, asked when the card is saved
+     * ----------------------------------------------------------------
+     * ON SAVE, AND ONLY ON SAVE. It was briefly asked on a debounce while the
+     * shopper typed, which put a request behind an address nobody had
+     * submitted yet - several per edit, most of them about half-typed
+     * addresses. One press of Save is one question.
+     *
+     * It runs BEFORE the password dialog opens, which is the whole point of
+     * asking early at all: an address another account owns is refused without
+     * the shopper being made to fetch their password for a change that was
+     * never going to be accepted.
      *
      * THE MESSAGE IS THE SERVER'S, NOT THIS FILE'S. It arrives already
      * translated into the store view's locale, and it is the same sentence
@@ -385,6 +451,7 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
       $emailError.text(message).prop("hidden", false);
       $emailBand.addClass("spartrak-account-field__band--invalid");
       $emailInput.attr("aria-invalid", "true");
+      refreshSaveState();
     }
 
     function clearEmailError() {
@@ -392,12 +459,13 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
       $emailBand.removeClass("spartrak-account-field__band--invalid");
       $emailInput.removeAttr("aria-invalid");
       rejectedEmail = null;
+      refreshSaveState();
     }
 
     /**
      * Only enough shape to decide whether a request is worth making. The real
-     * rule and the real message are Magento's own `validate-email`, which this
-     * must not second-guess - a half-typed address is not a wrong one yet.
+     * rule and the real message are Magento's own `validate-email`, which has
+     * already passed by the time this runs (see the submit gate).
      */
     function emailWorthChecking(value) {
       return (
@@ -407,50 +475,51 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
       );
     }
 
-    function checkEmail() {
-      var value = String($emailInput.val() || "").trim(),
-        seq;
+    /**
+     * Ask whether the typed address is free, then carry on with the save.
+     *
+     * `next` is called for every answer except a clear "no" - including a
+     * request that failed outright. A check that could not be MADE is not a
+     * refusal, and blocking the card over a dropped request would strand a
+     * shopper with a perfectly good address. The server refuses it on the
+     * submit if it really is taken.
+     */
+    function checkEmailThen(next) {
+      var value = String($emailInput.val() || "").trim();
 
       if (!config.checkEmail || !emailWorthChecking(value)) {
+        next();
+
         return;
       }
 
-      seq = ++emailCheckSeq;
+      if (emailCheckPending) {
+        return;
+      }
 
-      /* No `showLoader`: a background check must not throw the global loading
-         overlay over a form the shopper is still typing into. */
-      $.ajax({
-        url: config.checkEmail,
-        type: "POST",
-        dataType: "json",
-        data: { form_key: $.mage.cookies.get("form_key"), email: value },
-      }).done(function (response) {
-        /* Answers can arrive out of order, and the shopper may have typed on
-           since. Either makes this answer about an address that is no longer
-           in the box. */
-        if (seq !== emailCheckSeq) {
-          return;
-        }
+      emailCheckPending = true;
 
-        if (String($emailInput.val() || "").trim() !== value) {
-          return;
-        }
+      /* Through post(), so this carries the form key and raises the global
+         loader like every other thing that happens when Save is pressed - the
+         shopper is waiting on it, which is exactly when a loader belongs. */
+      post(config.checkEmail, { email: value })
+        .done(function (response) {
+          emailCheckPending = false;
 
-        if (response && response.available === false) {
-          rejectedEmail = value;
-          showEmailError(response.message);
+          if (response && response.available === false) {
+            rejectedEmail = value;
+            showEmailError(response.message);
+            $emailInput.trigger("focus");
 
-          return;
-        }
+            return;
+          }
 
-        if (response && response.available === true) {
-          clearEmailError();
-        }
-      });
-
-      /* Deliberately no `.fail()`. A check that could not be MADE is not a
-         refusal, and marking the field over a dropped request would refuse a
-         legitimate address. The submit asks again, on the server. */
+          next();
+        })
+        .fail(function () {
+          emailCheckPending = false;
+          next();
+        });
     }
 
     /* ------------------------------------------------------------------
@@ -506,10 +575,7 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
        * Only while the box still holds THAT address - editing it clears the
        * message, so a corrected value is never blocked by a stale refusal.
        */
-      if (
-        rejectedEmail !== null &&
-        String($emailInput.val() || "").trim() === rejectedEmail
-      ) {
+      if (emailStillRefused()) {
         event.preventDefault();
         $emailInput.trigger("focus");
 
@@ -525,36 +591,38 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
 
       if (
         $form.find("[data-spartrak-injected]").length === 0 &&
-        $form.find('[data-input="change-email"]').data("emailChanged")
+        $emailInput.data("emailChanged")
       ) {
         event.preventDefault();
-        openPassword();
+        /* The address is checked first, so the password is never asked for a
+           change the store is about to refuse. */
+        checkEmailThen(openPassword);
       }
     });
 
     /* The email field's own script owns the "did it change" decision; this
            only records the answer where the submit gate can read it. */
+    /* `focusout` as well as `input`: Magento validates a field when it is left,
+       so that is when a mark can appear without a keystroke. */
+    $form.on("input change focusout", SEL.field, refreshSaveStateSoon);
+
+    /* On load, because the server may have rendered a refusal into the page —
+       the button should be off before the shopper touches anything. */
+    refreshSaveState();
+
     $form.on("input change", SEL.emailInput, function () {
       var $el = $(this),
         value = String($el.val() || "").trim();
 
       $el.data("emailChanged", $el.val() !== $el.prop("defaultValue"));
 
-      /* The message belongs to the address it was about. The moment the box
-         holds something else it is a FALSE error, which is worse than none. */
+      /* Nothing is asked of the server here - see checkEmailThen(). This only
+         takes DOWN a message that has stopped being true: the error belongs to
+         the address it was about, and the moment the box holds something else
+         it is a FALSE error, which is worse than none. */
       if (rejectedEmail !== null && value !== rejectedEmail) {
         clearEmailError();
       }
-
-      window.clearTimeout(emailCheckTimer);
-      emailCheckTimer = window.setTimeout(checkEmail, EMAIL_CHECK_DELAY);
-    });
-
-    /* Leaving the field is the shopper saying they are done with it, so the
-       answer is not made to wait out the rest of the debounce. */
-    $emailInput.on("blur", function () {
-      window.clearTimeout(emailCheckTimer);
-      checkEmail();
     });
 
     $phoneInput.on("input", function () {

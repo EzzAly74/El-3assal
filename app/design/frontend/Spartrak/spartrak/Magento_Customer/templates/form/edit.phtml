@@ -20,7 +20,7 @@
  *
  * Collapsing them into one input and splitting the submitted string was
  * rejected: an Arabic name is routinely three or four words
- * ("محمد أشرف الفضالي"), so any split rule assigns the parts wrongly for a
+ * ("عز علي عبد الله"), so any split rule assigns the parts wrongly for a
  * large share of real customers, and a single-word entry produces an empty
  * required field. Spartrak_CustomerAuth's Registrar carries the same warning
  * about mangling Arabic names.
@@ -87,7 +87,25 @@ $emailValue = $isPlaceholder ? '' : $storedEmail;
  */
 $fieldErrors = $block->getData('field_errors');
 $emailError = $fieldErrors instanceof FieldErrors ? $fieldErrors->take('email') : null;
-$emailErrorId = 'spartrak-account-email-error';
+/*
+ * IT MUST NOT CONTAIN `email-error`, AND THAT IS NOT A STYLE PREFERENCE.
+ *
+ * jQuery Validate builds its own error element's id from the input's — `email`
+ * here, so `email-error` — and then decides whether to register it by testing
+ * the id against this field's existing aria-describedby:
+ *
+ *     describedBy.match(new RegExp("\b" + errorID + "\b"))   // validate.js:1015
+ *
+ * `-` is a word boundary. So `spartrak-account-email-error`, which this used to
+ * be, MATCHED `email-error`: the validator believed its own error was
+ * already referenced, never added it to aria-describedby, and on the next
+ * keystroke errorsFor() could not find it and built another one. Every key
+ * press appended one more copy of "من فضلك أدخل بريدًا إلكترونيًا صحيحًا" until
+ * the page was a wall of them.
+ *
+ * Anything without `email-error` in it is safe. Keep it that way.
+ */
+$emailErrorId = 'spartrak-account-email-invalid';
 
 /** @var \Spartrak\CustomerAuth\ViewModel\AuthConfig|null $authConfig */
 $authConfig = $block->getData('auth_config');

@@ -800,6 +800,35 @@
       background-color: var(--color-action-primary-hover);
       color: var(--color-action-primary-text);
     }
+
+    // -------------------------------------------------------------------
+    // NOTHING TO SAVE YET — a field is marked, or the address was refused
+    // -------------------------------------------------------------------
+    // js/account-edit disables this while Magento's validator holds any field
+    // invalid, or while the email box still contains an address the server has
+    // refused. Both reasons are already printed under the field that caused
+    // them, so the button going grey explains itself.
+    //
+    // Without a visible state the control would simply stop responding, which
+    // reads as the bug rather than as the fix.
+    //
+    // The pair is `action/primary/disabled` — the design's own disabled navy,
+    // already a token and already what the checkout CTA and the address form's
+    // own Save use for exactly this (Figma 552:11748). Figma draws no disabled
+    // state for THIS button, so reusing the one it does draw is the nearest
+    // thing to a real value.
+    //
+    // `:disabled` must come after the three states above: they are the same
+    // specificity, so position decides, and a disabled button that still
+    // painted its hover colour on the way out would be worse than none.
+    &:disabled,
+    &:disabled:hover,
+    &:disabled:focus,
+    &:disabled:active {
+      background-color: var(--color-action-primary-disabled);
+      color: var(--color-action-primary-disabled-text);
+      cursor: not-allowed;
+    }
   }
 
   &__cancel {
@@ -1002,6 +1031,16 @@
     line-height: 1.5;
     color: var(--color-text-price-sale);
     text-align: start;
+
+    // It is now ALWAYS in the DOM and hidden when empty, so that `role="alert"`
+    // announces text arriving in an element already on the page. Declared
+    // rather than left to the UA sheet: `[hidden]` only wins there while no
+    // author rule sets `display` on it, and Porto sets `display` on plenty of
+    // bare elements. Same defect, same fix, as `.spartrak-account-field[hidden]`
+    // above.
+    &[hidden] {
+      display: none;
+    }
   }
 
   &__value {
