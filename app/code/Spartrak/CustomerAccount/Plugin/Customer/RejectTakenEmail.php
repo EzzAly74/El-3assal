@@ -7,16 +7,13 @@ declare(strict_types=1);
 
 namespace Spartrak\CustomerAccount\Plugin\Customer;
 
-use Magento\Customer\Api\AccountManagementInterface;
-use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Controller\Account\EditPost;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\Result\RedirectFactory;
 use Magento\Framework\Data\Form\FormKey\Validator as FormKeyValidator;
-use Magento\Framework\Exception\LocalizedException;
-use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Message\ManagerInterface as MessageManager;
+use Spartrak\CustomerAccount\Model\Account\EmailAvailability;
 use Spartrak\CustomerAccount\Model\Account\FieldErrors;
 
 /**
@@ -36,11 +33,12 @@ use Spartrak\CustomerAccount\Model\Account\FieldErrors;
  * stamps `customer_entity.session_cutoff` and lets every one of that
  * customer's sessions invalidate ITSELF on its next request.
  *
- * (2) is where a duplicate email is caught, by the unique index, and it throws.
- * Core adds its message and redirects back to the form. The PHP session is
- * still signed in at that moment, so the page renders — and the moment the
- * shopper clicks anything, CutoffValidator compares the watermark that (1)
- * wrote against this browser's visitor record and destroys the session.
+ * (2) is where a duplicate email is caught, by ResourceModel\Customer::
+ * _beforeSave(), and it throws. Core adds its message and redirects back to the
+ * form. The PHP session is still signed in at that moment, so the page renders
+ * — and the moment the shopper clicks anything, CutoffValidator compares the
+ * watermark that (1) wrote against this browser's visitor record and destroys
+ * the session.
  *
  * SO: THE EMAIL CHANGE FAILED AND THE SHOPPER WAS SIGNED OUT ANYWAY. Core
  * spent the session before it knew whether it was buying anything.
@@ -48,32 +46,39 @@ use Spartrak\CustomerAccount\Model\Account\FieldErrors;
  * ===========================================================================
  * THE FIX IS TO ANSWER EARLIER, NOT TO REPAIR AFTERWARDS
  * ===========================================================================
- * `isEmailAvailable()` is Magento's own question for this, asked here before
- * core is entered at all. A taken address never reaches (1), so no watermark is
- * written, no session is spent, and the shopper stays exactly where they were
- * with a message against the field they typed it into.
+ * The question is asked here, before core is entered at all. A taken address
+ * never reaches (1), so no watermark is written, no session is spent, and the
+ * shopper stays exactly where they were with a message against the field they
+ * typed it into.
  *
  * REPAIR IS STILL NEEDED AND STILL EXISTS. This check can lose a race, and it
  * is not the only thing that can make (2) throw — an observer syncing the
  * address onto the customer's orders can, and once did (see
- * KeepSessionAfterEmailChange's header). That plugin now also moves this
- * browser past a watermark core stamped for a change that then failed. The two
- * are layered deliberately: this one makes the COMMON case produce a good
- * message, that one makes EVERY case survive.
+ * KeepSessionAfterEmailChange's header). That plugin also moves this browser
+ * past a watermark core stamped for a change that then failed. The two are
+ * layered deliberately: this one makes the COMMON case produce a good message,
+ * that one makes EVERY case survive.
+ *
+ * THE CARD ALSO ASKS WHILE THE SHOPPER TYPES (Controller\Account\CheckEmail),
+ * which is the third layer and the only one they actually notice. It does not
+ * replace this one: a live check can be raced, scripted around, or simply not
+ * run, and the submit is where the session is at stake. Both hold the same
+ * Model\Account\EmailAvailability, so they cannot disagree.
  *
  * ===========================================================================
  * ON ANSWERING BEFORE THE PASSWORD IS CHECKED
  * ===========================================================================
  * Core verifies `current_password` inside (1), so this necessarily answers
- * "that address is taken" without it. That discloses nothing new: Magento
- * publishes the same fact anonymously, both on the registration form and
- * through `POST /V1/customers/isEmailAvailable`, which core's own webapi.xml
- * exposes to guests.
+ * "that address is taken" without it, to a caller who is ALREADY SIGNED IN as
+ * somebody — the controller is behind core's own account auth guard, so there
+ * is no anonymous path to this code.
  *
  * The alternative — authenticating here first — was rejected: core
- * authenticates again immediately afterwards, and a wrong password would then
- * count TWICE towards the account's lockout counter. A real regression, traded
- * for a fact that is already public.
+ * authenticates again immediately afterwards, so every wrong password would
+ * count TWICE towards the account's lockout counter and halve the threshold
+ * before a real customer locks themselves out. That is a measurable regression
+ * traded against a fact core already discloses to the same signed-in actor one
+ * step later, in the very message this replaces.
  *
  * Nothing else about the request is touched. A wrong password still fails in
  * core, with core's message, and no email is written.
@@ -84,8 +89,7 @@ class RejectTakenEmail
         private readonly RequestInterface $request,
         private readonly FormKeyValidator $formKeyValidator,
         private readonly CustomerSession $session,
-        private readonly CustomerRepositoryInterface $customerRepository,
-        private readonly AccountManagementInterface $accountManagement,
+        private readonly EmailAvailability $availability,
         private readonly FieldErrors $fieldErrors,
         private readonly MessageManager $messageManager,
         private readonly RedirectFactory $redirectFactory
@@ -103,7 +107,7 @@ class RejectTakenEmail
             return $proceed();
         }
 
-        $message = __('This email address is already used by another account. Please enter a different one.');
+        $message = $this->availability->getTakenMessage();
 
         // Both, and they are not redundant. The banner is what a shopper who is
         // looking at the top of the page sees; the field error is what a
@@ -145,41 +149,9 @@ class RejectTakenEmail
             return false;
         }
 
-        $email = trim((string) $this->request->getParam('email'));
-
-        if ($email === '') {
-            // An empty or malformed address is a FORMAT failure, and core's own
-            // customer form validation already reports it as one.
-            return false;
-        }
-
-        $customerId = (int) $this->session->getCustomerId();
-
-        if ($customerId <= 0) {
-            return false;
-        }
-
-        try {
-            $customer = $this->customerRepository->getById($customerId);
-        } catch (NoSuchEntityException | LocalizedException) {
-            return false;
-        }
-
-        // Re-submitting your own address is not a clash. Compared
-        // case-insensitively because that is how the unique index behaves — the
-        // column is a case-insensitive collation — so `A@b.com` and `a@b.com`
-        // are the same account to Magento and must be to this.
-        if (strcasecmp($email, (string) $customer->getEmail()) === 0) {
-            return false;
-        }
-
-        try {
-            return !$this->accountManagement->isEmailAvailable($email, (int) $customer->getWebsiteId());
-        } catch (LocalizedException) {
-            // The question could not be asked. Let core try the save and report
-            // whatever it finds; silently refusing a legitimate change would be
-            // the worse failure.
-            return false;
-        }
+        return $this->availability->isTakenByAnother(
+            (string) $this->request->getParam('email'),
+            (int) $this->session->getCustomerId()
+        );
     }
 }

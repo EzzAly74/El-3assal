@@ -11,19 +11,25 @@
         <!--
           FIRST, and the sort order is the whole point of it.
 
-          An email another account already uses is caught by core at the unique
-          index — which is AFTER processChangeEmailRequest() has stamped
-          `session_cutoff`. So the change failed and the shopper was signed out
-          on their next click anyway, reading a page-wide English banner
+          An email another account already uses is refused by core at the
+          save — which is AFTER processChangeEmailRequest() has stamped
+          `session_cutoff`. So the change failed and the shopper was signed
+          out on their next click anyway, reading a page-wide English banner
           truncated to its first line. This answers before core is entered at
           all, so no watermark is written and nothing has to be undone.
 
-          It is the only `around` here, and an `around` at the LOWEST sort order
-          is the outermost link in the chain: when it declines to call the next
-          plugin, neither of the two below runs either. That is deliberate — a
-          request this one refuses never happened as far as the rest of the
-          chain is concerned, so neither of them can be left holding state for
-          an execute() that was never reached.
+          It is the only `around` here, and an `around` at the LOWEST sort
+          order is the outermost link in the chain: when it declines to call
+          the next plugin, neither of the two below runs either. That is
+          deliberate — a request this one refuses never happened as far as the
+          rest of the chain is concerned, so neither of them can be left
+          holding state for an execute() that was never reached.
+
+          IT SHIPPED ONCE AND CHANGED NOTHING, because it asked
+          AccountManagementInterface::isEmailAvailable(), which core gates
+          behind `checkout/options/enable_guest_checkout_login` and which
+          therefore answered "available" for every address on this store. The
+          plugin header carries that trace in full.
         -->
         <plugin name="spartrak_reject_taken_email"
                 type="Spartrak\CustomerAccount\Plugin\Customer\RejectTakenEmail"
@@ -82,4 +88,5 @@
         <plugin name="spartrak_prompt_sign_in_for_guest"
                 type="Spartrak\CustomerAccount\Plugin\Sales\PromptSignInForGuest"/>
     </type>
+
 </config>

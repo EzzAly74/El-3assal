@@ -185,13 +185,14 @@ $codeLength = $authConfig !== null ? $authConfig->getCodeLength() : 4;
           invalid and why, in that order, without having to go looking for a
           banner they have already passed (CLAUDE.md section 15).
         */ ?>
-        <div class="spartrak-account-field">
+        <div class="spartrak-account-field" data-spartrak-email-field>
             <label class="spartrak-account-field__label" for="email">
                 <?= $escaper->escapeHtml(__('Email address')) ?>
             </label>
             <div class="spartrak-account-field__band<?= $emailError !== null
                     ? ' spartrak-account-field__band--invalid'
-                    : '' ?>">
+                    : '' ?>"
+                 data-spartrak-email-band>
                 <input type="email"
                        name="email"
                        id="email"
@@ -200,17 +201,28 @@ $codeLength = $authConfig !== null ? $authConfig->getCodeLength() : 4;
                        class="spartrak-account-field__input"
                        data-input="change-email"
                        placeholder="<?= $escaper->escapeHtmlAttr(__('name@example.com')) ?>"
-                       <?php if ($emailError !== null) : ?>
-                       aria-invalid="true"
+                       <?php if ($emailError !== null) : ?>aria-invalid="true"<?php endif; ?>
                        aria-describedby="<?= $escaper->escapeHtmlAttr($emailErrorId) ?>"
-                       <?php endif; ?>
                        data-validate="{'validate-email':true}">
             </div>
-            <?php if ($emailError !== null) : ?>
-                <p class="spartrak-account-field__error"
-                   id="<?= $escaper->escapeHtmlAttr($emailErrorId) ?>"
-                   role="alert"><?= $escaper->escapeHtml($emailError) ?></p>
-            <?php endif; ?>
+            <?php /*
+              ALWAYS RENDERED, and hidden when empty.
+
+              js/account-edit fills it from the live check while the shopper is
+              still typing, and `role="alert"` only announces text that arrives
+              in an element already on the page — a <p> created at the moment of
+              the failure is read as new content, not as an alert, by most
+              screen readers. `aria-describedby` is on the input unconditionally
+              for the same reason: a reference that appears and disappears is
+              one assistive tech has to re-resolve, and an empty description is
+              silent anyway.
+            */ ?>
+            <p class="spartrak-account-field__error"
+               id="<?= $escaper->escapeHtmlAttr($emailErrorId) ?>"
+               role="alert"
+               data-spartrak-email-error
+               <?= $emailError === null ? 'hidden' : '' ?>><?=
+                $emailError !== null ? $escaper->escapeHtml($emailError) : '' ?></p>
         </div>
 
         <?php /*
@@ -465,6 +477,17 @@ $codeLength = $authConfig !== null ? $authConfig->getCodeLength() : 4;
                 */ ?>
                 "verifyPassword": "<?= $escaper->escapeJs($escaper->escapeUrl(
                     $block->getUrl('spartrak_account/account/verifyPassword', ['_secure' => true])
+                )) ?>",
+                <?php /*
+                  Asked while the shopper types, so an address another account
+                  already owns is marked under the field before the password
+                  dialog opens — rather than after a full page POST. It replaces
+                  no validation: the submit runs the same check again, and the
+                  message it returns is the same translated string the server
+                  renders. See Controller\Account\CheckEmail.
+                */ ?>
+                "checkEmail": "<?= $escaper->escapeJs($escaper->escapeUrl(
+                    $block->getUrl('spartrak_account/account/checkEmail', ['_secure' => true])
                 )) ?>",
                 "purpose": "<?= $escaper->escapeJs($authConfig?->getPhoneChangePurpose() ?? '') ?>",
                 "codeLength": <?= (int) $codeLength ?>,

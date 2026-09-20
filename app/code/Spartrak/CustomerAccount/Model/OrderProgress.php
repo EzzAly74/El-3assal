@@ -144,6 +144,33 @@ class OrderProgress
         ],
     ];
 
+    /**
+     * ===========================================================================
+     * THE REASSURANCE BAND SAYS THE SAME THING THE RAIL DOES
+     * ===========================================================================
+     * The band above the tracker (562:19702) announces the dispatch in a
+     * sentence, where the rail announces it in a station label. They are the
+     * same fact, so they are built from the same table.
+     *
+     * REPORTED DEFECT: a branch-collection order read
+     * `لقد تم شحن الطلب الخاص بك` — "your order has been shipped" — while the
+     * rail directly beneath it read `جاهز للاستلام من الفرع`. Nothing had been
+     * shipped to that customer; the parcel was on a shelf in a shop waiting for
+     * them to walk in. The heading had only two forms, `موقف` and everything
+     * else, so branch collection fell through to the courier wording.
+     *
+     * The band is now channel-aware exactly as CHANNEL_LABELS is, and for the
+     * same reason: a page that describes one event two ways is believed twice.
+     *
+     * @var array<string, string>
+     */
+    private const DISPATCH_HEADINGS = [
+        PickupType::BRANCH => 'Your order is ready for collection at the branch',
+        // The driver is the fact that matters on this channel, and the card
+        // directly below the band is about him.
+        PickupType::DEPOT => 'Your order is with the driver now',
+    ];
+
     public function __construct(
         private readonly FulfilmentChannel $channel,
         // Which `موقف` networks carry with a named driver — see getLabels().
@@ -314,6 +341,34 @@ class OrderProgress
         // Through getLabels() rather than off LABELS directly, so this line and
         // the rail beside it cannot describe the channel differently.
         return $this->getLabels($order)[$step];
+    }
+
+    /**
+     * The reassurance band's heading — the dispatch, phrased for THIS order's
+     * channel.
+     *
+     * See DISPATCH_HEADINGS. It lives here rather than on
+     * PickupLocation\ViewModel\OrderConsignment, where it began, because that
+     * class can only answer "is there a driver card" — which made branch
+     * collection indistinguishable from courier delivery, and it was the branch
+     * that got the wrong sentence.
+     */
+    public function getDispatchHeading(OrderInterface $order): Phrase
+    {
+        $channel = $this->channel->get($order);
+
+        /**
+         * A `موقف` WITH NO DRIVER IS NOT "WITH THE DRIVER" — the same
+         * distinction getLabels() draws at station two, drawn from the same
+         * authority so the band and the station cannot disagree. On these
+         * networks nobody is carrying the parcel: it waits at the station to be
+         * collected, exactly as it waits at a branch.
+         */
+        if ($this->consignmentPolicy->isSelfCollectDepot($order)) {
+            return __('Your order is ready for collection');
+        }
+
+        return __(self::DISPATCH_HEADINGS[$channel] ?? 'Your order has been shipped');
     }
 
     /**

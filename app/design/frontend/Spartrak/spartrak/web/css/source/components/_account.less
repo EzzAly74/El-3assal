@@ -2221,13 +2221,34 @@
 // The four-station tracker — 562:19205 / 562:19211.
 .spartrak-order-tracker {
   position: relative;
-  display: flex;
-  justify-content: space-between;
+  // -----------------------------------------------------------------------
+  // THE LABELS SIT UNDER THEIR OWN DOTS
+  // -----------------------------------------------------------------------
+  // REPORTED DEFECT: the dots and the captions did not line up. The rail was
+  // four EQUAL flex slots, so a label's centre was `i*(w+gap) + w/2` while its
+  // dot was at `5px + (100% - 10px) * i/3` — two unrelated expressions that
+  // agreed only at the two ends. The middle two captions sat ~40px off their
+  // stations at desktop width.
+  //
+  // Figma's own slots are 123 / 244 / 244 / 123 (562:19211) — 1 : 2 : 2 : 1,
+  // which is not decoration: with four columns in that ratio, columns two and
+  // three are centred on the exact thirds of the row for ANY width and ANY
+  // gap. The 1fr end columns are half-width because their captions hug the
+  // rail's ends rather than centring under a dot already at the edge.
+  //
+  // The 5px inline padding is half the rail's 10px cap, which is where the
+  // outer dots' CENTRES are. It puts the label track's ends on those centres,
+  // so the middle columns' centres land on the middle dots exactly rather than
+  // ~1.7px short. The rail's own ::before/::after are absolutely positioned
+  // against this element's PADDING box, so they still span the full width and
+  // the dots do not move.
+  display: grid;
+  grid-template-columns: 1fr 2fr 2fr 1fr;
   gap: 12px;
   margin: 0;
   // 10px rail + Figma's 16px gap to the labels.
   padding-block-start: 26px;
-  padding-inline: 0;
+  padding-inline: 5px;
   list-style: none;
 
   // The rail.
@@ -2322,7 +2343,6 @@
   }
 
   &__step {
-    flex: 1 1 0;
     min-inline-size: 0;
     margin: 0;
     font-family: var(--font-arabic);
@@ -2333,8 +2353,8 @@
     text-align: center;
 
     // The end labels hug the rail's ends rather than centring under a dot
-    // that is already at the edge (Figma gives them a 123px slot against
-    // the middle two's 244px).
+    // that is already at the edge — which is what the 1fr end columns above
+    // are for.
     &:first-child {
       text-align: start;
     }

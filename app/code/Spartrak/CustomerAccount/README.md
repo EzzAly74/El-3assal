@@ -54,3 +54,19 @@ which lives with the delivery windows it reads.
 - **Order-item images load once per order, not once per line.**
   `ViewModel\OrderView` primes a per-order product map on the first
   `getItemImage()` call.
+
+## The trap under `isEmailAvailable()`
+
+`Magento\Customer\Api\AccountManagementInterface::isEmailAvailable()` returns
+`true` for **every** address unless `checkout/options/enable_guest_checkout_login`
+is on, and its shipped default is off. It is core's anti-enumeration guard for
+the anonymous webapi endpoint of the same name, and it makes the method useless
+as a uniqueness test on a normal store — it fails open, silently.
+
+`Model\Account\EmailAvailability` therefore asks
+`CustomerRepositoryInterface::get($email, $websiteId)` directly, which is what
+that method itself does once past the guard, and reproduces all three clauses of
+the rule `ResourceModel\Customer::_beforeSave()` enforces at the save. Both the
+live check (`Controller\Account\CheckEmail`) and the submit
+(`Plugin\Customer\RejectTakenEmail`) hold that one model, so the field cannot be
+marked by one rule and saved against another.

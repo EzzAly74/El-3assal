@@ -413,17 +413,17 @@ $isPickup = $orderView->isPickup($order);
                     <div class="spartrak-order-shipped__text">
                         <p class="spartrak-order-shipped__title">
                             <!--
-                              A station order reads "الأوردر مع السواق الآن" and
-                              a couriered one "لقد تم شحن الطلب الخاص بك" — §5.
-                              Same band, same illustration, same sub-line; the
-                              heading differs because a station shipment is with
-                              a person the customer is about to phone.
+                              ONE SENTENCE PER CHANNEL — §5, and the same table
+                              the rail below draws its station labels from.
+
+                              It used to have two forms, `موقف` and everything
+                              else, so a BRANCH collection was told "لقد تم شحن
+                              الطلب الخاص بك" directly above a rail reading
+                              "جاهز للاستلام من الفرع". Nothing had been shipped
+                              to that customer. See OrderProgress::
+                              getDispatchHeading().
                             -->
-                            <?= $escaper->escapeHtml(
-                                $consignmentView !== null
-                                    ? $consignmentView->getDispatchHeading($order)
-                                    : __('Your order has been shipped')
-                            ) ?>
+                            <?= $escaper->escapeHtml($progress->getDispatchHeading($order)) ?>
                         </p>
                         <p class="spartrak-order-shipped__note">
                             <?= $escaper->escapeHtml(

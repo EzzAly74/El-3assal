@@ -152,21 +152,6 @@ class OrderConsignment implements ArgumentInterface
     }
 
     /**
-     * The reassurance strip's heading — §5.
-     *
-     * A station order reads "الأوردر مع السواق الآن" (the order is with the
-     * driver now) where a couriered one reads "لقد تم شحن الطلب الخاص بك". Same
-     * band, same illustration, same sub-line; different fact, because a station
-     * shipment is with a person the customer is about to phone.
-     */
-    public function getDispatchHeading(?OrderInterface $order): Phrase
-    {
-        return $this->isVisible($order)
-            ? __('Your order is with the driver now')
-            : __('Your order has been shipped');
-    }
-
-    /**
      * Has the admin moved this order to `شحنتك في الطريق اليك` or beyond?
      *
      * Beyond, too: §6 retains the card at `تم التوصيل` as the record of who

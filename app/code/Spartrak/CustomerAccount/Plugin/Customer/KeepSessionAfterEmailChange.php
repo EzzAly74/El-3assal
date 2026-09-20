@@ -158,6 +158,7 @@ class KeepSessionAfterEmailChange
 
         $this->cutoffBefore = $this->customerResource->findSessionCutOff($customerId);
 
+
         try {
             // The same repository call core's execute() makes on the next line,
             // and the repository memoises by id — the same loaded instance
@@ -294,6 +295,7 @@ class KeepSessionAfterEmailChange
             return;
         }
 
+
         $this->keepVisitorPastSessionCutoff();
     }
 
@@ -352,6 +354,7 @@ class KeepSessionAfterEmailChange
         foreach ($this->visitorIdsToKeep() as $visitorId) {
             $this->visitorResource->updateCreatedAt($visitorId, $cutoff + 1);
         }
+
     }
 
     /**

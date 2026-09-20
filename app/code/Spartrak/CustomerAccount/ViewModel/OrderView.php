@@ -107,6 +107,29 @@ class OrderView implements ArgumentInterface
      */
     public function getEstimatedArrival(OrderInterface $order): ?string
     {
+        /*
+         * NOTHING IS ESTIMATED ABOUT AN ORDER THAT HAS ARRIVED.
+         *
+         * REPORTED DEFECT: `مقدر الوصول 22 سبتمبر` was printed above the
+         * tracker of an order the customer had already collected. A delivery
+         * promise is about the future; once the last station is reached the
+         * date is at best redundant and, when the order arrived late, it is a
+         * promise the store visibly did not keep, still being made.
+         *
+         * Asked of the STATION rather than the date, because "has it arrived"
+         * is the same question the rail answers and must not be answered twice
+         * — Model\OrderProgress::getStep() already reconciles the Arabic
+         * status vocabulary with the order's state and shipments.
+         *
+         * Off the rail (cancelled, on hold) counts too: an order that is not
+         * on its way has no arrival to estimate.
+         */
+        $step = $this->progress->getStep($order);
+
+        if ($step === null || $step === OrderProgress::STEP_DELIVERED) {
+            return null;
+        }
+
         $date = $this->estimatedArrival->forOrder($order);
 
         if ($date === null) {

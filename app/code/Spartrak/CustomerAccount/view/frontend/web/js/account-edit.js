@@ -72,7 +72,16 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
     passwordSubmit: "[data-spartrak-password-submit]",
     currentPassword: "[data-spartrak-dialog-current-password]",
     reveal: "[data-password-toggle]",
+
+    emailInput: '[data-input="change-email"]',
+    emailBand: "[data-spartrak-email-band]",
+    emailError: "[data-spartrak-email-error]",
   };
+
+  /* How long after the last keystroke the address is checked. Long enough that
+     typing an address end to end costs ONE request, short enough that the
+     answer is there before the shopper reaches Save. */
+  var EMAIL_CHECK_DELAY = 400;
 
   return function (config, element) {
     var $host = $(element),
@@ -83,7 +92,21 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
       initialPhone = String($phoneField.data("currentPhone") || ""),
       hasModal = false,
       pendingPhone = "",
-      verificationToken = "";
+      verificationToken = "",
+      $emailInput = $form.find(SEL.emailInput),
+      $emailBand = $form.find(SEL.emailBand),
+      $emailError = $form.find(SEL.emailError),
+      emailCheckTimer = null,
+      /* Which check is the current one. A slow earlier answer must not
+         overwrite a fast later one - see checkEmail(). */
+      emailCheckSeq = 0,
+      /* The address the message under the field is ABOUT, or null for none.
+         Seeded from the server-rendered error so a refusal that arrived with
+         the page blocks the submit exactly as a live one does. */
+      rejectedEmail =
+        $emailError.length && !$emailError.prop("hidden")
+          ? String($emailInput.val() || "").trim()
+          : null;
 
     /* ------------------------------------------------------------------
      * Dialog plumbing
@@ -339,6 +362,98 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
     }
 
     /* ------------------------------------------------------------------
+     * Email availability, asked while the shopper types
+     * ----------------------------------------------------------------
+     * The store knows an address is taken the moment it has been typed. It
+     * used to say so only after the shopper had also filled in their current
+     * password, submitted the whole card and loaded a new page - so a password
+     * was collected for a change that was never going to be accepted.
+     *
+     * THE MESSAGE IS THE SERVER'S, NOT THIS FILE'S. It arrives already
+     * translated into the store view's locale, and it is the same sentence
+     * Plugin\Customer\RejectTakenEmail renders on the submit, from the same
+     * dictionary - so the two cannot word one refusal two ways. See
+     * Controller\Account\CheckEmail.
+     *
+     * IT REPLACES NO VALIDATION. The submit checks again and core checks at
+     * the save, because this can be raced by a registration that lands a
+     * second later, and because a card posted with JavaScript off never runs
+     * it at all.
+     */
+
+    function showEmailError(message) {
+      $emailError.text(message).prop("hidden", false);
+      $emailBand.addClass("spartrak-account-field__band--invalid");
+      $emailInput.attr("aria-invalid", "true");
+    }
+
+    function clearEmailError() {
+      $emailError.text("").prop("hidden", true);
+      $emailBand.removeClass("spartrak-account-field__band--invalid");
+      $emailInput.removeAttr("aria-invalid");
+      rejectedEmail = null;
+    }
+
+    /**
+     * Only enough shape to decide whether a request is worth making. The real
+     * rule and the real message are Magento's own `validate-email`, which this
+     * must not second-guess - a half-typed address is not a wrong one yet.
+     */
+    function emailWorthChecking(value) {
+      return (
+        value !== "" &&
+        value !== String($emailInput.prop("defaultValue") || "").trim() &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+      );
+    }
+
+    function checkEmail() {
+      var value = String($emailInput.val() || "").trim(),
+        seq;
+
+      if (!config.checkEmail || !emailWorthChecking(value)) {
+        return;
+      }
+
+      seq = ++emailCheckSeq;
+
+      /* No `showLoader`: a background check must not throw the global loading
+         overlay over a form the shopper is still typing into. */
+      $.ajax({
+        url: config.checkEmail,
+        type: "POST",
+        dataType: "json",
+        data: { form_key: $.mage.cookies.get("form_key"), email: value },
+      }).done(function (response) {
+        /* Answers can arrive out of order, and the shopper may have typed on
+           since. Either makes this answer about an address that is no longer
+           in the box. */
+        if (seq !== emailCheckSeq) {
+          return;
+        }
+
+        if (String($emailInput.val() || "").trim() !== value) {
+          return;
+        }
+
+        if (response && response.available === false) {
+          rejectedEmail = value;
+          showEmailError(response.message);
+
+          return;
+        }
+
+        if (response && response.available === true) {
+          clearEmailError();
+        }
+      });
+
+      /* Deliberately no `.fail()`. A check that could not be MADE is not a
+         refusal, and marking the field over a dropped request would refuse a
+         legitimate address. The submit asks again, on the server. */
+    }
+
+    /* ------------------------------------------------------------------
      * Wiring
      * ---------------------------------------------------------------- */
 
@@ -383,6 +498,24 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
         return;
       }
 
+      /*
+       * An address the server has already refused is not submitted again. The
+       * message is under the field, the caret goes back to it, and no password
+       * is collected for a change that is going to be refused.
+       *
+       * Only while the box still holds THAT address - editing it clears the
+       * message, so a corrected value is never blocked by a stale refusal.
+       */
+      if (
+        rejectedEmail !== null &&
+        String($emailInput.val() || "").trim() === rejectedEmail
+      ) {
+        event.preventDefault();
+        $emailInput.trigger("focus");
+
+        return;
+      }
+
       if (phoneChanged()) {
         event.preventDefault();
         openOtp();
@@ -401,10 +534,27 @@ define(["jquery", "Magento_Ui/js/modal/modal", "mage/translate"], function (
 
     /* The email field's own script owns the "did it change" decision; this
            only records the answer where the submit gate can read it. */
-    $form.on("input change", '[data-input="change-email"]', function () {
-      var $el = $(this);
+    $form.on("input change", SEL.emailInput, function () {
+      var $el = $(this),
+        value = String($el.val() || "").trim();
 
       $el.data("emailChanged", $el.val() !== $el.prop("defaultValue"));
+
+      /* The message belongs to the address it was about. The moment the box
+         holds something else it is a FALSE error, which is worse than none. */
+      if (rejectedEmail !== null && value !== rejectedEmail) {
+        clearEmailError();
+      }
+
+      window.clearTimeout(emailCheckTimer);
+      emailCheckTimer = window.setTimeout(checkEmail, EMAIL_CHECK_DELAY);
+    });
+
+    /* Leaving the field is the shopper saying they are done with it, so the
+       answer is not made to wait out the rest of the debounce. */
+    $emailInput.on("blur", function () {
+      window.clearTimeout(emailCheckTimer);
+      checkEmail();
     });
 
     $phoneInput.on("input", function () {
