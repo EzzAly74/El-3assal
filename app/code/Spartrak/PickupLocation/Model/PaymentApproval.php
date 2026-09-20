@@ -9,6 +9,7 @@ namespace Spartrak\PickupLocation\Model;
 
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Model\Order;
+use Spartrak\Payment\Model\PaymentTiming;
 
 /**
  * "HAS THE MONEY BEEN ACCEPTED?" — asked in one place, by two consumers.
@@ -45,6 +46,27 @@ use Magento\Sales\Model\Order;
  * was dispatched before this gate existed must not become uneditable because
  * of it. Without it, deploying this rule would freeze the driver details on
  * every order already in flight.
+ *
+ * ===========================================================================
+ * AND THE WHOLE TEST ONLY APPLIES WHEN THE MONEY IS DUE BEFORE DISPATCH
+ * ===========================================================================
+ * REPORTED DEFECT: "on non-InstaPay payments there is no approved status". Quite
+ * right, and it is not an oversight in the status vocabulary — it is the
+ * question being asked of an order it cannot be asked of.
+ *
+ * §2's rule reads "the consignment comes one station after payment acceptance",
+ * and the acceptance it describes is a manual InstaPay transfer being checked
+ * by a human. On a method paid at the handover there is no such moment: the
+ * money arrives when the driver hands the parcel over, which is AFTER
+ * everything this gate is guarding. Waiting for it meant waiting forever, and
+ * the only escape the panel offered — invoice the order — asks a merchant to
+ * record money they have not received in order to unlock a form.
+ *
+ * So Spartrak\Payment\Model\PaymentTiming is asked first, and an order whose
+ * money is due on handover is approved by definition: there is nothing to wait
+ * for. WHICH METHODS THOSE ARE IS ADMIN CONFIGURATION and nothing here names
+ * one — see that class. An empty list keeps every order on the rule below,
+ * which is the behaviour that was already in force.
  */
 class PaymentApproval
 {
@@ -57,10 +79,31 @@ class PaymentApproval
         DeliveryStatus::DELIVERED,
     ];
 
+    public function __construct(
+        /**
+         * Spartrak_Payment is deliberately NOT in this module's <sequence>.
+         * Spartrak_Payment sequences after Spartrak_Checkout, which sequences
+         * after this module, so declaring it would close a cycle and Magento
+         * would refuse to boot. Nothing about this consumption is load-order
+         * sensitive — no layout merges, no config defaults collide, no schema
+         * depends on it — so the class reference stands on its own.
+         */
+        private readonly PaymentTiming $paymentTiming
+    ) {
+    }
+
     public function isApproved(?OrderInterface $order): bool
     {
         if ($order === null) {
             return false;
+        }
+
+        /**
+         * Asked FIRST, because for these orders the rest of the method is a
+         * question about an event that never happens. See the class header.
+         */
+        if ($this->paymentTiming->isDueOnHandover($order)) {
+            return true;
         }
 
         /**

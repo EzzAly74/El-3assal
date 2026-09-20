@@ -10,6 +10,7 @@ namespace Spartrak\PickupLocation\Observer;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
 use Magento\Sales\Model\Order;
+use Spartrak\Payment\Model\PaymentTiming;
 use Spartrak\PickupLocation\Model\DeliveryStatus;
 
 /**
@@ -61,6 +62,30 @@ use Spartrak\PickupLocation\Model\DeliveryStatus;
  * later station — and any status that is NOT one of this module's four is
  * treated as station zero, because that is what it is: an order still carrying
  * core's `pending` has not started moving.
+ *
+ * ===========================================================================
+ * AND IT DOES NOT APPLY AT ALL WHEN THE MONEY IS COLLECTED AT THE HANDOVER
+ * ===========================================================================
+ * This whole observer implements one sentence — "payment accepted moves the
+ * order to `تم التعبئة`" — and that sentence is only true when the payment
+ * comes BEFORE the goods move.
+ *
+ * On a method paid at the handover the invoice means the opposite thing: it is
+ * raised when the driver has collected the cash, which is at or after the last
+ * station. Stamping `تم التعبئة` on that event would answer "the parcel has
+ * just been packed" to the news that the customer has paid for it in their own
+ * hands — the rail moving backwards at the one moment it should be finishing.
+ * The guard above already catches an order sitting at a later STATION, but it
+ * cannot catch one whose status nobody ever moved, which is exactly the case a
+ * cash order arrives in.
+ *
+ * Those orders reach `تم التعبئة` the way they always did: somebody packs them
+ * and says so. There is no automatic transition to invent, because for them
+ * station 0 is not "waiting for the money" — it is the merchant confirming the
+ * order, which is a human act with no event behind it.
+ *
+ * Which methods these are is admin configuration and nothing here names one;
+ * see Spartrak\Payment\Model\PaymentTiming.
  */
 class StampPackedOnPaymentApproval implements ObserverInterface
 {
@@ -78,11 +103,24 @@ class StampPackedOnPaymentApproval implements ObserverInterface
         DeliveryStatus::DELIVERED,
     ];
 
+    public function __construct(
+        // Not in this module's <sequence> and deliberately so — see the note on
+        // Model\PaymentApproval's constructor for the cycle that would create.
+        private readonly PaymentTiming $paymentTiming
+    ) {
+    }
+
     public function execute(Observer $observer): void
     {
         $order = $observer->getEvent()->getData('order');
 
         if (!$order instanceof Order) {
+            return;
+        }
+
+        // See the class header: on these orders an invoice records money taken
+        // at the handover, which is the end of the journey and not the start.
+        if ($this->paymentTiming->isDueOnHandover($order)) {
             return;
         }
 

@@ -132,13 +132,16 @@ class Save extends Action implements HttpPostActionInterface
              * acceptance. The panel disables the fieldset before this point,
              * and a disabled fieldset is a courtesy: anyone can post the form
              * anyway, so the rule is enforced here as well. Model\PaymentApproval
-             * is the single definition both read.
+             * is the single definition both read — including its answer that an
+             * order paid at the handover has no approval to wait for, which is
+             * why this refusal now addresses only the pay-before-dispatch case.
              */
             if (!$this->paymentApproval->isApproved($order)) {
                 throw new LocalizedException(
                     __(
-                        'Invoice this order first. The driver and vehicle can be recorded once the payment '
-                        . 'is accepted — these details go straight onto the customer\'s order page.'
+                        'This order is paid before it ships, so record the payment first — approve the '
+                        . 'transfer, or invoice the order. The driver and vehicle can be recorded once the '
+                        . 'payment is accepted: these details go straight onto the customer\'s order page.'
                     )
                 );
             }

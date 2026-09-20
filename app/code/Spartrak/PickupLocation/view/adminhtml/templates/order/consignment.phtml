@@ -80,6 +80,16 @@ $selectedDestinationId = $block->getSelectedDestinationId();
               values stay readable, nothing can be typed, and the browser does
               not submit a disabled fieldset at all. The server refuses it too;
               see Controller\Adminhtml\Consignment\Save.
+
+              IT NO LONGER SAYS "or invoice it if it is cash on delivery". That
+              sentence was the reported defect: an order paid at the handover
+              has no approval to wait for, so the band never cleared and its one
+              instruction asked a merchant to record money they had not
+              received. Such orders now pass the gate outright and never see
+              this band — Model\PaymentApproval, and
+              Spartrak\Payment\Model\PaymentTiming for the list that decides.
+              What is left is addressed to the case the band is actually for: an
+              order whose customer pays BEFORE it ships.
             */ ?>
             <?php if (!$isPaymentApproved): ?>
                 <div class="message message-warning">
@@ -88,10 +98,18 @@ $selectedDestinationId = $block->getSelectedDestinationId();
                     ) ?></strong>
                     <?= $escaper->escapeHtml(
                         __(
-                            'Invoice this order first — approve the InstaPay transfer, or invoice it if it is '
-                            . 'cash on delivery. The driver and vehicle can be recorded as soon as the payment '
-                            . 'is accepted, and not before: these details go straight onto the customer\'s '
-                            . 'order page.'
+                            'This order is paid before it ships, so the money has to be recorded first — '
+                            . 'approve the transfer, or invoice the order. The driver and vehicle can be '
+                            . 'recorded as soon as the payment is accepted, and not before: these details '
+                            . 'go straight onto the customer\'s order page.'
+                        )
+                    ) ?>
+                    <br>
+                    <?= $escaper->escapeHtml(
+                        __(
+                            'Paid on collection instead? Orders on those payment methods skip this step '
+                            . 'entirely. List the methods at Stores > Configuration > Sales > Checkout > '
+                            . 'Payment Timing.'
                         )
                     ) ?>
                 </div>

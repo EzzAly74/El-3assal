@@ -219,7 +219,7 @@ reverted.
 Only the status is ever restored, never the state, and only one of this module's
 four.
 
-### The consignment form waits for payment
+### The consignment form waits for payment — when there is a payment to wait for
 
 `Model\PaymentApproval` — an invoice exists, which is what §2 calls payment
 acceptance on this store ("an offline invoice is raised: InstaPay approval, or
@@ -232,6 +232,25 @@ disables the fieldset until then (native HTML: the values stay readable, nothing
 can be typed, and a disabled fieldset is not submitted) and
 `Controller\Adminhtml\Consignment\Save` refuses the post, because a disabled
 fieldset is a courtesy and anyone can post the form anyway.
+
+**Reported defect: "on non-InstaPay payments there is no approved status".**
+Correct, and the gate was asking a question those orders cannot answer. On a
+method paid at the handover the money arrives when the driver hands the parcel
+over — after everything this gate guards — so the wait never ended, and the only
+instruction the band offered was to invoice the order: recording money the
+merchant had not received, in order to unlock a form.
+
+Such orders are now approved by definition. Which methods they are is
+`Spartrak\Payment`'s **Payment Timing → Paid on handover** multiselect, and
+nothing here names one. An empty list keeps every order on the invoice rule,
+so a store that never opens the page behaves exactly as it did.
+
+The same fact retires `Observer\StampPackedOnPaymentApproval` for those orders:
+an invoice on them records cash taken at the handover, which is the *end* of the
+journey, and stamping `تم التعبئة` on it would answer "just packed" to the news
+that the customer already has the goods. They reach `تم التعبئة` the way they
+always did — somebody packs them and says so — because for them station 0 is the
+merchant confirming the order, which is a human act with no event behind it.
 
 ## The snapshot check at placement
 

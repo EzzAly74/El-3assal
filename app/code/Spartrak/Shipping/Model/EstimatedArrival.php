@@ -10,7 +10,6 @@ namespace Spartrak\Shipping\Model;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Sales\Api\Data\OrderInterface;
-use Magento\Sales\Model\Order;
 use Magento\Store\Model\ScopeInterface;
 
 /**
@@ -80,6 +79,9 @@ class EstimatedArrival
 
     public function __construct(
         private readonly DeliveryWindow $deliveryWindow,
+        // Which carrier and which method this order is actually on. NOT
+        // Order::getShippingMethod(true) — see windowFor().
+        private readonly OrderShippingMethod $shippingMethod,
         private readonly ScopeConfigInterface $scopeConfig,
         private readonly TimezoneInterface $timezone
     ) {
@@ -131,31 +133,37 @@ class EstimatedArrival
      * now stated once, in configuration, instead of twice, half of it in a
      * hardcoded carrier code here. See DeliveryWindow for the paths.
      *
-     * `getShippingMethod(true)` rather than splitting the stored
-     * "carrier_method" string: the pickup carriers are themselves called
-     * `spartrak_branch` and `spartrak_depot`, so a naive explode('_') on the
-     * first underscore reads their carrier as "spartrak" and would look up the
-     * courier's window for a collection order.
+     * ===========================================================================
+     * AND IT NO LONGER SPLITS THE METHOD STRING WITH CORE'S OWN SPLITTER
+     * ===========================================================================
+     * SECOND REPORTED DEFECT, same symptom, different cause: after the carrier
+     * test was removed, `مقدر الوصول` was STILL missing from every branch and
+     * depot order while appearing correctly on courier ones.
+     *
+     * This method used to call `$order->getShippingMethod(true)`, whose docblock
+     * here claimed it was chosen precisely BECAUSE a naive `explode('_')` would
+     * misread the pickup carriers. It does not: core's implementation is that
+     * explode, with a limit of 2. `spartrak_depot_depot` came back as carrier
+     * `spartrak`, method `depot_depot`, so the lookup asked for
+     * `carriers/spartrak/depot_depot_days_max` — a path no merchant can ever
+     * fill — and the null it produced was read as "no promise made".
+     *
+     * Model\OrderShippingMethod splits it against the carriers that actually
+     * exist, longest prefix first, which is the same prefix rule
+     * Spartrak\PickupLocation\Model\PickupType had already been forced to
+     * write for the same reason.
      *
      * @return array{min: int, max: int}|null
      */
     private function windowFor(OrderInterface $order): ?array
     {
-        if (!$order instanceof Order) {
-            return null;
-        }
-
-        $method = $order->getShippingMethod(true);
+        $method = $this->shippingMethod->forOrder($order);
 
         if ($method === null) {
             return null;
         }
 
-        return $this->deliveryWindow->get(
-            (string) $method->getData('carrier_code'),
-            (string) $method->getData('method'),
-            $order->getStoreId()
-        );
+        return $this->deliveryWindow->get($method['carrier'], $method['method'], $order->getStoreId());
     }
 
     /**
