@@ -31,6 +31,13 @@ define([
     'jquery',
     'mage/translate',
     'Magento_Customer/js/customer-data',
+    /*
+     * The store's ONE client-side answer to "is this an Egyptian mobile
+     * number?", shared with both address forms. It used to be a private method
+     * on this widget, which meant the address forms had no rule at all — see
+     * that module's header.
+     */
+    'Spartrak_CustomerAuth/js/phone/egyptian-mobile',
     'mage/cookies',
     /*
      * The widget factory ALONE, not the jQuery UI aggregate.
@@ -44,7 +51,7 @@ define([
      * "./version"] and nothing else: 2 files, 4,432 bytes.
      */
     'jquery/ui-modules/widget'
-], function ($, $t, customerData) {
+], function ($, $t, customerData, egyptianMobile) {
     'use strict';
 
     /**
@@ -924,31 +931,24 @@ define([
         // ------------------------------------------------------------------
 
         /**
-         * Mirrors the backend's Egyptian-mobile rule for immediate UX
-         * feedback ONLY — Normalizer::assertReachableByCountry() in PHP
-         * remains the single authority on what phone number is actually
-         * accepted. Kept deliberately narrow (this exact pattern, nothing
-         * more) specifically so it stays a mirror rather than a second,
-         * independently-evolving implementation: if the backend's rule ever
-         * changes, this one has to be re-copied by hand, and a narrow, obvious
-         * copy is far easier to notice has gone stale than a "clever"
-         * equivalent would be.
+         * Mirrors the backend's Egyptian-mobile rule for immediate UX feedback
+         * ONLY — Normalizer::assertReachableByCountry() in PHP remains the
+         * single authority on what phone number is actually accepted.
          *
-         * Accepts an optional leading trunk "0" (the everyday local spelling,
-         * "01012345678") or none (the country-code selector already implies
-         * it, "1012345678") — both normalize to the same account either way.
+         * THE PATTERN USED TO BE INLINE HERE. It was moved to
+         * `Spartrak_CustomerAuth/js/phone/egyptian-mobile` when the address
+         * forms needed the same rule: a private copy on this widget is exactly
+         * why رقم الموبايل and رقم اضافي had no client-side format check at all,
+         * on a store whose delivery process is a phone call. Delegating keeps
+         * one answer to one question (CLAUDE.md §9); that module's header
+         * carries the full reasoning, including the Arabic-Indic digit fold this
+         * version silently lacked.
          *
          * @param {String} value
          * @return {Boolean}
          */
         _isValidEgyptianPhone: function (value) {
-            var digits = $.trim(value).replace(/\D/g, '');
-
-            if (digits.charAt(0) === '0') {
-                digits = digits.slice(1);
-            }
-
-            return (/^1[0125]\d{8}$/).test(digits);
+            return egyptianMobile.isValid(value);
         },
 
         /**

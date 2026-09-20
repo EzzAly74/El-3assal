@@ -49,6 +49,14 @@ var config = {
       // components/_loader.less already styles does the rest.
       spartrakNavPending: "js/spartrak-nav-pending",
       spartrakMinicartDefer: "js/spartrak-minicart-defer",
+            // The price histogram's in-range highlight, live while a slider
+      // handle is dragged. The server still paints the committed range;
+      // this only takes over for the duration of the gesture.
+      spartrakPriceHistogram: "js/spartrak-price-histogram",
+      // The two price fields and the three range rows they derive. Was a
+      // ~300-line inline <script> in the filter template, which this
+      // storefront's CSP silently dropped — see the file.
+      spartrakPriceRange: "js/spartrak-price-range",
     },
   },
   /*
@@ -126,6 +134,18 @@ var config = {
        */
       "Mageplaza_AjaxLayer/js/model/loader": {
         "js/mageplaza-ajax-loader-mixin": true,
+      },
+            /*
+       * Three corrections on the price slider's drag path — a sane step, a
+       * per-frame write into a display:none element, and an unguarded
+       * keyboard commit. All three are cost, not behaviour; see the file.
+       *
+       * Here and not in spartrak_rtl, unlike the slider's RTL geometry
+       * mixin: none of this is direction specific, and the English store
+       * has exactly the same slider.
+       */
+      "Mageplaza_LayeredNavigation/js/view/layer": {
+        "js/spartrak-mplayer-mixin": true,
       },
     },
   },

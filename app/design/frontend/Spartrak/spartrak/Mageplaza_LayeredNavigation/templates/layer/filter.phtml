@@ -36,8 +36,10 @@
  * request parameter on the current URL and dropping `p` (page). That is the
  * same parameter the slider and the option rows use, so the inputs are a
  * third way into one existing, working filter — not a parallel mechanism.
- * The ~12 lines of inline JS exist because a GET form cannot join two
- * fields into one parameter; there is no library and no new JS file.
+ * JavaScript is involved because a GET form cannot join two fields into one
+ * parameter. It lives in js/spartrak-price-range.js and is wired through
+ * `data-mage-init` on the form. It used to be an inline <script> here, which
+ * this storefront's CSP silently dropped — see the note above the config.
  *
  * FIGMA VALUE SWAP, CORRECTED DELIBERATELY: in the design the field
  * labelled "الاعلي" (highest) shows 500 and the one labelled "الاقل"
@@ -168,9 +170,9 @@ $refPair = $usablePair(
 [$refLow, $refHigh] = $refPair ?? [null, null];
 
 /*
- * The catalogue's real bounds, handed to the inline script so that filling in
+ * The catalogue's real bounds, handed to js/spartrak-price-range.js so that filling in
  * one field can complete the other. Zero when the histogram could not be
- * built, and the script then falls back rather than inventing a number.
+ * built, and the module then falls back rather than inventing a number.
  */
 $catalogMin = $histogram !== null ? (float) $histogram->getMinPrice() : 0.0;
 $catalogMax = $histogram !== null ? (float) $histogram->getMaxPrice() : 0.0;
@@ -197,7 +199,7 @@ $catalogMax = $histogram !== null ? (float) $histogram->getMaxPrice() : 0.0;
  * run". Core never divides, so this is Mageplaza's bug; their file says not
  * to edit it and it is third-party, so it is worked around here.
  *
- * Both values are shared by the PHP rows and the inline script below, which
+ * Both values are shared by the PHP rows and js/spartrak-price-range.js, which
  * MUST agree: they are compared as strings to decide which row is chosen.
  */
 $priceFloor = 0;
@@ -235,12 +237,68 @@ $appliedKey = trim($appliedRange);
          * that correctly renders nothing until real prices exist — an empty
          * chart is not drawn with invented bars.
          */
+
+        /*
+         * ===================================================================
+         * CONFIG FOR js/spartrak-price-range.js
+         * ===================================================================
+         * This used to be JSON-interpolated into a ~300-line inline <script>
+         * just below the form. That script never ran: this storefront enforces
+         * a CSP that blocks inline scripts, so typing a price did nothing and
+         * the three range rows stayed hidden for ever — while the slider beside
+         * them kept working, because its own wiring is a data attribute.
+         *
+         * A CSP hash could not have rescued it either. Three of the values
+         * below vary per request, so the script body differed on every response
+         * and no static hash could match. Moving the logic into a module and
+         * handing it this object through `data-mage-init` makes the page carry
+         * DATA rather than CODE, which CSP has no quarrel with — and the logic
+         * becomes separately cacheable instead of being re-sent inside every
+         * listing response.
+         *
+         * The label patterns come from PHP rather than being rebuilt in JS, so
+         * the Arabic word order and the currency's own placement stay with the
+         * translation instead of being hardcoded in a script.
+         */
+        $moneySample = (string) $priceHelper->currency(0, true, false);
+        $rangeConfig = [
+            'param' => (string) $attributeCode,
+            'moneySample' => $moneySample,
+            'under' => (string) __('Under %1', '@'),
+            'above' => (string) __('%1 and above', '@'),
+            /*
+             * The same two open-end values the PHP rows use. Hardcoding them a
+             * second time in JS is how the two sides last drifted apart: PHP
+             * was corrected to a numeric ceiling and the script kept writing an
+             * empty one, so every keystroke rewrote the hrefs back into the
+             * shape that 500s the page.
+             */
+            'floor' => (string) $priceFloor,
+            'ceil' => (string) $priceCeil,
+            // Marks the chosen row as the module rebuilds them.
+            'applied' => $appliedKey,
+            /*
+             * The catalogue's own bounds, used to COMPLETE the other field when
+             * only one is filled. Zero when the histogram could not be built;
+             * the module then falls back rather than guessing.
+             */
+            'catalogMin' => $catalogMin,
+            'catalogMax' => $catalogMax,
+        ];
         ?>
-        <form class="spartrak-price-inputs" data-spartrak-nav-loader id="<?= $block->escapeHtmlAttr($formId) ?>" action="#" method="get">
+        <form class="spartrak-price-inputs"
+              data-spartrak-nav-loader
+              id="<?= $block->escapeHtmlAttr($formId) ?>"
+              action="#"
+              method="get"
+              data-mage-init='<?= $block->escapeHtmlAttr(json_encode(
+                  ['spartrakPriceRange' => $rangeConfig],
+                  JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+              )) ?>'>
                 <?php /*
                   PLAIN DECIMALS, NOT FORMATTED CURRENCY.
                   These fields used to be seeded through the price helper, so
-                  under ar_EG they held "١٬٠٠٠٫٠٠ ج.م" — and the script below
+                  under ar_EG they held "١٬٠٠٠٫٠٠ ج.م" — and the module
                   read that back by converting Arabic-Indic digits and then
                   stripping everything else, which silently threw away the
                   decimal mark ٫ (U+066B) and the group mark ٬ (U+066C) and
@@ -277,367 +335,6 @@ $appliedKey = trim($appliedRange);
                 </label>
                 <button type="submit" class="spartrak-price-inputs__submit"><?= $block->escapeHtml(__('Apply')) ?></button>
             </form>
-            <?php
-            /*
-             * Two jobs, both small, both about the two price fields.
-             *
-             * 1. SUBMIT -> navigate to `price=low-high`. That is Magento's own
-             *    parameter, the same one the slider and the three range rows
-             *    write, so the fields are a third way into ONE filter.
-             *
-             * 2. TYPING -> rewrite the three range rows live, so "تحت 500" and
-             *    "500 - 5000" track what is in the fields before the shopper
-             *    commits. Without this the rows only catch up after a reload,
-             *    which reads as the fields not working.
-             *
-             * THE ARABIC-INDIC DIGIT BUG THIS ALSO FIXES. The old handler read
-             * the fields with `value.replace(/[^\d.]/g, '')`. In JavaScript
-             * `\d` is ASCII 0-9 ONLY — it does not match ٠١٢٣٤٥٦٧٨٩. The fields
-             * are seeded through Magento's price helper, which renders
-             * Arabic-Indic digits under ar_EG, so on this storefront that strip
-             * returned an EMPTY STRING and the form submitted nothing. Digits
-             * are now normalised to ASCII first, covering both the Arabic-Indic
-             * (U+0660-0669) and Extended Arabic-Indic (U+06F0-06F9) blocks.
-             *
-             * The label patterns come from PHP rather than being rebuilt in JS,
-             * so the Arabic word order and the currency's own placement stay
-             * with the translation instead of being hardcoded here.
-             */
-            $moneySample = (string) $priceHelper->currency(0, true, false);
-            $rangeConfig = [
-                'param' => (string) $attributeCode,
-                'moneySample' => $moneySample,
-                'under' => (string) __('Under %1', '@'),
-                'above' => (string) __('%1 and above', '@'),
-                /*
-                 * The same two open-end values the PHP rows use. Hardcoding
-                 * them a second time in JS is how the two sides last drifted
-                 * apart: PHP was corrected to a numeric ceiling and the script
-                 * kept writing an empty one, so every keystroke rewrote the
-                 * hrefs back into the shape that 500s the page.
-                 */
-                'floor' => (string) $priceFloor,
-                'ceil' => (string) $priceCeil,
-                // Marks the chosen row as the script rebuilds them.
-                'applied' => $appliedKey,
-                /*
-                 * The catalogue's own bounds, used to COMPLETE the other field
-                 * when only one is filled. Zero when the histogram could not
-                 * be built; the script then falls back rather than guessing.
-                 */
-                'catalogMin' => $catalogMin,
-                'catalogMax' => $catalogMax,
-            ];
-            ?>
-            <script>
-                (function () {
-                    'use strict';
-
-                    var form = document.getElementById('<?= $block->escapeJs($formId) ?>');
-
-                    if (!form || form.getAttribute('data-spartrak-bound')) {
-                        return;
-                    }
-
-                    form.setAttribute('data-spartrak-bound', '1');
-
-                    var cfg = <?= /* @noEscape */ json_encode(
-                        $rangeConfig,
-                        JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
-                    ) ?>;
-
-                    // Arabic-Indic and Extended Arabic-Indic digits -> ASCII.
-                    // See the PHP note above: without this the fields read as
-                    // empty on an Arabic store view.
-                    function toAscii(text) {
-                        return String(text)
-                            .replace(/[\u0660-\u0669]/g, function (d) {
-                                return d.charCodeAt(0) - 0x0660;
-                            })
-                            .replace(/[\u06F0-\u06F9]/g, function (d) {
-                                return d.charCodeAt(0) - 0x06F0;
-                            });
-                    }
-
-                    function read(role) {
-                        var field = form.querySelector('[data-role="' + role + '"]');
-
-                        if (!field) {
-                            return '';
-                        }
-
-                        /*
-                         * The Arabic decimal mark ٫ becomes a point and the
-                         * group mark ٬ is dropped BEFORE the catch-all strip.
-                         * Letting the strip eat them turned ١٬٠٠٠٫٠٠ into
-                         * 100000 — a hundred times the price. They are not
-                         * noise: one of the two IS the decimal point.
-                         */
-                        return toAscii(field.value)
-                            .replace(/٫/g, '.')
-                            .replace(/[٬,\s]/g, '')
-                            .replace(/[^0-9.]/g, '');
-                    }
-
-                    /*
-                     * A field as a NUMBER, or null when it holds nothing
-                     * usable. Everything downstream needs numbers, and
-                     * "1000.00" and "1000" have to be the same thing: the row
-                     * hrefs are compared as strings against what PHP wrote,
-                     * and PHP writes (string)(float) — that is "1000".
-                     */
-                    function num(role) {
-                        var raw = read(role);
-
-                        if (raw === '') {
-                            return null;
-                        }
-
-                        var value = Number(raw);
-
-                        return isFinite(value) ? value : null;
-                    }
-
-                    /*
-                     * The currency's own shape, learnt from a formatted zero
-                     * rather than hardcoded: everything that is not a digit or a
-                     * separator is the symbol, and whether it leads or trails is
-                     * read off the same sample. That keeps this correct for a
-                     * second store view without a second code path.
-                     */
-                    var sample = toAscii(cfg.moneySample || '');
-                    var symbol = sample.replace(/[0-9.,\u066B\u066C\s]/g, '');
-                    var symbolLeads = /^[^0-9]/.test(sample.trim());
-
-                    function money(value) {
-                        var n = Number(value);
-
-                        if (!isFinite(n)) {
-                            return String(value);
-                        }
-
-                        var num = n.toLocaleString(document.documentElement.lang || undefined);
-
-                        if (!symbol) {
-                            return num;
-                        }
-
-                        return symbolLeads ? symbol + ' ' + num : num + ' ' + symbol;
-                    }
-
-                    /*
-                     * `refLow`/`refHigh` are the bounds the shopper typed, and
-                     * they ride along on every link so the rows still read
-                     * 1,000 / 5,000 on the page that loads. Without them the
-                     * next render rebuilds the rows from the APPLIED range and
-                     * "under 1,000" turns into "under 0.00".
-                     */
-                    function rangeHref(from, to, refLow, refHigh) {
-                        var url = new URL(window.location.href);
-
-                        url.searchParams.set(cfg.param, from + '-' + to);
-
-                        /*
-                         * Same test the PHP applies: a positive low under a
-                         * higher high, or the pair is not worth carrying. The
-                         * `delete` branch matters — this URL is built from the
-                         * CURRENT one, so an unusable pair has to clear any
-                         * stale reference points rather than leave them to
-                         * contradict what the shopper just typed.
-                         */
-                        if (refLow > 0 && refHigh > refLow) {
-                            url.searchParams.set('sp_pmin', String(refLow));
-                            url.searchParams.set('sp_pmax', String(refHigh));
-                        } else {
-                            url.searchParams.delete('sp_pmin');
-                            url.searchParams.delete('sp_pmax');
-                        }
-
-                        // A new filter always starts at page 1, or a shopper on
-                        // page 4 of the old result set lands on an empty page.
-                        url.searchParams.delete('p');
-
-                        return url.toString();
-                    }
-
-                    /*
-                     * Fills the three rows from the current field values and
-                     * SHOWS them — that second half is what was missing. PHP
-                     * renders three empty shells whenever there are no
-                     * reference points, so this only has to populate and
-                     * unhide them. Before, it bailed on `rows.length !== 3`
-                     * against a list PHP had not rendered at all, so typing
-                     * 1,000 and 5,000 produced nothing whatsoever.
-                     *
-                     * Scoped to the document rather than the form: the rows are
-                     * siblings of the form, not children of it.
-                     */
-                    function syncRows() {
-                        var list = document.querySelector('[data-price-ranges]');
-
-                        if (!list) {
-                            return;
-                        }
-
-                        var rows = list.querySelectorAll('[data-range-index]');
-
-                        if (rows.length !== 3) {
-                            return;
-                        }
-
-                        var low = num('price-from'),
-                            high = num('price-to');
-
-                        // The same rule the PHP applies: a positive low under a
-                        // higher high. "Under 0" is not a range.
-                        if (low === null || high === null || low <= 0 || high <= low) {
-                            list.hidden = true;
-
-                            return;
-                        }
-
-                        var lowText = money(low),
-                            highText = money(high),
-                            labels = [
-                                (cfg.under || '@').replace('@', lowText),
-                                lowText + ' - ' + highText,
-                                (cfg.above || '@').replace('@', highText)
-                            ],
-                            bounds = [
-                                [cfg.floor, low],
-                                [low, high],
-                                [high, cfg.ceil]
-                            ];
-
-                        Array.prototype.forEach.call(rows, function (row, i) {
-                            var label = row.querySelector('[data-range-label]'),
-                                from = bounds[i][0],
-                                to = bounds[i][1],
-                                chosen = from + '-' + to === cfg.applied;
-
-                            if (label) {
-                                label.textContent = labels[i];
-                            }
-
-                            row.setAttribute('href', rangeHref(from, to, low, high));
-                            row.classList.toggle('spartrak-price-range--chosen', chosen);
-
-                            if (chosen) {
-                                row.setAttribute('aria-current', 'true');
-                            } else {
-                                row.removeAttribute('aria-current');
-                            }
-                        });
-
-                        list.hidden = false;
-                    }
-
-                    /*
-                     * ONE FIELD COMPLETES THE OTHER.
-                     *
-                     * Only a lower bound means "from here upwards", only an
-                     * upper bound means "up to here". Rather than leave the
-                     * pair half-stated — which shows no rows, because the rows
-                     * need both numbers — the empty side is filled in.
-                     *
-                     * On `change`, not `input`: completing the other field
-                     * mid-keystroke fights the shopper while they are still
-                     * typing. `change` fires on blur or Enter, which is the
-                     * point at which they have finished with that field. It
-                     * never OVERWRITES a value they put there themselves.
-                     */
-                    function autofill(event) {
-                        var changed = event.target,
-                            role = changed && changed.getAttribute
-                                ? changed.getAttribute('data-role')
-                                : null;
-
-                        if (role !== 'price-from' && role !== 'price-to') {
-                            return;
-                        }
-
-                        if (num(role) === null) {
-                            return;
-                        }
-
-                        var otherRole = role === 'price-from' ? 'price-to' : 'price-from';
-
-                        if (read(otherRole) !== '') {
-                            return;
-                        }
-
-                        /*
-                         * The high side falls back to the ceiling when the
-                         * catalogue maximum is unknown. The low side has no
-                         * fallback: the only candidate would be 0, and "under
-                         * 0" is not a range — so on a catalogue with no
-                         * positive minimum the shopper types the low bound
-                         * themselves rather than being handed an invented one.
-                         */
-                        var catalogMin = Number(cfg.catalogMin),
-                            catalogMax = Number(cfg.catalogMax),
-                            value;
-
-                        if (role === 'price-from') {
-                            value = isFinite(catalogMax) && catalogMax > 0
-                                ? catalogMax
-                                : Number(cfg.ceil);
-                        } else {
-                            value = isFinite(catalogMin) && catalogMin > 0 ? catalogMin : null;
-                        }
-
-                        if (value === null) {
-                            return;
-                        }
-
-                        var field = form.querySelector('[data-role="' + otherRole + '"]');
-
-                        if (field) {
-                            field.value = value.toFixed(2);
-                        }
-                    }
-
-                    form.addEventListener('submit', function (event) {
-                        event.preventDefault();
-
-                        var low = num('price-from'),
-                            high = num('price-to');
-
-                        if (low === null && high === null) {
-                            return;
-                        }
-
-                        /*
-                         * A half-filled form still applies: an open low end is
-                         * the floor and an open high end the ceiling. Both
-                         * halves are always sent as numbers — an empty one is
-                         * the TypeError described at the top of this file.
-                         */
-                        var from = low === null ? Number(cfg.floor) : low,
-                            to = high === null ? Number(cfg.ceil) : high;
-
-                        if (to <= from) {
-                            return;
-                        }
-
-                        window.location.assign(rangeHref(from, to, from, to));
-                    });
-
-                    form.addEventListener('input', syncRows);
-                    form.addEventListener('change', function (event) {
-                        autofill(event);
-                        syncRows();
-                    });
-
-                    /*
-                     * NOT called on load, deliberately. PHP has already
-                     * rendered the rows from the reference points; running
-                     * this now would immediately rebuild them from the FIELDS,
-                     * which hold the applied range, and undo exactly the split
-                     * the two `sp_*` parameters exist to create.
-                     */
-                }());
-            </script>
     </div>
 <?php endif; ?>
 <?php
@@ -695,9 +392,9 @@ $appliedKey = trim($appliedRange);
  * THREE ROW SHELLS ARE ALWAYS RENDERED WHEN THIS IS THE PRICE FILTER.
  *
  * Empty ones when there are no reference points yet, and the whole list is
- * then `hidden`. That is not padding: the inline script above fills these in
+ * then `hidden`. That is not padding: js/spartrak-price-range.js fills these in
  * as the shopper types, and it can only fill rows that exist. When the list
- * was rendered conditionally the script found nothing, bailed, and typing
+ * was rendered conditionally the module found nothing, bailed, and typing
  * 1,000 and 5,000 produced no rows at all until the form was submitted —
  * which is the "nothing happens" this file is being changed to fix.
  *
@@ -722,7 +419,7 @@ if ($isSlider && $refLow !== null && $refHigh !== null) {
      * so these rows are a third way into one existing filter rather than a
      * parallel mechanism. $priceFloor / $priceCeil are defined at the top of
      * this file, next to the explanation of why the open ends are written the
-     * way they are; the inline script is handed the same two values so both
+     * way they are; that module is handed the same two values so both
      * sides produce byte-identical URLs.
      */
     $priceRanges = [

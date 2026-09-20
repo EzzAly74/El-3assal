@@ -66,10 +66,16 @@
   }
 }
 
-// Once the player is mounted the layer stops being a centring box and becomes
-// a frame.
+// Once the player is mounted the layer keeps the centring job it already had
+// for the play button, because the player is no longer the full size of the
+// stage — see the 9:16 note on .spartrak-pdp-video__player below. It only
+// takes the dark ground, so whatever the vertical player does not cover reads
+// as the letterbox of a video rather than as the gallery showing through.
+//
+// (This rule used to set `display: block`. That was correct while the player
+// was 100% x 100%; with a narrower player it would pin the frame to the
+// inline-start edge of the stage.)
 .spartrak-pdp-video__layer--playing {
-  display: block;
   background-color: var(--color-bg-inverse);
 }
 
@@ -92,7 +98,9 @@
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    transform 0.15s ease;
 
   &::before {
     content: "";
@@ -121,10 +129,38 @@
 // An <iframe>, and only ever an iframe: Magento's media gallery stores a
 // product video as a provider URL, so YouTube and Vimeo are the only two
 // things a merchant can save.
+// ---------------------------------------------------------------------------
+// 9:16 — THE PLAYER IS RESHAPED, THE GALLERY IS NOT
+// ---------------------------------------------------------------------------
+// Every video on this storefront is short-form vertical (1080x1920), so the
+// player has to be that shape or a vertical source plays inside two black
+// pillars. Same requirement, same reasoning and the same departure from the
+// design file as the homepage frame — the argument is written out once, in
+// components/_homepage-sections.less on .spartrak-home-showcase__media.
+//
+// WHAT IS DELIBERATELY NOT TOUCHED: the stage. `.fotorama__stage` is Magento's
+// gallery and it also draws every one of the product's photographs; giving IT
+// the 9:16 would turn every product image on every PDP into a vertical
+// letterbox, on the ~8,900 products in this catalogue that have no video at
+// all. So the 9:16 box is centred INSIDE the stage instead. The stage keeps
+// its reserved 500px height (components/_pdp.less), which means starting a
+// video reflows nothing and costs no layout shift (CLAUDE.md section 12).
+//
+// HEIGHT-DRIVEN, for the same reason as the homepage's desktop frame: the
+// stage's height is definite, so the ratio derives the width from it and the
+// box can never be wrong. 500 x 9/16 = 281px, and that is narrower than the
+// stage at every viewport in scope — 816px on desktop, and ~288px even on a
+// 320px phone — so the derived width always fits and never has to be clamped,
+// which is the only thing that could have distorted it.
+//
+// No `object-fit` here and none is possible: this is an <iframe>, not an
+// <img>, because Magento's media gallery stores a product video as a provider
+// URL. The provider fits its own source to the frame it is given.
 .spartrak-pdp-video__player {
   display: block;
-  width: 100%;
-  height: 100%;
+  block-size: 100%;
+  inline-size: auto;
+  aspect-ratio: 9 / 16;
   border: 0;
   background-color: var(--color-bg-inverse);
 }

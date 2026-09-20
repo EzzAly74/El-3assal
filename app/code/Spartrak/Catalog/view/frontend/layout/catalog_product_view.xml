@@ -1,0 +1,74 @@
+<?xml version="1.0"?>
+<!--
+Spartrak — PDP breadcrumb: back to server-side rendering.
+
+===========================================================================
+THE TWO THINGS THIS FILE DOES
+===========================================================================
+1. PUTS THE TEMPLATE BACK. Magento_Catalog's own catalog_product_view.xml
+   (2.4.8, line 32) re-points the shared `breadcrumbs` block at
+   Magento_Catalog::product/breadcrumbs.phtml — an empty <div> plus a
+   data-mage-init that asks JavaScript to build the trail by scraping the top
+   menu's DOM. This theme's mega-nav does not carry the Luma markup that
+   parser needs, so the trail came out as "home > product" with no categories
+   in it at all.
+
+   Naming Magento_Theme::html/breadcrumbs.phtml here restores the PLAIN
+   server-rendered template — the very same one the category page, the search
+   page, the cart and the account section already use. One breadcrumb markup
+   site for the whole storefront again (CLAUDE.md section 9), and
+   components/_breadcrumbs.less keeps styling all of it from one rule set.
+
+   This overrides core because Spartrak_Catalog already sequences AFTER
+   Magento_Catalog (etc/module.xml), so this file merges later and its
+   `template` attribute is the one that survives.
+
+   Core's `viewModel` argument (Magento\Catalog\ViewModel\Product\Breadcrumbs)
+   stays declared on the block and is now unread — layout XML can override an
+   argument's value but has no syntax for removing one. It costs a single
+   object instantiation and is left rather than shadowed with a fake value,
+   which would be the hack. It disappears on its own the day core stops
+   declaring it.
+
+2. MOUNTS THE BLOCK THAT FILLS IT. Magento\Theme\Block\Html\Breadcrumbs takes
+   its crumbs through addCrumb(), which no layout instruction can call, so
+   every page that has a trail has a block that pushes one in from
+   _prepareLayout(): Magento\Catalog\Block\Breadcrumbs does it for the
+   category page, Magento\CatalogSearch\Block\Result for the search page.
+   Spartrak\Catalog\Block\Product\Breadcrumbs is the PDP's, and it derives the
+   category path from the product's own assignments rather than the session —
+   see that class for why the session would poison the full-page cache.
+
+===========================================================================
+WHY IT IS DECLARED AS A CHILD OF `breadcrumbs`
+===========================================================================
+A block that fills another block has to be generated after it. Nesting it
+makes that a structural fact instead of a container-ordering assumption: this
+theme MOVES the crumb out of `page.top` into `columns.top`
+(Magento_Theme/layout/default.xml), and a sibling mounted in some other
+container would silently start resolving `getBlock('breadcrumbs')` to false
+the day that move changes. A child cannot.
+
+It renders nothing in that position either: the class extends AbstractBlock,
+whose _toHtml() returns '', and html/breadcrumbs.phtml never calls
+getChildHtml().
+
+===========================================================================
+WHY THIS LIVES IN THE MODULE AND NOT IN THE THEME
+===========================================================================
+The block class ships in Spartrak_Catalog, and a class whose only mounting
+point sits in a different component is a class that breaks quietly when that
+component is swapped. Keeping the declaration next to the code means the PDP
+crumb is correct under any theme this module is enabled for — including the
+Porto fallback (CLAUDE.md section 2) — and the theme's own
+Magento_Catalog/layout/catalog_product_view.xml stays free to be about the
+PDP's layout, which is all it is about today.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceBlock name="breadcrumbs" template="Magento_Theme::html/breadcrumbs.phtml">
+            <block class="Spartrak\Catalog\Block\Product\Breadcrumbs"
+                   name="spartrak.pdp.breadcrumbs"/>
+        </referenceBlock>
+    </body>
+</page>

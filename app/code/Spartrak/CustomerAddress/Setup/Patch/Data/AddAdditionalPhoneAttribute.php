@@ -44,6 +44,23 @@ use Magento\Framework\Setup\Patch\DataPatchInterface;
  * That is also why it needs no template of its own on either viewport: the
  * desktop modal and the mobile bottom sheet render the same metadata-driven
  * fieldset, so one registration serves both.
+ *
+ * ===========================================================================
+ * `user_defined => true` BELOW IS WRONG, AND IS REPAIRED BY A SECOND PATCH
+ * ===========================================================================
+ * The claim above — that listing `customer_register_address` is what puts the
+ * field on the checkout — is only half the story, and the missing half is why
+ * the checkout's address dialog has never drawn رقم اضافي at all.
+ *
+ * `Checkout\Block\Checkout\LayoutProcessor::getAddressAttributes()` loads that
+ * form's collection and then skips every attribute with `is_user_defined`, so
+ * this one is dropped before AttributeMerger ever sees it. The same flag also
+ * gates `EavSetup::addAttribute()`'s attribute-set assignment.
+ *
+ * RepairAdditionalPhoneRegistration, in this same directory, clears the flag
+ * and carries the full explanation of both consequences. This patch is left
+ * exactly as it ran, because it has already run everywhere and rewriting it
+ * would describe a state no database is in.
  */
 class AddAdditionalPhoneAttribute implements DataPatchInterface
 {

@@ -13,14 +13,32 @@ use Magento\Checkout\Block\Checkout\LayoutProcessor;
  * Re-points the checkout's additional-phone field at `custom_attributes`.
  *
  * ===========================================================================
- * THE FIELD APPEARS BY ITSELF; IT JUST POSTS TO THE WRONG PLACE
+ * THIS RAN AGAINST A FIELD THAT WAS NOT THERE
  * ===========================================================================
- * Adding `customer_register_address` to the attribute's used_in_forms is what
- * puts the field on the checkout at all - AttributeMerger builds the address
- * fieldset straight from address metadata, which is also why the desktop modal
- * and the mobile bottom sheet both get it with no template work.
+ * Every `isset()` below was false, on every checkout, from the day the file was
+ * written. It was reported as "I can't edit the additional number in checkout",
+ * with a screenshot of the dialog showing five fields and no رقم اضافي.
  *
- * But AttributeMerger assigns every field a flat dataScope of
+ * The header used to say the field "appears by itself" because
+ * `customer_register_address` is in the attribute's used_in_forms. That gets it
+ * into the collection LayoutProcessor::getAddressAttributes() iterates, and the
+ * loop then throws it away:
+ *
+ *     if ($attribute->getIsUserDefined()) {
+ *         continue;
+ *     }
+ *
+ * — and AddAdditionalPhoneAttribute registered it as user-defined.
+ * Setup\Patch\Data\RepairAdditionalPhoneRegistration clears that flag; from
+ * there the sentence is true and the rest of this header describes what then
+ * has to be fixed about the field.
+ *
+ * NOTHING BELOW CHANGED when the flag did. The code was always right about the
+ * field it would find - it simply never found one, which is exactly the class of
+ * bug this module's README warns about: every link in this chain fails silently,
+ * so a broken one upstream looks like working code downstream.
+ *
+ * AttributeMerger assigns every field a flat dataScope of
  * `<prefix>.<attributeCode>`, and Magento_Checkout/js/model/new-customer-address
  * maps a HARDCODED list of address properties onto the object it sends. That
  * list has no `additional_phone` in it, so a field at
@@ -38,12 +56,15 @@ use Magento\Checkout\Block\Checkout\LayoutProcessor;
  * different point in the chain, each time without an error.
  *
  * ===========================================================================
- * WHY IT ALSO SETS THE LABEL AND POSITION
+ * IT ALSO ATTACHES THE FIELD'S OWN VALIDATION, AND NOTHING ELSE
  * ===========================================================================
- * Figma's add-address form (557:4731) places رقم اضافي directly beneath the
- * primary telephone field. sortOrder is set relative to core's telephone (which
- * AttributeMerger gives 130 by default from the attribute's own sort_order), so
- * the pair stays together whichever way the rest of the form is reordered.
+ * The rules travel with the field because they describe the VALUE, not the
+ * form: `max_text_length` is the column's width and `spartrak-egyptian-mobile`
+ * is what a phone number on this store is. Both hold on the billing forms this
+ * plugin also reaches, which Spartrak_Checkout's layout plugin does not.
+ *
+ * Label and position are deliberately NOT set here — see rescope() for the
+ * duplicate-label defect that came of doing so.
  */
 class ScopeAdditionalPhoneToCustomAttributes
 {
@@ -103,15 +124,54 @@ class ScopeAdditionalPhoneToCustomAttributes
     private function rescope(array $field, string $prefix): array
     {
         $field['dataScope'] = $prefix . '.custom_attributes.' . self::ATTRIBUTE_CODE;
-        $field['label'] = __('Additional phone');
-        // Immediately after telephone, which AttributeMerger places at the
-        // attribute's own sort_order.
-        $field['sortOrder'] = 145;
 
-        // Optional by design - a shopper with one number must not be blocked.
+        /**
+         * ===================================================================
+         * THE LABEL AND THE ORDER ARE NOT THIS PLUGIN'S BUSINESS
+         * ===================================================================
+         * This used to set `label => 'Additional phone'` and `sortOrder => 145`
+         * as well. Both were then the SECOND answer to a question
+         * Spartrak\Checkout\Plugin\Checkout\AddressFormLayout already answers for
+         * every field on that form — `'Additional number'` at sortOrder 60,
+         * directly beneath telephone, which is what Figma draws (557:4731).
+         *
+         * And this one won. Magento composes `after` plugins in ascending
+         * sortOrder, so the one declared at 100 here ran last and overwrote the
+         * checkout's own label — leaving the storefront with two names for one
+         * field: "Additional number" in My Account and on Figma, "Additional
+         * phone" in the checkout. Both happen to translate to رقم اضافي, which
+         * is exactly why it survived: it was invisible in the primary locale.
+         *
+         * So presentation goes back to the plugin that owns presentation, and
+         * this one keeps the single job its name states. On the BILLING forms —
+         * which AddressFormLayout does not reshape, because this storefront
+         * bills to the shipping address — the field now falls back to the
+         * attribute's own frontend label, which is a correct Arabic label
+         * rather than a hardcoded second one.
+         */
+
+        /**
+         * Optional by design - a shopper with one number must not be blocked -
+         * but checked when it IS given.
+         *
+         * `spartrak-egyptian-mobile` passes an empty value and judges only a
+         * value that is there, so "optional" and "must be a real number" are
+         * both true with no `required-entry` anywhere near it. It is registered
+         * with the checkout's validator by Spartrak_CustomerAuth's
+         * requirejs-config, from the same predicate the account address form and
+         * the login modal use; the server-side half is
+         * Spartrak\CustomerAddress\Model\Validator\PhoneNumbers, which is the
+         * authority.
+         *
+         * The length cap stays: the column is varchar(32), and a rule that only
+         * checks shape would let a paste overflow it.
+         */
         $field['validation'] = array_merge(
             $field['validation'] ?? [],
-            ['max_text_length' => 32]
+            [
+                'max_text_length' => 32,
+                'spartrak-egyptian-mobile' => true,
+            ]
         );
 
         return $field;

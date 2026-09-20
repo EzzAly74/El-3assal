@@ -29,12 +29,37 @@
  * message says what actually happened.
  *
  * ===========================================================================
- * WHY THE APPLIED BUTTON REMOVES THE COUPON
+ * THE APPLIED STATE HAS TWO CONTROLS, NOT ONE (CORRECTED 2026-09-15)
  * ===========================================================================
- * Figma draws the applied state as a green button and gives no separate remove
- * control. Core needs one - a shopper who mistyped, or wants to try a better
- * code, has to be able to get out. So the green button is the remove action,
- * with its accessible name saying so; the visible label stays Figma's.
+ * An earlier pass recorded that "Figma draws the applied state as a green
+ * button and gives no separate remove control", and therefore wired the green
+ * button itself to `cancel`. READ OFF THE FILE AGAIN (554:11651 -> the applied
+ * promo container 554:11806 -> its row 554:11810): the design DOES draw a
+ * remove control. The row has THREE children, not two:
+ *
+ *   554:11812   the text input, flex-1, holding the code
+ *   721:30508   the green `feedback/success` plate, h48 px24 gap8, carrying a
+ *               16px `checkmark-circle-1` glyph (1280:29431) and the label
+ *               `تم تطبيق الخصم` in `action/primary-text`
+ *   1280:29440  `الغاء` - Body/Base Medium on `text/price-sale`, no button
+ *               chrome, at the far inline-END of the row
+ *
+ * So the green plate is a STATUS, not an action - it states that the code took
+ * effect - and `الغاء` is the remove action. Wiring the status to `cancel` was
+ * the reported defect: the only thing that looked pressable removed the very
+ * discount it said had been applied, and there was no way to keep the coupon
+ * once you had touched it.
+ *
+ * The plate is therefore rendered as a <span> and not a <button>. That is the
+ * honest element for something with no behaviour: a disabled button would still
+ * be announced as a control, and a live one would re-open this bug.
+ *
+ * `الغاء` is a real <button> even though Figma draws it as bare text, because
+ * it performs an action; the design's styling is reproduced on it exactly (see
+ * .spartrak-promo__cancel in components/_checkout.less). Its visible label is
+ * Figma's word and its accessible name is the fuller "Remove the applied
+ * discount" - both strings already exist in Spartrak_Checkout's i18n, so this
+ * adds no new copy.
  */
 -->
 <!--
@@ -65,31 +90,44 @@
   pressing Enter in the coupon field applies the code instead of reloading the
   checkout.
 -->
-<form class="spartrak-promo form form-discount" id="discount-form" data-bind="submit: apply">
-    <div class="spartrak-promo__details">
-        <p class="spartrak-promo__title" data-bind="i18n: 'Have a coupon?'"></p>
-        <p class="spartrak-promo__lead"
-            data-bind="i18n: 'If you have a discount coupon, apply it here to get your discount.'"></p>
-    </div>
+<!--
+  RENDERED ON THE PAYMENT STEP ONLY.
 
-    <div class="spartrak-promo__body">
-        <!--
+  The panel lives in the summary column, which is on screen for the whole
+  checkout — but the design only draws it on the payment frame (554:10780).
+  The shipping frame (552:11748) and the billing frame (551:10038) show the
+  order summary card and nothing under it.
+
+  `if` rather than `visible`, and the reasoning for both that and where the
+  answer comes from, is in the header of
+  Spartrak_Checkout/js/view/payment/discount.
+-->
+<!-- ko if: isPaymentStep() -->
+<form class="spartrak-promo form form-discount" id="discount-form" data-bind="submit: apply">
+  <div class="spartrak-promo__details">
+    <p class="spartrak-promo__title" data-bind="i18n: 'Have a coupon?'"></p>
+    <p class="spartrak-promo__lead"
+      data-bind="i18n: 'If you have a discount coupon, apply it here to get your discount.'"></p>
+  </div>
+
+  <div class="spartrak-promo__body">
+    <!--
           The field comes first and the button second, which is what puts the
           field at the reading start. Measured off 554:11810: the button sits at
           x=0 and the input at x=174, so on the RTL canvas the input is on the
           right (reading start) and the button on the left. In a flex row the
           first child takes the inline start.
         -->
-        <div class="spartrak-promo__row">
-            <div class="spartrak-promo__field">
-                <input class="spartrak-promo__input" type="text" id="discount-code" name="discount_code"
-                    data-validate="{'required-entry':true}" data-bind="value: couponCode,
+    <div class="spartrak-promo__row">
+      <div class="spartrak-promo__field">
+        <input class="spartrak-promo__input" type="text" id="discount-code" name="discount_code"
+          data-validate="{'required-entry':true}" data-bind="value: couponCode,
                                   valueUpdate: 'input',
                                   attr: {
                                     disabled: isApplied(),
                                     placeholder: $t('Enter your discount coupon')
                                   }" />
-                <!--
+        <!--
                   `valueUpdate: 'input'` is what makes the apply button's
                   disabled state honest. Knockout's `value` binding writes back
                   on CHANGE, i.e. on blur - so without this the button stayed
@@ -100,10 +138,10 @@
                   which would replace the binding core's component was written
                   against.
                 -->
-                <span class="spartrak-promo__icon" aria-hidden="true"></span>
-            </div>
+        <span class="spartrak-promo__icon" aria-hidden="true"></span>
+      </div>
 
-            <!--
+      <!--
               DISABLED UNTIL THERE IS A CODE TO APPLY.
 
               Pressing it empty was never going to do anything useful: the
@@ -116,30 +154,52 @@
               the same thing `required-entry` decides, and disagreeing with it
               would offer a button that then refuses.
 
-              Only the UNAPPLIED branch. The applied button below is the remove
-              action and must stay live; its input is disabled by then, so a
-              shared rule would have locked the shopper out of their own coupon.
+              Only the UNAPPLIED branch — the applied state renders no apply
+              button at all, and its own remove control is never disabled.
             -->
-            <!-- ko ifnot: isApplied() -->
-            <button class="spartrak-promo__apply" type="button"
-                data-bind="click: apply, disable: !(couponCode() || '').trim()">
-                <span data-bind="i18n: 'Apply discount'"></span>
-            </button>
-            <!-- /ko -->
-            <!-- ko if: isApplied() -->
-            <button class="spartrak-promo__apply spartrak-promo__apply--applied" type="button"
-                data-bind="click: cancel, attr: { 'aria-label': $t('Remove the applied discount') }">
-                <span data-bind="i18n: 'Discount applied'"></span>
-            </button>
-            <!-- /ko -->
-        </div>
+      <!-- ko ifnot: isApplied() -->
+      <button class="spartrak-promo__apply" type="button"
+        data-bind="click: apply, disable: !(couponCode() || '').trim()">
+        <span data-bind="i18n: 'Apply discount'"></span>
+      </button>
+      <!-- /ko -->
+      <!-- ko if: isApplied() -->
+      <!--
+              Figma 721:30508. A <span>, deliberately — see this file's header.
+              The glyph is Figma's own `checkmark-circle-1` export
+              (1280:29431), committed as images/icons/checkmark-circle-16.svg
+              and tinted through the design system's icon mask, so it takes the
+              plate's own text colour rather than carrying one of its own.
 
-        <!-- ko foreach: getRegion('messages') -->
-        <!-- ko template: getTemplate() --><!-- /ko -->
-        <!--/ko-->
-
-        <!-- ko foreach: getRegion('captcha') -->
-        <!-- ko template: getTemplate() --><!-- /ko -->
-        <!-- /ko -->
+              DOM order is [label, glyph] because the design puts the glyph at
+              the plate's inline-END — the left side of the Arabic render, i.e.
+              LAST in reading order. Writing it that way rather than ordering it
+              in CSS is what makes it mirror on its own for an English store.
+            -->
+      <span class="spartrak-promo__status">
+        <span data-bind="i18n: 'Discount applied'"></span>
+        <span class="spartrak-promo__status-icon" aria-hidden="true"></span>
+      </span>
+      <!--
+              Figma 1280:29440. Last in the row so that under dir="rtl" it sits
+              at the far inline-end (left) edge, which is where the design puts
+              it — same first-child-takes-the-inline-start technique as the
+              input and plate above, no RTL stylesheet involved.
+            -->
+      <button class="spartrak-promo__cancel" type="button"
+        data-bind="click: cancel, attr: { 'aria-label': $t('Remove the applied discount') }">
+        <span data-bind="i18n: 'Cancel'"></span>
+      </button>
+      <!-- /ko -->
     </div>
+
+    <!-- ko foreach: getRegion('messages') -->
+    <!-- ko template: getTemplate() --><!-- /ko -->
+    <!--/ko-->
+
+    <!-- ko foreach: getRegion('captcha') -->
+    <!-- ko template: getTemplate() --><!-- /ko -->
+    <!-- /ko -->
+  </div>
 </form>
+<!-- /ko -->

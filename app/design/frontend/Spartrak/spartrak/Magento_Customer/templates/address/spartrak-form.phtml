@@ -86,13 +86,27 @@ $isDefault = $addressForm !== null && $addressForm->isDefault($address);
   by AJAX, so js/address-dialog.js re-runs that same initialiser over the
   fragment — it reads this attribute rather than naming the widget again in
   JavaScript, so the rules live here and only here.
+
+  `spartrakFormValidation`, NOT core's bare `validation`. It IS core's widget —
+  the theme's wrapper passes one option JSON cannot express, `errorPlacement`,
+  because this theme's input lives inside a 48px `overflow: hidden` flex band
+  and core's default placement makes the message a flex item BESIDE the value it
+  is complaining about. That wrapper's own header says it "applies to the
+  account card AND the address dialog"; this form was still on the bare
+  initialiser, so it was the one form in the section printing its errors inside
+  the band.
+
+  `submitOnce` closes the reported duplicate-address defect: this is a real form
+  that NAVIGATES on submit, the browser shows nothing in the gap, and pressing
+  the button again during that gap posted the address a second time. The
+  wrapper's header records why it is opt-in rather than always on.
 */ ?>
 <form class="spartrak-address-form"
       action="<?= $escaper->escapeUrl($block->getSaveUrl()) ?>"
       method="post"
       id="spartrak-address-form"
       data-spartrak-address-form
-      data-mage-init='{"validation":{}}'
+      data-mage-init='{"spartrakFormValidation":{"submitOnce":true}}'
       novalidate>
     <?= $block->getBlockHtml('formkey') ?>
 
@@ -208,9 +222,10 @@ $isDefault = $addressForm !== null && $addressForm->isDefault($address);
                        value="<?= $escaper->escapeHtmlAttr($address->getTelephone() ?? '') ?>"
                        placeholder="01xxxxxxxxxx"
                        autocomplete="tel"
+                       inputmode="tel"
                        dir="ltr"
                        required
-                       data-validate="{'required':true}">
+                       data-validate="{'required':true,'spartrak-egyptian-mobile':true}">
             </div>
         </div>
 
@@ -222,22 +237,24 @@ $isDefault = $addressForm !== null && $addressForm->isDefault($address);
 
           OPTIONAL, BUT NOT UNCHECKED. When a value IS given it has to be a real
           Egyptian mobile number, enforced by
-          Spartrak\CustomerAddress\Model\Validator\AdditionalPhone on Magento's
-          own address-validator composite — so it holds for this form, for the
+          Spartrak\CustomerAddress\Model\Validator\PhoneNumbers on Magento's own
+          address-validator composite — so it holds for this form, for the
           checkout's modal, for the admin customer form and for the REST API
           alike. Until that class existed the field accepted any 32 characters:
           a name, an email, half a sentence.
 
-          NO `data-validate` FORMAT RULE HERE, deliberately. The rule is
-          Spartrak_CustomerAuth's Phone\Normalizer — the store's single
-          definition of a usable mobile number, shared with sign-up and sign-in.
-          It folds Arabic-Indic and Persian digits, accepts `01…`, `+20…` and
-          `0020…`, and then requires a reachable NSN. A hand-written regex in
-          this attribute could not do the digit folding without becoming
-          unreadable, and one that got it wrong would reject the Arabic keyboard
-          this store's primary locale is typed on. So the format is checked in
-          the one place that already knows the answer, and the message comes
-          back naming the field with an example.
+          `spartrak-egyptian-mobile` WITHOUT `required` is what "optional, but
+          not unchecked" looks like in markup: the rule passes an empty value and
+          only judges one that is there.
+
+          This attribute previously carried NO format rule, on the reasoning that
+          a hand-written regex here could not fold Arabic-Indic digits without
+          becoming unreadable — which was true of a regex, and is why the rule is
+          not one. `Spartrak_CustomerAuth/js/phone/egyptian-mobile` does the fold
+          properly, is the same module the login and registration modal validate
+          against, and is registered with both of Magento's validation registries
+          by that module's requirejs-config. The server remains the authority;
+          this saves the round trip.
         */ ?>
         <div class="spartrak-account-field">
             <label class="spartrak-account-field__label" for="spartrak-address-additional-phone">
@@ -250,7 +267,9 @@ $isDefault = $addressForm !== null && $addressForm->isDefault($address);
                        name="additional_phone"
                        value="<?= $escaper->escapeHtmlAttr($additionalPhone) ?>"
                        placeholder="01xxxxxxxxxx"
-                       dir="ltr">
+                       inputmode="tel"
+                       dir="ltr"
+                       data-validate="{'spartrak-egyptian-mobile':true}">
             </div>
         </div>
     </div>

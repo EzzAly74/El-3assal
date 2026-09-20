@@ -28,6 +28,12 @@
  * Magento_SalesRule/js/view/payment/discount, with Magento's coupon logic
  * intact - it is only mounted somewhere else. See Spartrak_Checkout's
  * checkout_index_index.xml for that move.
+ *
+ * IT IS STILL A PAYMENT-STEP PANEL. This column renders on every step, so the
+ * move alone would have shown the coupon form during shipping, which the design
+ * does not draw (552:11748). The panel gates itself on the active step rather
+ * than being gated here, so the rule travels with the component wherever it is
+ * mounted - see its own template and js/view/payment/discount.
  */
 -->
 <div id="opc-sidebar" class="spartrak-checkout-summary">

@@ -58,39 +58,39 @@
 // Name-and-Rating block stretched by exactly the 29px needed to match its
 // taller siblings).
 .spartrak-card {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    // MEASURED FIX. `height: 100%` plus a 1px border under the inherited
-    // `content-box` made every card 2px TALLER than the box it was told to
-    // fill. Inside a horizontal rail that 2px was a real overflow, and because
-    // `overflow-x: auto` forces the block axis to compute as `auto` too, each
-    // product carousel became 2px vertically scrollable — enough for a
-    // trackpad or a swipe to catch on it mid-scroll.
-    //
-    // border-box makes `height: 100%` mean what it says. Verified live: the
-    // rails went from scrollHeight 317 / clientHeight 315 to an exact match on
-    // every one of them.
-    box-sizing: border-box;
-    // The card fills its cell rather than shrinking to its own content.
-    //
-    // Both places a card appears wrap it in a flex parent whose only child it
-    // is — .spartrak-plp__item in the PLP grid, .spartrak-home-rail__item in
-    // every rail. A flex item with no width sizes to its CONTENT, so a card
-    // holding a short product name rendered narrower than the column it sits
-    // in and the grid looked ragged. The parent already owns the column
-    // width; this makes the card take all of it.
-    //
-    // Safe with the border because of the border-box above: 100% is the
-    // cell's width including the 1px, not 2px more than it.
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: 0;
-    background: var(--color-bg-surface);
-    overflow: visible;
-    transition: border-color .15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  // MEASURED FIX. `height: 100%` plus a 1px border under the inherited
+  // `content-box` made every card 2px TALLER than the box it was told to
+  // fill. Inside a horizontal rail that 2px was a real overflow, and because
+  // `overflow-x: auto` forces the block axis to compute as `auto` too, each
+  // product carousel became 2px vertically scrollable — enough for a
+  // trackpad or a swipe to catch on it mid-scroll.
+  //
+  // border-box makes `height: 100%` mean what it says. Verified live: the
+  // rails went from scrollHeight 317 / clientHeight 315 to an exact match on
+  // every one of them.
+  box-sizing: border-box;
+  // The card fills its cell rather than shrinking to its own content.
+  //
+  // Both places a card appears wrap it in a flex parent whose only child it
+  // is — .spartrak-plp__item in the PLP grid, .spartrak-home-rail__item in
+  // every rail. A flex item with no width sizes to its CONTENT, so a card
+  // holding a short product name rendered narrower than the column it sits
+  // in and the grid looked ragged. The parent already owns the column
+  // width; this makes the card take all of it.
+  //
+  // Safe with the border because of the border-box above: 100% is the
+  // cell's width including the 1px, not 2px more than it.
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 0;
+  background: var(--color-bg-surface);
+  overflow: visible;
+  transition: border-color 0.15s ease;
 }
 
 // The card's own children inherit the same correction, so a border or padding
@@ -98,30 +98,30 @@
 .spartrak-card *,
 .spartrak-card *::before,
 .spartrak-card *::after {
-    box-sizing: border-box;
+  box-sizing: border-box;
 }
 
 // Hover is NOT in Figma (Card - Product has no hover variant). This keeps the
 // affordance the theme already established rather than inventing a new one.
 .spartrak-card:hover {
-    border-color: var(--color-action-primary);
+  border-color: var(--color-action-primary);
 }
 
 // ---------------------------------------------------------------------------
 // Media (Figma 569:13705): square, bg/field, clipped
 // ---------------------------------------------------------------------------
 .spartrak-card__media {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 1 / 1;
-    background: var(--color-bg-field);
-    overflow: hidden;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: var(--color-bg-field);
+  overflow: hidden;
 }
 
 .spartrak-card__image-link {
-    display: block;
-    position: absolute;
-    inset: 0;
+  display: block;
+  position: absolute;
+  inset: 0;
 }
 
 // Figma drops a 260x260 image into the 245x245 clipped frame (node 569:13706
@@ -130,14 +130,14 @@
 // 260/245 = 106.122%. Centring is symmetric, so physical left/top + transform
 // is correct here and needs no RTL variant.
 .spartrak-card__image {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: 106.122%;
-    height: 106.122%;
-    max-width: none;
-    object-fit: contain;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 106.122%;
+  height: 106.122%;
+  max-width: none;
+  object-fit: contain;
 }
 
 // ---------------------------------------------------------------------------
@@ -150,19 +150,19 @@
 // handed back only to the two controls so the rest of the overlay does not
 // steal clicks from the image link underneath.
 .spartrak-card__actions {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: 0;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 12px;
-    pointer-events: none;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  pointer-events: none;
 }
 
 .spartrak-card__actions > * {
-    pointer-events: auto;
+  pointer-events: auto;
 }
 
 // ---------------------------------------------------------------------------
@@ -197,104 +197,108 @@
 // heart-filled.svg is fetched ONLY when a page actually has a saved product
 // on it — an unmatched `[aria-pressed="true"]` rule requests nothing.
 .spartrak-card__wishlist {
-    position: static;
-    inset: auto;
-    flex: none;
+  position: static;
+  inset: auto;
+  flex: none;
 }
 
 // EXTRA `.spartrak-card` — see the specificity note in this file's header.
 // Porto styles bare `button`, and core styles `button:focus, button:active` at
 // (0,1,1); the state block below answers that.
 .spartrak-card .spartrak-card__wishlist .spartrak-card__wishlist-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    width: 20px;
+    height: 20px;
+    background: url("../images/icons/heart.svg") no-repeat center / 20px 20px;
+    // Only the two properties that actually differ between the states, so
+    // the transition cannot touch layout. `filter` and `background-image`
+    // are both composited/paint-only here.
+    transition: filter 0.18s ease;
+  }
+
+  // Core's `button:focus, button:active { background: #e2e2e2; border: 1px
+  // solid #e4e3e5 }` is (0,1,1) and outranks the reset above at (0,1,0) —
+  // which on a 40px white disc means a grey plate and a hairline ring the
+  // moment the heart is pressed, i.e. exactly when a shopper is looking at
+  // it. Restated at (0,4,0). Same finding as the toast close control and the
+  // empty state's action; recorded in full in components/_empty-state.less.
+  &:focus,
+  &:active {
     border: 0;
-    border-radius: var(--radius-pill);
     background: var(--color-bg-surface);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
-    cursor: pointer;
+  }
+
+  // Figma's saved state: the same heart path, filled and stroked in
+  // action/favorite, casting its own colour rather than a neutral shadow.
+  &[aria-pressed="true"]::before {
+    background-image: url("../images/icons/heart-filled.svg");
+    filter: drop-shadow(0.5px 1px 2px var(--primitive-alpha-danger-30));
+  }
+
+  // The press is in flight. A pulse on the glyph and nothing else: the
+  // project loader is a page-level overlay and blacking out the viewport for
+  // one round trip of a 40px control would be far worse than no feedback at
+  // all (CLAUDE.md section 10 — one loader, used where a page is loading).
+  // opacity only, so it cannot reflow or repaint the card.
+  &[aria-busy="true"] {
+    cursor: progress;
 
     &::before {
-        content: '';
-        width: 20px;
-        height: 20px;
-        background: url('../images/icons/heart.svg') no-repeat center / 20px 20px;
-        // Only the two properties that actually differ between the states, so
-        // the transition cannot touch layout. `filter` and `background-image`
-        // are both composited/paint-only here.
-        transition: filter .18s ease;
+      animation: spartrak-heart-pulse 0.7s ease-in-out infinite;
     }
-
-    // Core's `button:focus, button:active { background: #e2e2e2; border: 1px
-    // solid #e4e3e5 }` is (0,1,1) and outranks the reset above at (0,1,0) —
-    // which on a 40px white disc means a grey plate and a hairline ring the
-    // moment the heart is pressed, i.e. exactly when a shopper is looking at
-    // it. Restated at (0,4,0). Same finding as the toast close control and the
-    // empty state's action; recorded in full in components/_empty-state.less.
-    &:focus,
-    &:active {
-        border: 0;
-        background: var(--color-bg-surface);
-    }
-
-    // Figma's saved state: the same heart path, filled and stroked in
-    // action/favorite, casting its own colour rather than a neutral shadow.
-    &[aria-pressed="true"]::before {
-        background-image: url('../images/icons/heart-filled.svg');
-        filter: drop-shadow(0.5px 1px 2px var(--primitive-alpha-danger-30));
-    }
-
-    // The press is in flight. A pulse on the glyph and nothing else: the
-    // project loader is a page-level overlay and blacking out the viewport for
-    // one round trip of a 40px control would be far worse than no feedback at
-    // all (CLAUDE.md section 10 — one loader, used where a page is loading).
-    // opacity only, so it cannot reflow or repaint the card.
-    &[aria-busy="true"] {
-        cursor: progress;
-
-        &::before {
-            animation: spartrak-heart-pulse .7s ease-in-out infinite;
-        }
-    }
+  }
 }
 
 @keyframes spartrak-heart-pulse {
-    50% {
-        opacity: .45;
-    }
+  50% {
+    opacity: 0.45;
+  }
 }
 
 // The heart is the one control on the card whose meaning is carried by colour
 // alone, so a shopper who has asked for less motion still gets the state —
 // they just do not get the pulse or the fade (CLAUDE.md section 15).
 @media (prefers-reduced-motion: reduce) {
-    .spartrak-card .spartrak-card__wishlist .spartrak-card__wishlist-toggle::before {
-        transition: none;
-        animation: none;
-    }
+  .spartrak-card
+    .spartrak-card__wishlist
+    .spartrak-card__wishlist-toggle::before {
+    transition: none;
+    animation: none;
+  }
 }
 
 .spartrak-card__add-to-cart > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.spartrak-card .spartrak-card__wishlist .spartrak-card__wishlist-toggle:focus-visible,
+.spartrak-card
+  .spartrak-card__wishlist
+  .spartrak-card__wishlist-toggle:focus-visible,
 .spartrak-card__add-to-cart:focus-visible,
 .spartrak-card__name:focus-visible {
-    outline: 2px solid var(--color-border-focus);
-    outline-offset: 2px;
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
 }
 
 // ---------------------------------------------------------------------------
@@ -304,67 +308,67 @@
 // decorative "Glow" child is deliberately omitted — see card.phtml's header,
 // deviation 2.
 .spartrak-card__promo {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 28px;
-    padding-inline: 12px;
-    border-radius: var(--radius-pill);
-    background: var(--color-feedback-danger);
-    color: var(--color-text-inverse);
-    font-family: var(--font-arabic);
-    font-size: var(--text-14);
-    font-weight: 500;
-    line-height: 1.3;
-    white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding-inline: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-feedback-danger);
+  color: var(--color-text-inverse);
+  font-family: var(--font-arabic);
+  font-size: var(--text-14);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 // ---------------------------------------------------------------------------
 // Content (Figma 569:13714 / 569:13716)
 // ---------------------------------------------------------------------------
 .spartrak-card__body {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    gap: 12px;
-    padding: 0 4px 12px;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 12px;
+  padding: 0 4px 12px;
 }
 
 .spartrak-card__content {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    gap: 8px;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 8px;
 }
 
 // Figma 569:13717 is `items-end` in its LTR canvas, i.e. the rating row is
 // pulled to the inline-start edge of an RTL layout. flex-start resolves to
 // that automatically and mirrors for LTR.
 .spartrak-card__heading {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .spartrak-card__name-wrap {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    // MEASURED FIX. As a flex item this defaulted to `min-width: auto`, i.e.
-    // "never narrower than my content's min-content size". In the horizontal
-    // variant the name is `white-space: nowrap`, so its min-content size is the
-    // WHOLE product name on one line — 342px of it on this catalogue.
-    //
-    // That floor propagated outwards: the 128px text column of a showcase card
-    // was forced to 346px, the name escaped the card, and in RTL it ran
-    // leftwards straight across the neighbouring cards. `overflow: hidden` and
-    // `text-overflow: ellipsis` on the name could not help, because they need a
-    // definite width to ellipsise against and the name simply never got one.
-    //
-    // Letting this shrink is what gives the name a real width to truncate to.
-    min-width: 0;
-    padding-inline: 2px;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  // MEASURED FIX. As a flex item this defaulted to `min-width: auto`, i.e.
+  // "never narrower than my content's min-content size". In the horizontal
+  // variant the name is `white-space: nowrap`, so its min-content size is the
+  // WHOLE product name on one line — 342px of it on this catalogue.
+  //
+  // That floor propagated outwards: the 128px text column of a showcase card
+  // was forced to 346px, the name escaped the card, and in RTL it ran
+  // leftwards straight across the neighbouring cards. `overflow: hidden` and
+  // `text-overflow: ellipsis` on the name could not help, because they need a
+  // definite width to ellipsise against and the name simply never got one.
+  //
+  // Letting this shrink is what gives the name a real width to truncate to.
+  min-width: 0;
+  padding-inline: 2px;
 }
 
 // Figma 569:13719 — Heading/H4: arabic medium, 18px, line-height 1.3,
@@ -372,100 +376,171 @@
 // two-line names and 23px on one-line ones, so it hugs rather than reserving a
 // fixed two-line box).
 .spartrak-card__name {
-    flex: 1 1 0;
-    min-width: 0;
-    // Figma lists `align-self: stretch` on this element, and it is not
-    // decoration: it is the design's own answer to the box collapsing to its
-    // content in a flex parent that aligns to `flex-start`. Without it the name
-    // shrink-to-fits, which is what let a long one escape its card.
-    align-self: stretch;
-    margin: 0;
-    color: var(--color-text-primary);
-    font-family: var(--font-arabic);
-    // Heading/H4 — size/lg. 18px, weight 500, line-height 130%.
-    font-size: var(--text-18);
-    font-weight: 500;
-    line-height: 1.3;
-    // `start`, which is Figma's `text-align: right` expressed logically: right
-    // IS the reading start in Arabic, and this mirrors for English.
-    text-align: start;
-    text-decoration: none;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  flex: 1 1 0;
+  min-width: 0;
+  // Figma lists `align-self: stretch` on this element, and it is not
+  // decoration: it is the design's own answer to the box collapsing to its
+  // content in a flex parent that aligns to `flex-start`. Without it the name
+  // shrink-to-fits, which is what let a long one escape its card.
+  align-self: stretch;
+  margin: 0;
+  color: var(--color-text-primary);
+  font-family: var(--font-arabic);
+  // Heading/H4 — size/lg. 18px, weight 500, line-height 130%.
+  font-size: var(--text-18);
+  font-weight: 500;
+  line-height: 1.3;
+  // `start`, which is Figma's `text-align: right` expressed logically: right
+  // IS the reading start in Arabic, and this mirrors for English.
+  text-align: start;
+  text-decoration: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .spartrak-card__name:hover {
-    color: var(--color-action-primary);
+  color: var(--color-action-primary);
 }
 
 // Porto's global `a:visited` repaints links a different navy at (0,1,1),
 // which outranks a bare class. Pinned with the component's own token — the
 // same finding as the mega-nav and homepage passes.
 .spartrak-card__name:visited {
-    color: var(--color-text-primary);
+  color: var(--color-text-primary);
 }
 
 // ---------------------------------------------------------------------------
 // Rating (Figma 569:13720)
 // ---------------------------------------------------------------------------
-// [5x20 stars][value][count], 4px gaps. `direction: ltr` scopes ONLY this row:
-// a star meter is a numeric construct that fills left-to-right in both locales
-// (Figma's own partial star is the 5th/rightmost one), so it must not mirror —
-// while the row as a whole is still aligned to the layout's inline-start by the
-// parent's align-items above.
+// [5x20 stars][value][count], 4px gaps.
+//
+// MEASURED FIX (2026-09-15) — THE ROW USED TO PAINT OUTSIDE THE CARD.
+// Its three children were all rigid: a `flex: none` 100px star meter and two
+// `white-space: nowrap` figures, ~207px of min-content in total. That is
+// comfortably inside every card width Figma actually draws (the desktop grid
+// card is 335px at four across, the mobile rail card 324px, the showcase's
+// text column 312px), so it never showed on the design's own numbers.
+//
+// The 2-column phone grid is NOT one of the design's numbers — _plp.less
+// records that no mobile PLP frame exists and that the two-across layout is a
+// documented default — and it gives the card ~190px. A rigid 207px row inside
+// it could not shrink, so it overflowed; with the card's `align-items:
+// flex-start` under `dir="rtl"` it overflowed LEFTWARDS, straight out of the
+// card and across its neighbour. That is the reported defect.
+//
+// The row is now allowed to give way, in the order that costs the design
+// least — and NOTHING below changes the rendering at any width where the
+// whole row fits, which is every width Figma specifies:
+//
+//   1. the review count wraps to a second line (`flex-wrap`), because it is
+//      the supplementary figure of the three;
+//   2. only if the stars and the value STILL do not fit does the meter scale
+//      down, proportionally and always as five whole stars — see the
+//      aspect-ratio note on .spartrak-card__stars.
+//
+// Wrapping rather than ellipsising keeps the count readable, and wrapping
+// rather than clipping keeps the card's own height honest. Cards in a grid
+// row stay bottom-aligned regardless, because the price row is pinned by
+// `margin-block-start: auto`.
+//
+// `direction: ltr` scopes ONLY this row: a star meter is a numeric construct
+// that fills left-to-right in both locales (Figma's own partial star is the
+// 5th/rightmost one), so it must not mirror — while the row as a whole is
+// still aligned to the layout's inline-start by the parent's align-items
+// above.
 .spartrak-card__rating {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    direction: ltr;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  // The row is a flex item of .spartrak-card__heading. Without this its
+  // automatic minimum size is its min-content width, which is the very
+  // floor that made it overflow rather than shrink.
+  min-width: 0;
+  max-width: 100%;
 }
 
 // The star row is ONE element: the real Figma star path is used as a repeating
 // mask, the fill level as a hard-stop gradient behind it. One request, no
 // per-star DOM, no JS, and both colours are real tokens. To ship Figma's
 // literal all-empty render instead, delete the background-image declaration.
+//
+// THE METER SCALES, IT DOES NOT CLIP (2026-09-15). Figma's size is 5x20 and
+// that is what `width: 100px` still asks for — at every card width the design
+// actually draws, this element is exactly 100x20 and nothing here has any
+// effect. The change is only in what happens BELOW those widths, which the
+// 2-column phone grid reaches (see the rating-row note above).
+//
+// `flex: 0 1 auto` + `aspect-ratio: 5 / 1` + a mask tile sized as a PERCENTAGE
+// of the box is what makes shrinking safe: at any width, `repeat-x` of a 20%
+// tile is five whole stars, and the square tile keeps each one square because
+// the box's own ratio is five of them. The alternative — a 20px tile on a
+// narrowed box — would have amputated the fifth star, which reads as a 4-star
+// product. The fill gradient is already a percentage, so it stays truthful at
+// any size.
 .spartrak-card__stars {
-    flex: none;
-    width: 100px;
-    height: 20px;
-    background-color: var(--color-rating-empty);
-    background-image: linear-gradient(
-        to right,
-        var(--color-action-accent) var(--spartrak-rating-fill, 0%),
-        transparent var(--spartrak-rating-fill, 0%)
-    );
-    // Longhand rather than the `mask:` shorthand — LESS parses the `/` in
-    // `center / contain` as division and mangles it (same note as _icons.less).
-    -webkit-mask-image: url('../images/icons/star.svg');
-    mask-image: url('../images/icons/star.svg');
-    -webkit-mask-repeat: repeat-x;
-    mask-repeat: repeat-x;
-    -webkit-mask-position: left center;
-    mask-position: left center;
-    -webkit-mask-size: 20px 20px;
-    mask-size: 20px 20px;
+  // Shrinkable, never growable: it is the design's 100px until the row runs
+  // out of room, and it gives way only after the count has wrapped away.
+  flex: 0 1 auto;
+  width: 100px;
+  max-width: 100%;
+  // Not `height: 20px` — a fixed height on a narrowed box would squash the
+  // stars. The ratio IS five 1:1 stars, so the height follows the width.
+  height: auto;
+  aspect-ratio: 5 / 1;
+  background-color: var(--color-rating-empty);
+  background-image: linear-gradient(
+    to right,
+    var(--color-action-accent) var(--spartrak-rating-fill, 0%),
+    transparent var(--spartrak-rating-fill, 0%)
+  );
+  // Longhand rather than the `mask:` shorthand — LESS parses the `/` in
+  // `center / contain` as division and mangles it (same note as _icons.less).
+  -webkit-mask-image: url("../images/icons/star.svg");
+  mask-image: url("../images/icons/star.svg");
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-position: left center;
+  mask-position: left center;
+  -webkit-mask-size: 20% 100%;
+  mask-size: 20% 100%;
 }
 
 // Figma "Latin/Label": font/family/latin, medium, 14px, line-height 1.3.
+// Never shrinks: "4.5" is three glyphs and the one figure the row exists to
+// state, so the meter beside it gives way first.
 .spartrak-card__rating-value {
-    color: var(--color-text-primary);
-    font-family: var(--font-latin);
-    font-size: var(--text-14);
-    font-weight: 500;
-    line-height: 1.3;
+  flex: none;
+  color: var(--color-text-primary);
+  font-family: var(--font-latin);
+  font-size: var(--text-14);
+  font-weight: 500;
+  line-height: 1.3;
 }
 
 // Figma "Body/Small": arabic, regular, 14px, line-height 1.5.
+//
+// `nowrap` keeps "(54 مراجعة)" from splitting across its own parentheses; the
+// ROW's flex-wrap moves the whole span to a second line when the card is too
+// narrow to seat it beside the meter. The min-width/ellipsis pair is the last
+// guard after that — a count long enough to overflow a line of its own is
+// truncated rather than allowed back outside the card.
 .spartrak-card__rating-count {
-    color: var(--color-text-secondary);
-    font-family: var(--font-arabic);
-    font-size: var(--text-14);
-    font-weight: 400;
-    line-height: 1.5;
-    white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-family: var(--font-arabic);
+  font-size: var(--text-14);
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 // ---------------------------------------------------------------------------
@@ -476,21 +551,21 @@
 // inline-end (left) one, as designed. margin-block-start:auto pins the row to
 // the bottom of the card, equalising a grid row.
 .spartrak-card__price-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-block-start: auto;
-    padding-inline: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: auto;
+  padding-inline: 2px;
 }
 
 .spartrak-card__price {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  font-weight: 400;
 }
 
 // Every rule below names a MAGENTO price class that Porto also styles, so each
@@ -501,12 +576,12 @@
 // beside it, so the two are reordered here rather than by forking the price
 // template.
 .spartrak-card .spartrak-card__price .special-price {
-    order: 1;
+  order: 1;
 }
 
 .spartrak-card .spartrak-card__price .old-price {
-    order: 2;
-    margin: 0;
+  order: 2;
+  margin: 0;
 }
 
 // Figma "Price/Medium" (569:13748 / 569:13703): arabic bold, size/xl 20px,
@@ -514,49 +589,49 @@
 // and a plain single price.
 .spartrak-card .spartrak-card__price .price-container .price,
 .spartrak-card .spartrak-card__price .special-price .price {
-    color: var(--color-text-primary);
-    font-family: var(--font-arabic);
-    font-size: var(--text-20);
-    font-weight: 700;
-    line-height: 1.3;
-    white-space: nowrap;
+  color: var(--color-text-primary);
+  font-family: var(--font-arabic);
+  font-size: var(--text-20);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 // Figma "Body/Base Medium" (569:13746) on `text/price-sale` (#d54033 — the same
 // primitive this theme already exposes as feedback/danger), with the 0.5px
 // strike Figma draws as a vector.
 .spartrak-card .spartrak-card__price .old-price .price {
-    color: var(--color-feedback-danger);
-    font-family: var(--font-arabic);
-    font-size: var(--text-16);
-    font-weight: 500;
-    line-height: 1.5;
-    text-decoration: line-through;
-    text-decoration-thickness: .5px;
-    white-space: nowrap;
+  color: var(--color-feedback-danger);
+  font-family: var(--font-arabic);
+  font-size: var(--text-16);
+  font-weight: 500;
+  line-height: 1.5;
+  text-decoration: line-through;
+  text-decoration-thickness: 0.5px;
+  white-space: nowrap;
 }
 
 // Screen-reader-only price labels ("Regular Price", "Special Price").
 .spartrak-card .spartrak-card__price .price-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 // DATA REQUIRED fallback (real price not yet available) — deliberately muted,
 // never dressed up as a real price figure.
 .spartrak-price-unavailable__label {
-    color: var(--color-text-muted);
-    font-family: var(--font-arabic);
-    font-size: var(--text-14);
-    font-weight: 400;
-    font-style: italic;
+  color: var(--color-text-muted);
+  font-family: var(--font-arabic);
+  font-size: var(--text-14);
+  font-weight: 400;
+  font-style: italic;
 }
 
 // ---------------------------------------------------------------------------
@@ -567,10 +642,10 @@
 // glyph is inset 20.83% and expanded 5.36% for its 1.25px stroke). The <form>
 // is the flex item; it must not add spacing of its own.
 .spartrak-card__form {
-    display: flex;
-    flex: none;
-    margin: 0;
-    padding: 0;
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 0;
 }
 
 // Magento/blank ships `button:not(.primary)` at (0,1,1), which already outranks
@@ -578,27 +653,28 @@
 // regression of the move. The extra `.spartrak-card` puts it at (0,2,0) and
 // settles it either way.
 .spartrak-card .spartrak-card__add-to-cart {
-    position: relative;
-    flex: none;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-pill);
-    background: var(--color-action-primary) url('../images/icons/plus.svg') no-repeat center / 12.9167px 12.9167px;
-    cursor: pointer;
-    transition: background-color .15s ease;
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-pill);
+  background: var(--color-action-primary) url("../images/icons/plus.svg")
+    no-repeat center / 12.9167px 12.9167px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
 .spartrak-card .spartrak-card__add-to-cart:hover {
-    background-color: var(--color-action-primary-hover);
+  background-color: var(--color-action-primary-hover);
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .spartrak-card,
-    .spartrak-card__add-to-cart {
-        transition: none;
-    }
+  .spartrak-card,
+  .spartrak-card__add-to-cart {
+    transition: none;
+  }
 }
 
 // ===========================================================================
@@ -618,79 +694,101 @@
 // moves into this file.
 
 .spartrak-card--horizontal {
-    // Figma 746:37718: 532x140, gap 16, no border and no card chrome — the
-    // showcase item it sits inside supplies the surface.
+  // Figma 746:37718: 532x140, gap 16, no border and no card chrome — the
+  // showcase item it sits inside supplies the surface.
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  height: auto;
+  border: 0;
+  background: transparent;
+
+  &:hover {
+    border-color: transparent;
+  }
+
+  .spartrak-card__media {
+    flex: 0 0 140px;
+    width: 140px;
+    height: 140px;
+    aspect-ratio: auto;
+    background: var(--color-bg-field);
+  }
+
+  // The grid variant deliberately over-scales its photo to bleed past the
+  // frame (see the base rule). The horizontal card's Figma instance does
+  // not — it is a plain contained cover.
+  .spartrak-card__image {
+    position: absolute;
+    inset: 0;
+    left: auto;
+    top: auto;
+    width: 100%;
+    height: 100%;
+    transform: none;
+    object-fit: cover;
+  }
+
+  // MEASURED FIX 2026-09-15 — `flex-direction: row` was MISSING, and the
+  // base rule's `column` was therefore still in force. The text block and
+  // the like button stacked instead of sitting side by side, so the 24px
+  // gap Figma puts BETWEEN them became 24px of vertical air under the
+  // price and the button dropped to the bottom of the card. It was masked
+  // while the heart carried `order: -1` (it merely stacked above the name
+  // instead of below the price) and while the rating was hidden, both of
+  // which are gone — the stack is what the showcase card actually rendered
+  // once they were.
+  .spartrak-card__content {
+    display: flex;
     flex-direction: row;
-    align-items: center;
-    gap: 16px;
-    height: auto;
-    border: 0;
-    background: transparent;
+    flex: 1 1 auto;
+    align-items: flex-start;
+    gap: 24px;
+    min-width: 0;
+  }
 
-    &:hover {
-        border-color: transparent;
-    }
+  .spartrak-card__heading {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
 
-    .spartrak-card__media {
-        flex: 0 0 140px;
-        width: 140px;
-        height: 140px;
-        aspect-ratio: auto;
-        background: var(--color-bg-field);
-    }
+  // The name is the SAME component here as in the grid card: Heading/H4 at
+  // 18px, clamped to two lines. It previously forced one nowrap line, which
+  // contradicted the design's own spec and, in a narrow card, gave the name a
+  // min-content width of the entire sentence — the reason a long name used to
+  // run out of its card and across its neighbour. The base rule already says
+  // everything needed; there is nothing left to override.
 
-    // The grid variant deliberately over-scales its photo to bleed past the
-    // frame (see the base rule). The horizontal card's Figma instance does
-    // not — it is a plain contained cover.
-    .spartrak-card__image {
-        position: absolute;
-        inset: 0;
-        left: auto;
-        top: auto;
-        width: 100%;
-        height: 100%;
-        transform: none;
-        object-fit: cover;
-    }
+  // The heart is a sibling of the text block in this variant, not an
+  // overlay on the image, so the base rule's absolute positioning has to be
+  // explicitly stood down.
+  //
+  // PLACEMENT CORRECTED 2026-09-15. It carried `order: -1`, which pulled it
+  // back to the content row's inline-START — i.e. wedged between the 140px
+  // thumbnail and the product name, in Arabic. Figma 746:37718 puts it at
+  // the far inline-END of the card: [thumbnail][name/rating/price][heart],
+  // which is the right edge, the text column, then the left edge under
+  // dir="rtl". The template now emits it last for that reason (and for the
+  // reading order), so there is no `order` to state — it lands at the end
+  // because `.spartrak-card__heading` takes `flex: 1 1 auto` beside it.
+  //
+  // `align-self: center` is the design's own alignment: the button sits on
+  // the vertical middle of the text column, not on its first line, which is
+  // what the row's `align-items: flex-start` would otherwise give it.
+  .spartrak-card__wishlist {
+    position: static;
+    flex: 0 0 auto;
+    align-self: center;
+  }
 
-    .spartrak-card__content {
-        display: flex;
-        flex: 1 1 auto;
-        align-items: flex-start;
-        gap: 24px;
-        min-width: 0;
-    }
-
-    .spartrak-card__heading {
-        display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-        gap: 12px;
-        min-width: 0;
-    }
-
-    // The name is the SAME component here as in the grid card: Heading/H4 at
-    // 18px, clamped to two lines. It previously forced one nowrap line, which
-    // contradicted the design's own spec and, in a narrow card, gave the name a
-    // min-content width of the entire sentence — the reason a long name used to
-    // run out of its card and across its neighbour. The base rule already says
-    // everything needed; there is nothing left to override.
-
-
-    // The heart is a sibling of the text block in this variant, not an
-    // overlay on the image, so the base rule's absolute positioning has to be
-    // explicitly stood down.
-    .spartrak-card__wishlist {
-        position: static;
-        flex: 0 0 auto;
-        order: -1;
-    }
-
-    .spartrak-card__price {
-        font-size: var(--text-16);
-        font-weight: 500;
-        line-height: 1.5;
-    }
+  .spartrak-card__price {
+    font-size: var(--text-16);
+    font-weight: 500;
+    line-height: 1.5;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -706,19 +804,19 @@
 // than a second asset. `background-image: none` removes the plus, and the
 // ring is drawn on a pseudo-element so the button keeps its own navy fill.
 .spartrak-card .spartrak-card__add-to-cart.disabled {
-    background-image: none;
-    // Not `cursor: not-allowed` — the action is in progress, not forbidden.
-    cursor: progress;
-    // Core keeps the button clickable; blocking pointer events here stops a
-    // double submit without needing to disable the element (which would move
-    // focus and lose the screen-reader announcement core just made).
-    pointer-events: none;
+  background-image: none;
+  // Not `cursor: not-allowed` — the action is in progress, not forbidden.
+  cursor: progress;
+  // Core keeps the button clickable; blocking pointer events here stops a
+  // double submit without needing to disable the element (which would move
+  // focus and lose the screen-reader announcement core just made).
+  pointer-events: none;
 
-    &::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        margin: auto;
-        .spartrak-spinner(18px; 2px; var(--color-action-primary-text); rgba(255, 255, 255, .35));
-    }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    .spartrak-spinner(18px; 2px; var(--color-action-primary-text); rgba(255, 255, 255, 0.35));
+  }
 }

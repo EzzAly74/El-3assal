@@ -169,8 +169,53 @@ class AddressFormLayout
         $this->removeTooltips($fields);
         $this->makeStreetASingleTextarea($fields);
         $this->wireGovernorateSelect($fields);
+        $this->requireEgyptianMobile($fields);
 
         return $jsLayout;
+    }
+
+    /**
+     * رقم الموبايل has to be an Egyptian mobile number, in the browser too.
+     *
+     * ===========================================================================
+     * WHAT IT WAS BEFORE: PRESENT, AND THAT IS ALL
+     * ===========================================================================
+     * `telephone` arrives from attribute metadata carrying `required-entry` and
+     * nothing else, so `n/a`, an email address or a Cairo landline all passed the
+     * form and all reached the order — on a store whose entire delivery process
+     * is a phone call, and whose sign-up has demanded a real mobile number since
+     * the account was created. The rule existed in three places on this site and
+     * not on the two fields that most need it.
+     *
+     * `spartrak-egyptian-mobile` is registered with the checkout's validator by
+     * Spartrak_CustomerAuth's requirejs-config, from the same predicate the
+     * login modal and the account address form use. Its server-side half is
+     * Spartrak\CustomerAddress\Model\Validator\PhoneNumbers, which is the
+     * authority; this is the round trip saved on a typo.
+     *
+     * MERGED, NOT ASSIGNED. `required-entry` and the attribute's own
+     * `max_text_length` are already in that array, and replacing it would drop
+     * both — which would make the required field optional, from a line whose
+     * purpose is to validate it harder.
+     *
+     * `additional_phone` gets the same rule WITHOUT `required-entry`, and it is
+     * applied in Spartrak\CustomerAddress\Plugin\ScopeAdditionalPhoneToCustomAttributes
+     * rather than here: that plugin already owns every property of that field
+     * because it has to move its dataScope, and splitting one field's
+     * configuration across two plugins is how the two come to disagree.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private function requireEgyptianMobile(array &$fields): void
+    {
+        if (!isset($fields['telephone'])) {
+            return;
+        }
+
+        $fields['telephone']['validation'] = array_merge(
+            $fields['telephone']['validation'] ?? [],
+            ['spartrak-egyptian-mobile' => true]
+        );
     }
 
     /**

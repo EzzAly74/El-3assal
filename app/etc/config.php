@@ -398,12 +398,12 @@ return [
         'Spartrak_Homepage' => 1,
         'Spartrak_InstaPay' => 1,
         'Spartrak_Brand' => 1,
+        'Spartrak_MediaWebp' => 1,
         'Spartrak_Payment' => 1,
         'Spartrak_Shipping' => 1,
         'Spartrak_Review' => 1,
         'Spartrak_Search' => 1,
         'Spartrak_CustomerAccount' => 1,
-        'Spartrak_Wishlist' => 1,
-        'Spartrak_MediaWebp' => 1
+        'Spartrak_Wishlist' => 1
     ]
 ];

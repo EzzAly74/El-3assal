@@ -1,0 +1,20 @@
+<!--
+  Exit full screen — the counterpart of video-fullscreen.svg.
+
+  DERIVED FROM THAT FILE, NOT DRAWN. It is the same two subpaths, byte for
+  byte, each point-reflected about its OWN centre — the top-left corner glyph
+  about (7,7), the bottom-right one about (17,17). That single operation is
+  exactly what turns "arrows pointing out to the corners" into "arrows pointing
+  in to the centre", because the corner bracket and the diagonal swap ends.
+
+  Nothing was redrawn, so stroke weights, corner radii and proportions are the
+  supplied icon's own. Verified: both files' artwork occupies the identical
+  box, x=3 y=3 w=18 h=18, so at the shared viewBox they render at the same
+  17.14px in the 20px control and sit correctly beside video-play.svg (16.50px)
+  and video-mute.svg (18.12px).
+
+  A whole-icon rotation does NOT produce this and was checked first: it maps
+  top-left to bottom-right but leaves each arrow still pointing at a corner, so
+  it still reads as "expand".
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="1.5 1.5 21 21"><g transform="rotate(180 7 7)"><path d="M10 3H3v7c0 .265.105.52.293.707.187.188.442.293.707.293.265 0 .52-.105.707-.293C4.895 10.52 5 10.265 5 10V6.414l4.293 4.293.076.068c.192.155.435.233.68.22.247-.014.48-.118.654-.292.174-.174.278-.407.291-.653.014-.246-.064-.489-.219-.681l-.068-.076L6.414 5H10c.265 0 .52-.105.707-.293C10.895 4.52 11 4.265 11 4c0-.265-.105-.52-.293-.707C10.52 3.105 10.265 3 10 3Z"/></g><g transform="rotate(180 17 17)"><path d="M20 13c-.265 0-.52.105-.707.293-.188.187-.293.442-.293.707v3.586l-4.293-4.293-.076-.068c-.192-.155-.435-.233-.68-.22-.247.014-.48.118-.654.292-.174.174-.278.407-.291.653-.014.246.064.489.219.681l.068.076L17.586 19H14c-.265 0-.52.105-.707.293-.188.187-.293.442-.293.707 0 .265.105.52.293.707.187.188.442.293.707.293h7v-7c0-.265-.105-.52-.293-.707C20.52 13.105 20.265 13 20 13Z"/></g></svg>

@@ -47,6 +47,19 @@
     </type>
 
     <!--
+      The other end of the same journey. ApplyPickupLocation above gives a
+      pickup quote a real billing address at the shipping step; this stops the
+      browser's own empty one replacing it at place-order, which is what made
+      a pickup order fail with "Please check the billing address information."
+      See the plugin's header for why both of its methods are intercepted.
+    -->
+    <type name="Magento\Checkout\Model\PaymentInformationManagement">
+        <plugin name="spartrak_pickup_keep_billing_address"
+                type="Spartrak\PickupLocation\Plugin\Checkout\KeepPickupBillingAddress"
+                sortOrder="10"/>
+    </type>
+
+    <!--
       ===========================================================================
       THE FULFILMENT STAGE SURVIVES A COMMERCIAL STATE CHANGE
       ===========================================================================

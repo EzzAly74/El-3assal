@@ -30,6 +30,12 @@
             <!-- The transfer page renders the Spartrak chrome and reuses the
                  checkout's own vocabulary and styles. -->
             <module name="Spartrak_Checkout"/>
+            <!-- Controller\Transfer\Save validates the transfer phone with that
+                 module's Phone\Normalizer — the store's one definition of a
+                 usable mobile number, shared with sign-up, sign-in and both
+                 address forms rather than reimplemented (CLAUDE.md section 9).
+                 Its browser-side mirror is registered by the same module. -->
+            <module name="Spartrak_CustomerAuth"/>
         </sequence>
     </module>
 </config>

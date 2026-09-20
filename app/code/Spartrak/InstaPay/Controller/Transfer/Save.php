@@ -20,6 +20,7 @@ use Magento\Quote\Api\CartManagementInterface;
 use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Sales\Model\Order;
 use Psr\Log\LoggerInterface;
+use Spartrak\CustomerAuth\Model\Phone\Normalizer;
 use Spartrak\InstaPay\Api\Data\TransferInterface;
 use Spartrak\InstaPay\Api\TransferRepositoryInterface;
 use Spartrak\InstaPay\Model\ProofStorage;
@@ -79,15 +80,6 @@ use Spartrak\InstaPay\Model\Ui\ConfigProvider;
  */
 class Save implements HttpPostActionInterface
 {
-    /**
-     * Egyptian mobile numbers are 11 digits and begin 01. Kept loose enough for
-     * an international form (+20...) by validating digits rather than a strict
-     * pattern - a shopper whose InstaPay is registered abroad still has to be
-     * able to tell us the number they sent from.
-     */
-    private const PHONE_MIN_DIGITS = 8;
-    private const PHONE_MAX_DIGITS = 20;
-
     public function __construct(
         private readonly RequestInterface $request,
         private readonly CheckoutSession $checkoutSession,
@@ -100,7 +92,8 @@ class Save implements HttpPostActionInterface
         private readonly OrderRepositoryInterface $orderRepository,
         private readonly CookieManagerInterface $cookieManager,
         private readonly CookieMetadataFactory $cookieMetadataFactory,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly Normalizer $phoneNormalizer
     ) {
     }
 
@@ -224,20 +217,64 @@ class Save implements HttpPostActionInterface
     }
 
     /**
+     * The number the shopper says they transferred from, canonicalised.
+     *
+     * ===========================================================================
+     * WHAT THIS USED TO ACCEPT
+     * ===========================================================================
+     * Reported with a screenshot: `01149576594ASaSAs`. The old check counted
+     * DIGITS after `preg_replace('/\D+/', '', $phone)` and asked only that there
+     * be between 8 and 20 of them — so the letters were not judged, they were
+     * discarded, and eleven perfectly good digits remained. Exactly the hole the
+     * address forms had, in a different file.
+     *
+     * The number is the only handle a human reviewer has when they open the
+     * receipt and try to match it against a transfer, so rubbish here is not
+     * cosmetic: it is an order nobody can reconcile.
+     *
+     * ===========================================================================
+     * IT IS NOW THE STORE'S ONE PHONE RULE
+     * ===========================================================================
+     * Spartrak_CustomerAuth's Phone\Normalizer — the same class behind sign-up,
+     * sign-in, the OTP flow and both address forms, and the same rule the
+     * browser now applies to this field through
+     * `Spartrak_CustomerAuth/js/phone/egyptian-mobile`. It folds Arabic-Indic
+     * and Persian digits, accepts `01…`, `+20…` and `0020…`, tolerates the
+     * grouping characters people write numbers with, and rejects anything that
+     * is not a reachable Egyptian mobile.
+     *
+     * THIS TIGHTENS A DELIBERATE LOOSENESS, and the previous reasoning deserves
+     * recording rather than deleting: the old constants were annotated "kept
+     * loose enough for an international form — a shopper whose InstaPay is
+     * registered abroad still has to be able to tell us the number they sent
+     * from". InstaPay is the Central Bank of Egypt's instant payment network and
+     * an account is reached through an Egyptian bank and an Egyptian mobile, so
+     * that case is not a real one; if it turns out to be, this is the single
+     * line to revisit, and the browser rule beside it.
+     *
+     * ===========================================================================
+     * THE STORED VALUE IS THE CANONICAL ONE
+     * ===========================================================================
+     * `+201149576594`, not whatever spelling was typed. It is what
+     * customer_entity.phone_number holds, so the reviewer's number and the
+     * account's number are comparable strings rather than two renderings that
+     * have to be eyeballed. Normalizer::toLocalParts() renders it back to `01…`
+     * for display wherever that reads better.
+     *
      * @throws LocalizedException
      */
     private function readPhone(): string
     {
         $phone = trim((string) $this->request->getParam('customer_phone', ''));
-        $digits = preg_replace('/\D+/', '', $phone) ?? '';
+        $normalized = $this->phoneNormalizer->normalizeOrNull($phone);
 
-        if (strlen($digits) < self::PHONE_MIN_DIGITS || strlen($digits) > self::PHONE_MAX_DIGITS) {
+        if ($normalized === null) {
             throw new LocalizedException(
-                __('Please enter the phone number registered with your InstaPay account.')
+                __('Please enter a valid Egyptian mobile number, for example 01012345678.')
             );
         }
 
-        return $phone;
+        return $normalized;
     }
 
     /**

@@ -1,0 +1,70 @@
+//  DELIBERATELY EMPTY — the Spartrak layered navigation lives in
+//  web/css/source/components/_plp.less (Figma 569:14157 / 569:14166).
+//
+//  ===========================================================================
+//  WHY AN EMPTY OVERRIDE INSTEAD OF NO FILE AT ALL
+//  ===========================================================================
+//  `styles-m.less` collects every module's `_module.less` through
+//  `//@magento_import`, and each one resolves through the theme fallback:
+//  spartrak_rtl -> spartrak -> porto -> the module itself. Whichever copy it
+//  reaches FIRST is the only one compiled.
+//
+//  There was no copy in any theme, so Mageplaza's own was being compiled into
+//  styles-m.css on every page. This file is the first one the fallback now
+//  reaches, for BOTH store views — spartrak_rtl inherits it from this theme —
+//  so nothing of Mageplaza's is emitted.
+//
+//  Same mechanism, and the same reasoning, as the two `_breadcrumbs.less`
+//  shims; see the long note in web/css/source/_breadcrumbs.less.
+//
+//  ===========================================================================
+//  WHAT THIS SILENCES, AND WHY EACH ONE HAD TO GO
+//  ===========================================================================
+//  From Mageplaza_LayeredNavigation/view/frontend/web/css/source/_module.less:
+//
+//    .filter-options-item .ui-slider-handle {
+//        height: 15px !important;
+//        width:  15px !important;
+//        background: #01007F;
+//        left: -2px;
+//        bottom: -3px;
+//    }
+//
+//  THIS IS WHY THE PRICE HANDLES HAVE NEVER BEEN THE RIGHT SIZE. Figma 569:14192
+//  draws a 24px handle and _plp.less asks for one, but `!important` beats any
+//  specificity a well-behaved selector can reach, so the handles rendered 15x15
+//  with a stray 2px physical nudge. Answering `!important` with `!important` is
+//  exactly the specificity war CLAUDE.md section 9 forbids; removing the rule
+//  from the cascade altogether is the honest fix.
+//
+//    .filter-content input:focus, ... select:focus {
+//        outline: none !important;
+//        box-shadow: none !important;
+//    }
+//
+//  A straight accessibility defect (CLAUDE.md section 15): it suppressed the
+//  keyboard focus ring on every input, checkbox, radio and select inside the
+//  whole filter panel, including the ones _plp.less deliberately gives a
+//  `--color-border-focus` ring. Those rings come back with this file.
+//
+//  Also gone, and not missed: two hardcoded `#006bb4` link hovers, a hardcoded
+//  `#01007F` handle fill, and an `.icon-expand` glyph drawn from `luma-icons` —
+//  a font this theme does not load, so it was rendering tofu in any skin that
+//  used it (the same class of defect as the retired `porto-icons` marks).
+//
+//  ===========================================================================
+//  WHAT WAS KEPT, AND WHERE IT WENT
+//  ===========================================================================
+//  Nothing is lost, because this theme already owned every piece worth having:
+//
+//    .ln_overlay          the AJAX loading veil. Replaced project-wide by the
+//                         Spartrak loader — components/_plp.less positions it
+//                         and js/mageplaza-ajax-loader-mixin.js drives it
+//                         (CLAUDE.md section 10 allows exactly one loader).
+//    .ln_slider_container  components/_plp.less, to Figma's 16px rhythm.
+//    #ln_slider_price      ditto.
+//
+//  The one rule with no Spartrak equivalent is `.ln_tooltip`, a 5px margin on
+//  a tooltip that only renders when Mageplaza's tooltip setting is enabled. If
+//  that setting is ever turned on, style it in _plp.less with the rest of the
+//  sidebar rather than reviving this file.

@@ -34,89 +34,100 @@
  * removes it. Nothing here is hardcoded, and there are no inert segments:
  * see view/delivery-mode.js, which builds the list from the live rates.
  */
-define([
-    'ko'
-], function (ko) {
-    'use strict';
+define(["ko"], function (ko) {
+  "use strict";
 
-    var config = window.checkoutConfig && window.checkoutConfig.spartrakPickup || {},
+  var config =
+      (window.checkoutConfig && window.checkoutConfig.spartrakPickup) || {},
+    /**
+     * The carrier codes, straight from the server so the two sides cannot
+     * disagree about a string.
+     */
+    BRANCH_CARRIER =
+      (config.branch && config.branch.carrier) || "spartrak_branch",
+    DEPOT_CARRIER = (config.depot && config.depot.carrier) || "spartrak_depot",
+    /** 'delivery' | 'branch' | 'depot' */
+    selectedMode = ko.observable("delivery"),
+    /**
+     * { type: 'branch'|'depot', id: Number } or null.
+     *
+     * Seeded from the quote so a shopper who reloads mid-checkout finds
+     * their own choice still selected rather than an empty list.
+     */
+    selectedLocation = ko.observable(
+      config.selected
+        ? { type: config.selected.type, id: Number(config.selected.id) }
+        : null,
+    );
 
-        /**
-         * The carrier codes, straight from the server so the two sides cannot
-         * disagree about a string.
-         */
-        BRANCH_CARRIER = config.branch && config.branch.carrier || 'spartrak_branch',
-        DEPOT_CARRIER = config.depot && config.depot.carrier || 'spartrak_depot',
+  // A quote that already carries a pickup location opens on that segment.
+  if (config.selected && config.selected.type) {
+    selectedMode(config.selected.type);
+  }
 
-        /** 'delivery' | 'branch' | 'depot' */
-        selectedMode = ko.observable('delivery'),
+  return {
+    BRANCH: "branch",
+    DEPOT: "depot",
+    DELIVERY: "delivery",
 
-        /**
-         * { type: 'branch'|'depot', id: Number } or null.
-         *
-         * Seeded from the quote so a shopper who reloads mid-checkout finds
-         * their own choice still selected rather than an empty list.
-         */
-        selectedLocation = ko.observable(
-            config.selected ? { type: config.selected.type, id: Number(config.selected.id) } : null
-        );
+    branchCarrier: BRANCH_CARRIER,
+    depotCarrier: DEPOT_CARRIER,
 
-    // A quote that already carries a pickup location opens on that segment.
-    if (config.selected && config.selected.type) {
-        selectedMode(config.selected.type);
-    }
+    selectedMode: selectedMode,
+    selectedLocation: selectedLocation,
 
-    return {
-        BRANCH: 'branch',
-        DEPOT: 'depot',
-        DELIVERY: 'delivery',
+    /**
+     * Maps a carrier code onto a mode. Anything that is not one of the two
+     * pickup carriers is a delivery — including flatrate, freeshipping and
+     * anything a merchant installs later.
+     */
+    modeForCarrier: function (carrierCode) {
+      if (carrierCode === BRANCH_CARRIER) {
+        return this.BRANCH;
+      }
 
-        branchCarrier: BRANCH_CARRIER,
-        depotCarrier: DEPOT_CARRIER,
+      if (carrierCode === DEPOT_CARRIER) {
+        return this.DEPOT;
+      }
 
-        selectedMode: selectedMode,
-        selectedLocation: selectedLocation,
+      return this.DELIVERY;
+    },
 
-        /**
-         * Maps a carrier code onto a mode. Anything that is not one of the two
-         * pickup carriers is a delivery — including flatrate, freeshipping and
-         * anything a merchant installs later.
-         */
-        modeForCarrier: function (carrierCode) {
-            if (carrierCode === BRANCH_CARRIER) {
-                return this.BRANCH;
-            }
+    isDelivery: ko.computed(function () {
+      return selectedMode() === "delivery";
+    }),
 
-            if (carrierCode === DEPOT_CARRIER) {
-                return this.DEPOT;
-            }
+    isPickup: ko.computed(function () {
+      return selectedMode() !== "delivery";
+    }),
 
-            return this.DELIVERY;
-        },
+    /**
+     * The location id for the current mode, or null.
+     *
+     * Scoped to the mode on purpose: a shopper who picks a branch, changes
+     * to depot and then submits must not send the branch id.
+     *
+     * There is ONE slot, holding the most recent choice and the mode it was
+     * made in — so glancing at the other segment and coming back leaves the
+     * choice intact, while actually PICKING in the other segment replaces
+     * it. (A previous version of this comment claimed the old value was
+     * kept so switching back would restore it; measured, it is not, and
+     * there is nothing to restore — the shopper has since chosen something
+     * else. Corrected rather than implemented: a per-mode slot would keep a
+     * selection the shopper has visibly moved away from.)
+     *
+     * The mode check is what makes the single slot safe: in any mode but
+     * the one the choice was made in, this reads null, so the picker
+     * renders nothing selected and the payload carries no id.
+     */
+    currentLocationId: function () {
+      var location = selectedLocation();
 
-        isDelivery: ko.computed(function () {
-            return selectedMode() === 'delivery';
-        }),
+      return location && location.type === selectedMode() ? location.id : null;
+    },
 
-        isPickup: ko.computed(function () {
-            return selectedMode() !== 'delivery';
-        }),
-
-        /**
-         * The location id for the current mode, or null.
-         *
-         * Scoped to the mode on purpose: a shopper who picks a branch, changes
-         * to depot and then submits must not send the branch id. The value is
-         * kept rather than cleared so that switching back restores it.
-         */
-        currentLocationId: function () {
-            var location = selectedLocation();
-
-            return location && location.type === selectedMode() ? location.id : null;
-        },
-
-        select: function (type, id) {
-            selectedLocation({ type: type, id: Number(id) });
-        }
-    };
+    select: function (type, id) {
+      selectedLocation({ type: type, id: Number(id) });
+    },
+  };
 });

@@ -135,6 +135,89 @@ class NormalizerTest extends TestCase
     }
 
     /**
+     * A VALID NUMBER WITH RUBBISH ATTACHED IS NOT A VALID NUMBER.
+     *
+     * ===========================================================================
+     * THE REGRESSION THIS EXISTS FOR
+     * ===========================================================================
+     * Reported from the live checkout with a screenshot: `01149576594erwerwerwer`
+     * sat in رقم الموبايل with no error against it, and it normalized cleanly to
+     * `+201149576594`.
+     *
+     * The letters were never judged — they were DISCARDED, by
+     * `preg_replace('/\D+/', '', $raw)`, and what remained was a perfectly good
+     * Etisalat number. Every check after that point passed because by then there
+     * was nothing wrong with the value.
+     *
+     * The old `rejectedProvider` missed it by one step: `'letters only' =>
+     * 'not a phone'` is caught by the "no digits at all" guard, which digits +
+     * letters sails straight past. That is why these are a separate provider —
+     * the distinction being guarded is not "are these digits a valid mobile" but
+     * "was the input a phone number BEFORE we started deleting from it".
+     *
+     * @dataProvider mixedRubbishProvider
+     */
+    public function testDigitsWithStrayCharactersAreRejected(string $input, string $why): void
+    {
+        $this->expectException(InvalidPhoneNumberException::class);
+
+        $this->normalizer->normalize($input);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function mixedRubbishProvider(): array
+    {
+        return [
+            'the reported value' => [
+                '01149576594erwerwerwer',
+                'a real number with a keyboard mash welded onto it',
+            ],
+            'trailing letters' => ['01012345678abc', 'letters after a valid number'],
+            'leading letters' => ['abc01012345678', 'letters before a valid number'],
+            'letter in the middle' => ['0101234x5678', 'a typo, not a separator'],
+            'written extension' => ['01012345678 ext 4', 'the extension would be swallowed as digits'],
+            'email address' => ['someone1@example.com', 'has a digit, so the no-digits guard misses it'],
+        ];
+    }
+
+    /**
+     * Formatting characters and invisible marks are still accepted.
+     *
+     * The guard above rejects anything outside the phone-number character set,
+     * and it would be trivially easy to make it reject legitimate input at the
+     * same time. Two kinds matter here:
+     *
+     *   SEPARATORS   people write numbers in groups, and always have.
+     *   BIDI MARKS   copying a number out of a right-to-left document, a
+     *                WhatsApp message or a mail client brings U+200F and
+     *                friends with it. They render as nothing, so a shopper
+     *                rejected for one would have no way to see why — on this
+     *                store's primary locale.
+     *
+     * @dataProvider tolerantFormattingProvider
+     */
+    public function testFormattingAndInvisibleMarksAreTolerated(string $input, string $why): void
+    {
+        $this->assertSame('+201012345678', $this->normalizer->normalize($input), $why);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function tolerantFormattingProvider(): array
+    {
+        return [
+            'spaced' => ['+20 101 234 5678', 'grouped with spaces'],
+            'parenthesised and dashed' => ['(010) 123-45678', 'the common written form'],
+            'dotted' => ['0101.234.5678', 'grouped with full stops'],
+            'rlm wrapped' => ["\u{200F}01012345678\u{200F}", 'pasted out of an RTL document'],
+            'byte order mark' => ["\u{FEFF}01012345678", 'pasted out of a UTF-8 document'],
+        ];
+    }
+
+    /**
      * Foreign numbers are REJECTED. Business rule, tightened 2026-08-26.
      *
      * Both of these previously normalized cleanly and could register an account,

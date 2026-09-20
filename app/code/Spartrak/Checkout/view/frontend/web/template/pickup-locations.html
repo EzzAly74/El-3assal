@@ -46,14 +46,9 @@
       free and with no extra markup.
     -->
     <div class="spartrak-pickup__search">
-        <label class="spartrak-visually-hidden" for="spartrak-depot-search"
-               translate="'Search for a depot'"></label>
-        <input type="search"
-               id="spartrak-depot-search"
-               class="spartrak-pickup__search-input"
-               autocomplete="off"
-               attr="{ placeholder: $t('Search for a depot') }"
-               textInput="query"/>
+        <label class="spartrak-visually-hidden" for="spartrak-depot-search" translate="'Search for a depot'"></label>
+        <input type="search" id="spartrak-depot-search" class="spartrak-pickup__search-input" autocomplete="off"
+            attr="{ placeholder: $t('Search for a depot') }" textInput="query" />
         <span class="spartrak-pickup__search-icon" aria-hidden="true"></span>
     </div>
     <!-- /ko -->
@@ -77,24 +72,67 @@
       aria-label stays. A list may legitimately carry an accessible name, and
       "Branches"/"Depots" is what names this one.
     -->
-    <ol class="spartrak-pickup__list"
-        attr="{ 'aria-label': isBranch() ? $t('Branches') : $t('Depots') }">
+    <ol class="spartrak-pickup__list" attr="{ 'aria-label': isBranch() ? $t('Branches') : $t('Depots') }">
 
         <!-- ko foreach: { data: isBranch() ? branches : visibleDepots(), as: 'location' } -->
         <li class="spartrak-pickup__item">
-            <label class="spartrak-pickup-card"
-                   css="{
+            <label class="spartrak-pickup-card" css="{
                        'spartrak-pickup-card--selected': $parent.isSelected(location),
                        'spartrak-pickup-card--branch': $parent.isBranch(),
                        'spartrak-pickup-card--depot': $parent.isDepot()
                    }">
 
-                <input type="radio"
-                       class="spartrak-pickup-card__input"
-                       name="spartrak_pickup_location"
-                       attr="{ value: location.id, id: 'spartrak-pickup-' + location.id }"
-                       checked="$parent.isSelected(location)"
-                       click="function () { return $parent.selectLocation(location); }"/>
+                <!--
+                  ==========================================================
+                  `ko-checked`, NOT `checked` — AND WHY THAT ONE DASH MATTERS
+                  ==========================================================
+                  This element used to read
+
+                      checked="$parent.isSelected(location)"
+                      click="function () { return $parent.selectLocation(location); }"
+
+                  and it was the reported defect: a card showed as chosen, and
+                  pressing المتابعة الي الدفع answered "برجاء اختيار مكان
+                  الاستلام قبل المتابعة" — the model had no location at all.
+
+                  Magento's template renderer converts attribute-style bindings
+                  into `data-bind` from a REGISTERED LIST (Magento_Ui/js/lib/
+                  knockout/template/renderer.js). `text`, `css`, `attr` and
+                  `click` are on it under their own names. The four bindings
+                  that collide with a REAL HTML attribute are deliberately
+                  registered under a prefixed name instead:
+
+                      checked  -> ko-checked        value    -> ko-value
+                      disabled -> ko-disabled       style    -> ko-style
+
+                  precisely because the browser acts on the raw attribute long
+                  before Knockout sees it. So `checked="..."` was never a
+                  binding: the renderer left it alone and it reached the DOM as
+                  a literal `checked` attribute carrying the string
+                  "$parent.isSelected(location)" — on EVERY row. The browser
+                  read that as "this radio is checked by default" for all of
+                  them and, per the radio group's own rules, marked the LAST one
+                  checked. That is why a card looked selected without anything
+                  having been clicked, and why the click handler that records
+                  the choice had never run.
+
+                  Bound properly, the `checked` binding is also the whole of the
+                  selection mechanism, so the click handler is gone with it: it
+                  writes the row's `checkedValue` into
+                  $parent.selectedLocationId, which is where the recording and
+                  the carrier selection now live (see pickup-locations.js).
+                  Knockout drives the DOM from the model in both directions, so
+                  a mode switch, a search that hides the chosen row, or a reload
+                  onto a quote that already carries a location all show the
+                  right state without this template restating the rule.
+
+                  `checkedValue` carries the id as the NUMBER the config
+                  provider published (LocationCatalog casts every id to int), so
+                  the comparison never goes through the DOM's string value.
+                -->
+                <input type="radio" class="spartrak-pickup-card__input" name="spartrak_pickup_location"
+                    attr="{ id: 'spartrak-pickup-' + location.id }" ko-checked="$parent.selectedLocationId"
+                    checkedValue="location.id" />
 
                 <!-- Reading start: the glyph. Branch shows a pin, depot a car. -->
                 <span class="spartrak-pickup-card__icon" aria-hidden="true"></span>

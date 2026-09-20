@@ -140,6 +140,29 @@ define([
 
                 this.spartrakSaveError = ko.observable(null);
 
+                /**
+                 * =======================================================
+                 * ONE PRESS, ONE ADDRESS
+                 * =======================================================
+                 * Reported defect: the dialog's save control could be pressed
+                 * repeatedly while the first request was still open, and each
+                 * press sent another. On "add" that is a duplicate address per
+                 * press; on "edit" it is N concurrent writes to one record,
+                 * whose last-writer-wins outcome is whichever response the
+                 * server happened to finish last.
+                 *
+                 * `fullScreenLoader` was already raised around the request, and
+                 * it is NOT a guard: the checkout's loader is a positioned
+                 * overlay, not a modal one, and a modal opened above it keeps
+                 * its own stacking context — so the button stayed clickable
+                 * underneath something that looked like it was blocking.
+                 *
+                 * A plain property, not an observable. Nothing binds to it; it
+                 * is read and written synchronously inside one method, and an
+                 * observable would only invite a template to depend on it.
+                 */
+                this.spartrakSaving = false;
+
                 return this;
             },
 
@@ -212,6 +235,31 @@ define([
                 if ($button.length) {
                     ($button.find('span').first().length ? $button.find('span').first() : $button).text(label);
                 }
+            },
+
+            /**
+             * Lock or release the dialog's save control while a save is open.
+             *
+             * ===================================================================
+             * THE SAME DOM POKE, FOR THE SAME REASON
+             * ===================================================================
+             * Core builds the modal's buttons ONCE, into a module-scoped `popUp`,
+             * from static layout text - there is no component to bind `disable:`
+             * to and no widget API to ask. spartrakSyncSaveLabel above reaches for
+             * the same button for the same reason, and both are scoped by the
+             * class the layout puts on it so they cannot touch anything else.
+             *
+             * `aria-busy` alongside `disabled` because the two say different
+             * things to a screen reader: disabled is "you cannot press this",
+             * busy is "because it is working". Without the second, the control
+             * simply goes dead mid-task with no explanation.
+             *
+             * @param {Boolean} busy
+             */
+            spartrakToggleSaveButton: function (busy) {
+                $('.spartrak-address-modal__save')
+                    .prop('disabled', !!busy)
+                    .attr('aria-busy', busy ? 'true' : 'false');
             },
 
             /**
@@ -437,6 +485,17 @@ define([
                     formData,
                     wasSelected;
 
+                /**
+                 * The FIRST thing checked, before validation and before the
+                 * guest branch. A second press while a save is open must do
+                 * nothing at all - not re-validate, not re-read the form, and
+                 * certainly not fall through to core's path because the check
+                 * sat below the `isLoggedIn` test.
+                 */
+                if (this.spartrakSaving) {
+                    return;
+                }
+
                 // Guests keep core's behaviour, exactly. See the class header.
                 if (!customer.isLoggedIn()) {
                     this._super();
@@ -449,6 +508,9 @@ define([
 
                 if (this.source.get('params.invalid')) {
                     // Core's own field-level messages are already on screen.
+                    // Nothing is locked: the shopper has to press again after
+                    // fixing a field, and a button disabled here would never
+                    // come back.
                     return;
                 }
 
@@ -461,6 +523,8 @@ define([
                 wasSelected = !addressId || addressBook.isSelected(addressId);
 
                 this.spartrakSaveError(null);
+                this.spartrakSaving = true;
+                this.spartrakToggleSaveButton(true);
                 fullScreenLoader.startLoader();
 
                 addressBook.save(formData, addressId, this.spartrakIsDefaultShipping())
@@ -483,6 +547,19 @@ define([
                         );
                     })
                     .always(function () {
+                        /**
+                         * ALWAYS, not `done`. A failed save leaves the dialog
+                         * open with the shopper's values in it and a message
+                         * above them - so the control has to come back, or the
+                         * only way out of a recoverable error is to abandon the
+                         * address.
+                         *
+                         * On success the dialog closes, which makes releasing
+                         * the button here a no-op rather than a second state to
+                         * keep in step.
+                         */
+                        self.spartrakSaving = false;
+                        self.spartrakToggleSaveButton(false);
                         fullScreenLoader.stopLoader();
                     });
             },

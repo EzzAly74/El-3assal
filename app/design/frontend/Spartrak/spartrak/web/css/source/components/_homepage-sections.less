@@ -1148,8 +1148,8 @@
   // six-across override before; the design was asked for explicitly this
   // time, and six put a 557px composition into a ~210px box, which is why
   // the card text had nowhere to go.
-  flex: 0 0 557px;
-  width: 557px;
+  flex: 0 0 auto;
+  width: auto;
   min-width: 0;
   // Never wider than the measure it sits in, so the card cannot force the
   // rail wider than the page on a narrow tablet.
@@ -1165,14 +1165,155 @@
   gap: 12px;
 }
 
+// ---------------------------------------------------------------------------
+// 9:16, AND IT IS A DELIBERATE DEPARTURE FROM FIGMA
+// ---------------------------------------------------------------------------
+// RE-READ OFF THE FILE 2026-09-17: the media frame is 533x692 on desktop
+// (595:14831) and 228x309 on mobile (647:57785) — 0.770 and 0.738. Neither is
+// 9:16 (0.5625), and this rule no longer draws either of them.
+//
+// The ratio is a stated product requirement, not a reading of the design: every
+// video on this storefront is short-form vertical (1080x1920), the shape Reels
+// and Shorts use, and a 0.77 container letterboxes that source on both sides.
+// CLAUDE.md section 3 names an explicit business requirement as the one thing
+// that outranks the drawing, and section 3's PERFORMANCE + PIXEL ACCURACY note
+// asks for the trade to be written down rather than discovered later as a pixel
+// diff. This is that note. If the design file is updated to a vertical frame,
+// delete this paragraph — not the rule.
+//
+// ---------------------------------------------------------------------------
+// HEIGHT-DRIVEN ON DESKTOP, WIDTH-DRIVEN ON MOBILE
+// ---------------------------------------------------------------------------
+// That is the whole of the responsive behaviour, and it measures nothing at
+// runtime — two declarations flip at the existing breakpoint, no JS, no
+// ResizeObserver, no library (CLAUDE.md section 13, "less JavaScript").
+//
+//   desktop  the height Figma already gave this frame is KEPT (692px) and the
+//            ratio derives the width from it: 389px. The card, the rail and
+//            everything below the section are exactly as tall as before, so no
+//            desktop or tablet layout moves. It is also what Shorts looks like
+//            on a desktop viewport — a narrow player centred in a wider surface,
+//            rather than a 948px-tall card that would push the rest of the
+//            homepage off the screen.
+//
+//   mobile   the frame takes the card's full width and the HEIGHT follows (see
+//            the breakpoint block at the foot of this file). That is what puts
+//            a phone-shaped video on a phone.
 .spartrak-home-showcase__media {
   position: relative;
-  // Figma's media frame is 533x692 — a 0.77 portrait. aspect-ratio rather
-  // than a fixed height so the card scales down cleanly on a phone without
-  // the poster letterboxing.
-  aspect-ratio: 533 / 692;
+  aspect-ratio: 9 / 16;
+  block-size: 692px;
+  inline-size: auto;
+  // The item is `flex-direction: column`, so its default `align-items: stretch`
+  // would force this box to the card's full width and the derived width above
+  // would never take effect. `center` releases the stretch AND centres the
+  // narrower player in the card — one declaration doing both jobs, instead of a
+  // width override plus an auto margin.
+  align-self: center;
+  // Guard only. 389px is narrower than the card's 533px content box at every
+  // width this rule applies to, so it never binds; it is here so a future
+  // narrower card cannot push the frame out of the rail.
+  max-inline-size: 100%;
   overflow: hidden;
   background-color: var(--color-bg-field);
+}
+
+// ---------------------------------------------------------------------------
+// FULL SCREEN KEEPS THE 9:16 — BY SIZING THE VIDEO, NOT THE FRAME
+// ---------------------------------------------------------------------------
+// The frame is what the Fullscreen API is handed (see js/spartrak-home-video),
+// so the user agent takes THIS element over.
+//
+// WHAT WAS TRIED FIRST AND DOES NOT WORK, recorded because it reads as the
+// obvious answer: releasing the frame's height to `100%`, leaving
+// `inline-size: auto`, and letting the inherited `aspect-ratio: 9/16` derive a
+// narrower width. Two independent reasons it cannot:
+//
+//   1. The UA's `:fullscreen` rules set `position: fixed`, all four insets,
+//      `width: 100%` and `height: 100%` with `!important`, so no author
+//      declaration on the frame is reachable at all.
+//   2. Even without that, a `position: fixed` box with both inline insets set
+//      and `inline-size: auto` takes its width FROM THE INSETS. `aspect-ratio`
+//      does not override an over-constrained abspos box, so the ratio is
+//      simply ignored.
+//
+// MEASURED, not reasoned: a probe with exactly those declarations returned the
+// viewport's own 0.4573, never 0.5625.
+//
+// So the frame is left to fill the screen — which is right, it is the dark
+// surround — and the 9:16 is applied to the thing that actually shows the
+// video. The poster and the player are already `position: absolute; inset: 0`
+// children of it, so they are what gets sized:
+//
+//   16:9 desktop, 1080 tall  ->  607 x 1080, centred on black
+//   9:19.5 phone,  812 tall  ->  457 x 812, i.e. all but the very edges
+//
+// BOTH AXES ARE STATED EXPLICITLY, in viewport units, rather than one being
+// derived: inside a fullscreen element the viewport IS the screen, so `100vh`
+// and `100vw` are exactly the numbers wanted, and two definite lengths with
+// `inset: 0` and `margin: auto` centre by the ordinary abspos rule — no
+// reliance on the aspect-ratio behaviour that just failed above. The pair is
+// self-consistent: whichever `min()` binds, the other resolves to the matching
+// side of the same 9:16 box.
+.spartrak-home-showcase__media:fullscreen {
+  background-color: var(--color-bg-inverse);
+}
+
+.spartrak-home-showcase__media:fullscreen .spartrak-home-showcase__poster,
+.spartrak-home-showcase__media:fullscreen .spartrak-home-showcase__frame {
+  inset: 0;
+  margin: auto;
+  inline-size: ~"min(100vw, calc(100vh * 9 / 16))";
+  block-size: ~"min(100vh, calc(100vw * 16 / 9))";
+}
+
+// THE CONTROL BAND FOLLOWS THE VIDEO, NOT THE SCREEN.
+//
+// The band is `inset-inline: 0; inset-block-end: 0` on the frame, and the frame
+// is now the whole screen — so left alone, on a 1440x900 display the buttons
+// would sit at the bottom corner of a 1440-wide band while the video they
+// operate is a 506-wide column in the middle. They are pinned to the video's
+// own box instead:
+//
+//   width   the same `min()` as the video above, centred by `margin-inline`
+//   bottom  half the leftover height, i.e. the gap the centred video leaves
+//           underneath it — 0 on a screen the video fills vertically, 76px on
+//           a 375x820 phone where the video is 667 tall
+//
+// Same two expressions as the rule above, so the band cannot drift away from
+// the frame it belongs to.
+.spartrak-home-showcase__media:fullscreen .spartrak-home-showcase__overlay {
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: ~"min(100vw, calc(100vh * 9 / 16))";
+  inset-block-end: ~"calc((100vh - min(100vh, calc(100vw * 16 / 9))) / 2)";
+}
+
+// THE GLYPH BECOMES ITS OWN OPPOSITE, IN CSS, WITH NO CLASS TOGGLED.
+//
+// The control sits INSIDE the frame, so `:fullscreen` on the frame already
+// selects it — the state is the DOM's, not a flag some handler has to remember
+// to set and unset. That matters for more than tidiness: full screen can be
+// left by Escape, by F11 or by the browser's own affordance, none of which run
+// the click handler, and every one of them updates this.
+//
+// web/images/icons/video-windowed.svg is the supplied expand icon with each
+// half point-reflected about its own centre; see that file's header. Both
+// occupy an identical 18-unit box, so the control does not shift or resize as
+// it swaps.
+//
+// The accessible name is the one thing CSS cannot restate, so it is set in
+// js/spartrak-home-video on the same event.
+.spartrak-home-showcase__media:fullscreen
+  .spartrak-home-showcase__control--fullscreen::before {
+  .spartrak-icon("video-windowed.svg"; 20px; var(--color-text-inverse));
+}
+
+// The UA paints this behind a fullscreen element. Black rather than its
+// default so the letterbox either side of the player reads as a video's own
+// surround, matching the frame's `--color-bg-inverse` ground.
+.spartrak-home-showcase__media::backdrop {
+  background-color: var(--color-bg-inverse);
 }
 
 .spartrak-home-showcase__poster,
@@ -1215,6 +1356,13 @@
 // never the bars; it is what the frame shows while a lazy poster is still in
 // flight, and dark is right for that because the card reads as a player. It is
 // deliberately not the light `--color-bg-field` the product path uses.
+//
+// STILL `cover` AFTER THE 9:16 CHANGE (2026-09-17), and more clearly right
+// than before: the frame is now the same shape as the vertical source these
+// videos are authored in, so a vertical poster fills it with no crop at all
+// and `cover` has nothing left to throw away. The measurements in the
+// paragraph above were taken against the old 204x265 mobile box and are kept
+// as the record of why `contain` was removed, not as current figures.
 //
 // Companion change in PHP, and it is required rather than cosmetic: Porto sets
 // `product_image_white_borders` (etc/view.xml:262), so every preset it
@@ -1296,40 +1444,50 @@
   .spartrak-icon("video-mute.svg"; 20px; var(--color-text-inverse));
 }
 
-.spartrak-home-showcase__control--captions::before {
-  .spartrak-icon("video-captions.svg"; 20px; var(--color-text-inverse));
+// Figma's third control is a captions toggle; this is a FULL-SCREEN control in
+// its slot, on instruction (2026-09-17). The swap is argued in
+// Spartrak_Homepage::section/product-video-carousel.phtml, which owns the
+// markup decision.
+//
+// ---------------------------------------------------------------------------
+// THE GLYPH IS SIZED TO THE TWO IT SITS BESIDE, AND IT WAS MEASURED
+// ---------------------------------------------------------------------------
+// `.spartrak-icon()` fits an svg's VIEWBOX into the 20px box with
+// `mask-size: contain`, so how big a glyph LOOKS is set by how much of its own
+// viewBox its artwork fills — not by the 20px. The supplied asset was authored
+// 18 units of ink in a 24 viewBox (75%), which next to these two rendered
+// visibly small:
+//
+//     video-play.svg        16.50px of 20   (82.5% of a 20 viewBox, +1.5 stroke)
+//     video-mute.svg        18.12px of 20   (90.6%)
+//     video-fullscreen.svg  15.00px of 20   (75.0%)  <- as supplied
+//
+// The viewBox was retuned to `1.5 1.5 21 21` — same path, not one coordinate
+// touched, just a tighter frame around it. 18 of 21 is 85.7%, which draws at
+// 17.14px: between the other two, and centred, because 1.5 + 21/2 lands on the
+// artwork's own centre of 12. Measured with getBBox(), stroke included, not
+// eyeballed.
+.spartrak-home-showcase__control--fullscreen::before {
+  .spartrak-icon("video-fullscreen.svg"; 20px; var(--color-text-inverse));
 }
+
+// NO `__meta`, `__handle` OR `__time` RULES. Figma 595:14831 draws a two-line
+// text column beside the buttons; none of it is rendered, so none of it is
+// styled — a selector for markup that cannot exist is the dead code CLAUDE.md
+// section 18 rules out:
+//
+//   __handle  removed on instruction (2026-09-17)
+//   __meta    the column that held it
+//   __time    never rendered — the duration of an external video is not in
+//             Magento's media gallery and the elapsed time is not readable
+//             from a cross-origin iframe without that provider's player API
 
 // An engaged toggle reads as filled rather than as a different glyph — one
-// asset, two states.
+// asset, two states. Still a `__control` selector and not `--mute`: it is the
+// toggle treatment, and mute is its only wearer — play and full screen are
+// actions and carry no `aria-pressed` at all, so they never match this.
 .spartrak-home-showcase__control[aria-pressed="false"] {
   background-color: rgba(255, 255, 255, 0.1);
-}
-
-.spartrak-home-showcase__meta {
-  display: flex;
-  flex-direction: column;
-  // Reading start, like every other text block on this page. Figma expresses
-  // it as `items-end` because its canvas is LTR; under `direction: rtl` that
-  // literal translation lands the timecode and the handle on the wrong side.
-  align-items: flex-start;
-  gap: 2px;
-  width: 179px;
-  color: var(--color-text-inverse);
-  text-align: start;
-}
-
-// NO `__time` RULE. Figma 595:14831 draws a timecode beside the handle, and
-// it is not rendered — the duration of an external video is not in Magento's
-// media gallery and the elapsed time is not readable from a cross-origin
-// iframe without that provider's player API. See the note in
-// Spartrak_Homepage::section/product-video-carousel.phtml.
-
-.spartrak-home-showcase__handle {
-  margin: 0;
-  font-size: var(--text-18);
-  font-weight: 500;
-  line-height: 1.5;
 }
 
 .spartrak-home-showcase__product {
@@ -1354,17 +1512,23 @@
     height: 140px;
   }
 
-  .spartrak-card__content {
-    gap: 8px;
-  }
-
-  // Figma's content column is 312x90 — a two-line name and a price, and no
-  // star row. The rating is hidden rather than shrunk; the like button is
-  // NOT, because the design draws it (704:27172) and hiding it here was
-  // only ever a consequence of the six-across width.
-  .spartrak-card__rating {
-    display: none;
-  }
+  // NO `__content { gap }` AND NO `__rating { display: none }` (both removed
+  // 2026-09-15).
+  //
+  // This block used to squeeze the content row to an 8px gap and delete the
+  // star row outright, on a note claiming Figma's content column held "a
+  // two-line name and a price, and no star row". The design says otherwise —
+  // 746:37718 draws name, rating and price in that column — and the card's
+  // own arithmetic is the check: 140 thumbnail + 16 + 312 content + 24 + 40
+  // like button = 532, the card's width. The 24 is the base variant's
+  // `.spartrak-card__content { gap: 24px }`, so overriding it to 8 was
+  // reclaiming 16px the design had already allotted. Both rules are gone and
+  // the shared component's own layout stands, which is what makes the rating
+  // render here at all.
+  //
+  // It FITS at this width: the row is ~207px inside a 305px column, so
+  // nothing in _product-card.less's responsive fallbacks engages — the meter
+  // is its full 5x20 and the count sits beside it on one line, as drawn.
 }
 
 // ===========================================================================
@@ -1651,13 +1815,55 @@
     scroll-padding-inline: @home-gutter-mobile;
   }
 
+  // -------------------------------------------------------------------------
+  // A VERTICAL VIDEO NEEDS THE SCREEN'S WIDTH, NOT A THIRD OF IT
+  // -------------------------------------------------------------------------
+  // Figma's mobile card is 228 wide (647:57783) and that was right for the
+  // 0.74 frame it was drawn around: 228x309 is a thumbnail, and three of them
+  // fit the rail. The frame is 9:16 now (see the base rule), so 228 would make
+  // a 228x405 sliver — technically the right ratio and nothing anyone would
+  // call a video. Reels and Shorts give the clip the screen and let the next
+  // one peek; that is the pattern being asked for here, and it is the same
+  // instruction that changed the ratio, so the card widens with it.
+  //
+  //   `calc(100% - 48px)`  one card, with 48px of the track left over for the
+  //                        gap and a peek of the next — on a 375px phone that
+  //                        is a 295px card showing ~44px of its neighbour, so
+  //                        the rail still reads as scrollable without an arrow.
+  //
+  //   `min(320px, ...)`    and no wider. Past ~414px the peek alone would keep
+  //                        growing the card, and by the 767px end of this
+  //                        breakpoint one 687px-wide card would be absurd. The
+  //                        cap turns the extra width into MORE cards instead,
+  //                        which is what a wide phone or a small tablet should
+  //                        show. It is also what makes the poster's `sizes`
+  //                        hint exact rather than a guess — see the template.
+  //
+  // `max-width: none` IS LOAD-BEARING, and it was found by measuring rather
+  // than by reading. The base rule caps the item at `calc(100% - 96px)` — the
+  // DESKTOP gutter, doubled. This block used to restate the cap with the
+  // mobile gutter (`calc(100% - 32px)`); dropping that restatement as
+  // redundant left the 96px desktop value in force on phones, which clamped a
+  // 295px card to 247 and quietly undid the widening above. Measured at 375px:
+  // 343 - 96 = 247, exactly what rendered.
+  //
+  // Released rather than restated, because the two terms above are already the
+  // cap: neither `320px` nor `100% - 48px` can exceed the track, and
+  // `flex-shrink` is 0, so there is nothing left for a third limit to catch.
   .spartrak-home-showcase__item {
-    // 228 in a 408 measure is 1.46 cards: one whole card and enough of
-    // the next to read as scrollable, which is exactly what the mobile
-    // frame draws.
-    flex-basis: 228px;
-    width: 228px;
-    max-width: ~"calc(100% - (@{home-gutter-mobile} * 2))";
+    flex-basis: ~"min(320px, calc(100% - 48px))";
+    width: ~"min(320px, calc(100% - 48px))";
+    max-width: none;
+  }
+
+  // Width-driven here — see the base rule for why the two axes swap. Handing
+  // the height back to `aspect-ratio` is what makes the frame grow with the
+  // card, and `stretch` undoes the desktop centring so it fills the card edge
+  // to edge, which is what "use the available viewport width" means on a phone.
+  .spartrak-home-showcase__media {
+    align-self: stretch;
+    inline-size: 100%;
+    block-size: auto;
   }
 
   // Figma 647:57825 — a 64px thumbnail in a 220px card, and no like button
@@ -1687,112 +1893,23 @@
     height: 93px;
   }
 
-  // -------------------------------------------------------------------------
-  // THE VIDEO CAPTION — AND WHY FIGMA'S OWN MOBILE FRAME CANNOT BE COPIED
-  // -------------------------------------------------------------------------
-  // VERIFIED AGAINST THE FILE 2026-09-08 (647:57785 "Buyer Info", the mobile
-  // card's media frame, and its overlay 647:57787). The earlier version of
-  // this block carried a "NOT VERIFIED" marker and guessed at 40px controls
-  // and 12px padding to make one row fit. Both guesses are now GONE, because
-  // the file says the mobile overlay is metrically IDENTICAL to the desktop
-  // one:
+  // NOTHING FOR THE OVERLAY HERE ANY MORE.
   //
-  //   overlay 647:57787   p-20, gradient transparent -> rgba(0,0,0,.8),
-  //                       backdrop-blur 6            — same as desktop
-  //   controls 647:57789  three 48px pills, gap 12, 20px glyphs,
-  //                       bg/on-media-strong rgba(255,255,255,.2),
-  //                       backdrop-blur 10           — same as desktop
-  //   text 647:57800      179px column, gap 2, items-end, text/inverse,
-  //                       timecode 16/400 + handle 18/500 (647:57805)
+  // This breakpoint used to carry three rules and a long argument about the
+  // video caption: `flex-wrap: nowrap` on the band, `flex: 0 0 auto` on the
+  // controls so they could not be squeezed by it, and `.spartrak-visually-
+  // hidden()` on the caption itself because a 204x265 frame had no room for
+  // both. All three existed only to manage a text column that no longer
+  // renders (removed on instruction, 2026-09-17), and the band now holds one
+  // child — three buttons in a row — which needs no wrap rule and no basis
+  // rule to stay whole.
   //
-  // So every value this block used to override is restored to the shared
-  // desktop rule, and only the ARRANGEMENT is changed. What follows is why it
-  // has to be.
-  //
-  // FIGMA'S MOBILE FRAME IS OVERSTUFFED, AND THE FILE ADMITS IT. The controls
-  // row carries `margin-right: -159px` (647:57789). That number is not a
-  // design decision, it is the overflow:
-  //
-  //   media frame                       228
-  //   - overlay padding (20 x 2)        -40
-  //   ---------------------------------------
-  //   available                         188
-  //   controls (3 x 48 + 2 x 12)        168
-  //   + text column                    +179
-  //   ---------------------------------------
-  //   wanted                            347   =  188 + 159
-  //
-  // Figma resolves 159px of overflow by pulling the two boxes INTO each other,
-  // so the caption sits underneath the buttons. That is not a layout this can
-  // copy — it IS the reported defect ("video text disappear"), drawn.
-  //
-  // THEREFORE A DEVIATION IS FORCED, and the only question is which one. This
-  // one wraps: `flex-wrap` on the band plus `flex-basis: 100%` on the caption
-  // puts the buttons on row one at Figma's own 168px and the caption on row two
-  // with the full 188px. Every value Figma states is kept; only the axis the
-  // second box sits on changes. Reading order is unchanged — controls then
-  // caption, DOM order and visual order still agree.
-  //
-  // AND IT LANDS ON FIGMA'S OWN BAND HEIGHT, which is the check that this is
-  // the right deviation. Figma's overlapped band is 110px of a 309px media
-  // (36%). Two rows come to 20 + 48 + 8 + 54 + 20 = 150px (49%) with the
-  // handle on two lines — and the timecode above it is NOT rendered at all
-  // (Magento's media gallery stores no duration for an external video; see
-  // Spartrak_Homepage::section/product-video-carousel.phtml), which is what
-  // buys back the difference. Without it the band would have been 220px.
-  // ONE ROW, NOT TWO. The band is what was covering the video.
-  //
-  // MEASURED after the poster fix, on a 375px viewport: media 204x265, band
-  // 127px = 48% of the artwork, and the band is not just a gradient — it
-  // carries `backdrop-filter: blur(6px)`, so all 127px of the poster behind it
-  // is blurred. Figma's own band is 110px of a 309px frame = 36%.
-  //
-  // The 127 breaks down as 20 + 48 + 12 + 27 + 20: padding, the control row,
-  // the wrap gap, one line of caption, padding. Only the caption row is
-  // removable — Figma's 20px padding is a stated value and its 48px controls
-  // are at the WCAG 2.5.5 floor already (CLAUDE.md section 15), so neither can
-  // give. Dropping it lands the band at 88px = 33%, which is Figma's 36%.
-  //
-  // AND FIGMA NEVER RESERVED ROOM FOR IT. The mobile overlay (647:57787) puts
-  // the caption and the controls on ONE row and resolves the 159px of overflow
-  // with `margin-right: -159px` — it draws the caption UNDERNEATH the buttons.
-  // The design does not allocate the caption any space on this frame; the
-  // earlier two-row wrap invented it. So this is the deviation ending, not a
-  // new one starting.
-  .spartrak-home-showcase__overlay {
-    flex-wrap: nowrap;
-  }
-
-  // Never the item that gives way — the controls are the only reason the
-  // overlay exists, and Figma's own 48px pill must not be squeezed (CLAUDE.md
-  // section 15 puts a floor at 44 anyway). With the band wrapping, `0 0 auto`
-  // is also what keeps the cluster whole on row one instead of splitting
-  // across the break.
-  .spartrak-home-showcase__controls {
-    flex: 0 0 auto;
-  }
-
-  // HIDDEN FROM SIGHT, KEPT FOR ASSISTIVE TECH.
-  //
-  // There is no room for it (see the overlay note above), so it comes out of
-  // the band rather than shrinking the artwork. `display: none` would also
-  // take it out of the accessibility tree, and this is the one place the
-  // theme has a caption that carries the video's own title.
-  //
-  // NOTHING IS LOST EVEN VISUALLY, because the string is not unique to this
-  // node: section/product-video-carousel.phtml already sets the poster's `alt`
-  // to the video's admin title, so a shopper using a screen reader hears it
-  // from the image and again from here, and a sighted shopper on a phone reads
-  // the product's own name on the card directly below.
-  .spartrak-home-showcase__meta {
-    .spartrak-visually-hidden();
-  }
-
-  // (The mobile caption's line clamp is gone with the caption: the meta box
-  // above is visually hidden on this breakpoint, so clamping it was styling
-  // something nothing renders. There is no clamp on the desktop rule and none
-  // is wanted — the desktop overlay is 533px wide and Figma lets the handle
-  // wrap there.)
+  // The desktop rules are correct here unchanged. Measured at 375px after the
+  // 9:16 change: the frame is 271x482, the band 88px (18% of the artwork,
+  // against Figma's own 36%), and the control row is 168px inside 231px of
+  // usable width. At the narrowest viewport in scope, 320px, that is 168
+  // inside 176 — tight, but the 48px pills are at the WCAG 2.5.5 floor and
+  // must not shrink (CLAUDE.md section 15), so the slack is where it belongs.
 }
 
 // ===========================================================================

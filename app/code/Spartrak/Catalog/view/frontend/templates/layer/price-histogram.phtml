@@ -12,6 +12,18 @@
  * Bar heights are per-bar DATA, so they are the one thing that legitimately
  * belongs in a style attribute; everything else is in the PLP stylesheet.
  *
+ * `inRange` below is the COMMITTED range — the filter actually applied. It is
+ * the correct first paint, the only paint a JavaScript-less browser gets, and
+ * what the AJAX layer re-renders after a filter commits. While a slider handle
+ * is being dragged, js/spartrak-price-histogram.js takes the same decision over
+ * again on the client so the bars follow the handles; it hands back on release.
+ *
+ * That module is handed NO data. It matches bars to handles by position along
+ * the track, reading the axis off the slider itself, so it needs neither these
+ * bounds nor the bucket count — the count is the number of bars rendered here,
+ * which it reads from the DOM, and the axis is the slider's own. See the file
+ * for why position rather than price is the right thing to project.
+ *
  * @var \Spartrak\Catalog\Block\Layer\PriceHistogram $block
  */
 
@@ -19,7 +31,9 @@ if (!$block->canShow()) {
     return;
 }
 ?>
-<div class="spartrak-price-histogram" aria-hidden="true">
+<div class="spartrak-price-histogram"
+     aria-hidden="true"
+     data-mage-init='{"spartrakPriceHistogram":{}}'>
     <?php foreach ($block->getBars() as $bar) : ?>
         <span class="spartrak-price-histogram__bar<?= $bar['inRange'] ? '' : ' spartrak-price-histogram__bar--muted' ?>"
               style="--spartrak-bar-height: <?= (int) $bar['height'] ?>px"></span>

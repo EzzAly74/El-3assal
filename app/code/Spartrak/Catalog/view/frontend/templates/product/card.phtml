@@ -277,12 +277,22 @@ if ($wishlistProductId > 0) {
 <?php if ($isHorizontal) : ?>
     <?php /*
       HORIZONTAL VARIANT — Figma 746:37718.
-      DOM order is [content, media] so that under dir="rtl" the 140px image
+      DOM order is [media, content] so that under dir="rtl" the 140px image
       lands on the inline-start (right) edge exactly as the design composes
       it, and mirrors correctly on an English store view — same technique as
       the grid variant's overlay row, no RTL stylesheet involved.
       No add-to-cart form and no promo badge: neither exists on this variant
       in Figma, and the whole card is a link to the product.
+
+      Inside the content row the order is [heading, wishlist], which is both
+      the design's composition — Figma 746:37718 puts the 40px like button at
+      the far INLINE-END of the card, i.e. hard against its left edge in
+      Arabic, with the text column between it and the thumbnail — and the
+      right reading order: the product's name is what a screen reader should
+      reach before the control that acts on it. It used to be [wishlist,
+      heading] carried back to the start by `order: -1`, which parked the
+      heart between the thumbnail and the name and left the assistive reading
+      order disagreeing with the visual one for no gain.
     */ ?>
     <div class="spartrak-card spartrak-card--horizontal">
         <div class="spartrak-card__media">
@@ -302,9 +312,6 @@ if ($wishlistProductId > 0) {
             </a>
         </div>
          <div class="spartrak-card__content">
-            <?php if (trim($wishlistHtml)) : ?>
-                <div class="spartrak-card__wishlist"><?= /* @noEscape */ $wishlistHtml ?></div>
-            <?php endif; ?>
             <div class="spartrak-card__heading">
                 <div class="spartrak-card__name-wrap">
                     <a class="spartrak-card__name" href="<?= $block->escapeUrl($product->getProductUrl()) ?>">
@@ -321,6 +328,9 @@ if ($wishlistProductId > 0) {
                 </div>
                 <div class="spartrak-card__price"><?= /* @noEscape */ $priceHtml ?></div>
             </div>
+            <?php if (trim($wishlistHtml)) : ?>
+                <div class="spartrak-card__wishlist"><?= /* @noEscape */ $wishlistHtml ?></div>
+            <?php endif; ?>
         </div>
     </div>
 <?php else : ?>

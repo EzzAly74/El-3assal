@@ -13,12 +13,46 @@
  * appears. Without a row template it would appear as core's `<tr>` root inside
  * a flex column - blockified, shrink-wrapped, and visibly broken.
  *
- * It reads only what EVERY total component carries: isDisplayed(), title and
- * getValue(). Nothing here knows which total it is rendering, which is what
- * makes it safe to point a new one at.
+ * ===========================================================================
+ * WHY THE `if` IS NOT SIMPLY `isDisplayed()` (CORRECTED 2026-09-15)
+ * ===========================================================================
+ * It was, on the stated reasoning that isDisplayed() is something "EVERY total
+ * component carries". It is not. Magento_Checkout/js/view/summary/abstract-total
+ * — the base class every total extends — defines exactly four methods:
+ * getFormattedPrice, getTotals, isFullMode and nothing else. isDisplayed() is
+ * added only by the subclasses that opt out of showing themselves:
+ * grand-total, Magento_Weee's weee and Magento_SalesRule's discount.
+ *
+ * Magento_Tax/js/view/checkout/summary/tax does NOT add it — and the checkout
+ * layout points the `tax` node at this very template. So every time the totals
+ * block re-bound, this line threw
+ *
+ *     Uncaught ReferenceError: Unable to process binding "if: function(){return isDisplayed() }"
+ *     Message: isDisplayed is not defined
+ *
+ * (a Knockout binding is evaluated as JavaScript against the component, so a
+ * missing METHOD is a missing IDENTIFIER, not undefined). That error aborts
+ * applyBindings for the rest of the subtree, which is why it surfaced as the
+ * summary column going dead after a totals refresh — the stack always ended in
+ * quote.js setTotals().
+ *
+ * The expression below is the contract the three components that DO implement
+ * isDisplayed() all express, written so that a component which does not is
+ * asked the same question rather than crashing:
+ *
+ *     grand-total  isFullMode()
+ *     weee         isFullMode() && getPureValue() != 0
+ *     discount     isFullMode() && getPureValue() != 0
+ *
+ * `$data.isDisplayed` is a PROPERTY READ on the component, which is safe when
+ * absent; calling it is only reached when it is there. The fallback is weee's
+ * and discount's own rule, and getPureValue() happens to be defined on tax as
+ * well — so a store that switches tax on gets the row, and a store that does
+ * not (this one, and Figma draws no tax row) gets nothing. Neither outcome
+ * needs this template to know which total it is rendering.
  */
 -->
-<!-- ko if: isDisplayed() -->
+<!-- ko if: $data.isDisplayed ? isDisplayed() : isFullMode() && $data.getPureValue && getPureValue() != 0 -->
 <div class="spartrak-total">
     <span class="spartrak-total__label" data-bind="i18n: title"></span>
     <span class="spartrak-total__value" data-bind="text: getValue()"></span>

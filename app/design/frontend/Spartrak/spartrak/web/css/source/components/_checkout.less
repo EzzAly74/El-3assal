@@ -950,6 +950,29 @@ button.spartrak-checkout-progress__marker {
     // below).
     padding: 48px;
     // ------------------------------------------------------------------
+    // THE OUTER EDGE IS ZERO, AT EVERY WIDTH
+    // ------------------------------------------------------------------
+    // The 48 is the gutter BETWEEN this column and the summary beside it, and
+    // that is the only place it is wanted. On the column's outer side — the
+    // one facing the page edge — the page container already supplies the
+    // inset, so the two ADDED and the checkout sat further in than the rest of
+    // the site.
+    //
+    // Logical, so it mirrors: `.opc-wrapper` is the first grid item, i.e. the
+    // right-hand column in Arabic and the left-hand one in English, and
+    // inline-start is whichever of those faces the page edge. Verified in both
+    // locales rather than assumed.
+    //
+    // Stated here rather than only inside the sub-1440 media query, which is
+    // where it was first put: this rule is the one that applies at the design
+    // width and above, so that is where the defect was visible.
+    //
+    // FLAGGED: Figma 549:26258 measures the step column's children from x=48
+    // to x=768 inside an 816 column, i.e. 48 on BOTH sides at the 1440 frame.
+    // Zeroing the outer side is a deliberate departure from that measurement,
+    // made because the page container's own inset already stands in for it.
+    padding-inline-start: 0;
+    // ------------------------------------------------------------------
     // `order` HAS TO BE RESET TOO, OR THE STEPS FALL BELOW THE SUMMARY
     // ------------------------------------------------------------------
     // The three declarations above answer Porto's
@@ -1188,6 +1211,12 @@ button.spartrak-checkout-progress__marker {
 .spartrak-checkout-summary {
   padding: 48px;
   // The column is 624 and the card 528; 48 either side is the difference.
+  //
+  // Except on the outer edge — the mirror of the note on `.opc-wrapper` above.
+  // This is the SECOND grid item, so the side facing the page edge is its
+  // inline-END, and the page container already insets it. At every width, not
+  // only below 1440.
+  padding-inline-end: 0;
   box-sizing: border-box;
 }
 
@@ -1380,6 +1409,14 @@ button.spartrak-checkout-progress__marker {
 }
 
 .spartrak-total__value {
+  // `nowrap` is right for the figure this cell exists to print — a price must
+  // never break across lines. It is NOT right for the sentence that stands in
+  // for one before the charge is known: an unbreakable sentence in a cell
+  // sized for "0 ج.م." pushed the row past the edge of the summary card, which
+  // is what the pending shipping value did. `min-width: 0` lets this flex item
+  // shrink to its track at all; the pending variant below is the only thing
+  // allowed to use that room by wrapping.
+  min-width: 0;
   font-size: var(--text-16);
   font-weight: 500;
   line-height: 1.5;
@@ -1407,9 +1444,15 @@ button.spartrak-checkout-progress__marker {
   color: var(--color-text-success);
 }
 
+// Not a price yet, so it is not typeset as one: the numeral face and the
+// no-wrap rule are both stood down, and the words are aligned to the reading
+// end like the figure they replace.
 .spartrak-total__value--pending {
   color: var(--color-text-muted);
+  font-family: inherit;
   font-weight: 400;
+  white-space: normal;
+  text-align: end;
 }
 
 .spartrak-total--grand {
@@ -1813,9 +1856,16 @@ button.spartrak-checkout-progress__marker {
   width: 100%;
 }
 
+// Figma 554:11810 lays the row out in one line at the panel's full width. It
+// wraps rather than overflows when that width is not there — the applied state
+// carries three items (input, the green plate, `الغاء`), and the panel narrows
+// with the summary column. `justify-content: end` is what keeps a wrapped line
+// against the reading end instead of stranded at the start of a row of its own.
 .spartrak-promo__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: end;
   gap: 16px;
   width: 100%;
 }
@@ -1886,7 +1936,13 @@ button.spartrak-checkout-progress__marker {
   .spartrak-icon("promo-discount.svg"; 20px; var(--color-text-muted));
 }
 
-.spartrak-promo__apply {
+// The apply BUTTON and the applied STATUS plate are the same design-system box
+// — Figma's 48px "Primary Buttons" at px-24, gap 8 — differing only in paint
+// and in the fact that one of them does something. Declaring the box once for
+// both is what keeps them the same size when they swap places in the row; only
+// the interactive half hangs off the button below.
+.spartrak-promo__apply,
+.spartrak-promo__status {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1896,13 +1952,16 @@ button.spartrak-checkout-progress__marker {
   padding-inline: 24px;
   border: 0;
   border-radius: 0;
-  // Deliberately NOT navy — see --color-action-inverse in _semantic.less.
-  background: var(--color-action-inverse);
-  color: var(--color-action-inverse-text);
   font-family: inherit;
   font-size: var(--text-16);
   font-weight: 500;
   line-height: 1.5;
+}
+
+.spartrak-promo__apply {
+  // Deliberately NOT navy — see --color-action-inverse in _semantic.less.
+  background: var(--color-action-inverse);
+  color: var(--color-action-inverse-text);
   cursor: pointer;
 
   &:focus-visible {
@@ -1925,9 +1984,66 @@ button.spartrak-checkout-progress__marker {
   }
 }
 
-.spartrak-promo__apply--applied {
+// Figma 721:30508 — the applied plate. `feedback/success` behind
+// `action/primary-text`. No cursor and no focus ring: it is a <span> that
+// states a fact, not a control (see the template header).
+.spartrak-promo__status {
   background: var(--color-feedback-success);
   color: var(--color-action-primary-text);
+}
+
+// Figma 1280:29431 `checkmark-circle-1`, 16px. Masked through the design
+// system's icon mixin at `currentColor`, so it is painted by the plate's own
+// text colour — the export's baked-in white would have been invisible the
+// moment this plate were ever reused on a light surface.
+.spartrak-promo__status-icon {
+  .spartrak-icon("checkmark-circle-16.svg"; 16px; currentColor);
+}
+
+// ---------------------------------------------------------------------------
+// Remove the coupon — Figma 1280:29440
+// ---------------------------------------------------------------------------
+// Bare text on `text/price-sale`, Body/Base Medium, at the far inline-end of
+// the row. It is a real <button> because it acts, so every scrap of button
+// chrome has to be taken back off it.
+//
+// SCOPED THROUGH `.spartrak-promo` for the reason this theme records in
+// _product-card.less: Porto styles bare `button`, and Magento/blank styles
+// `button:focus, button:active` at (0,1,1) — a grey plate and a hairline ring
+// on exactly the control a shopper is pressing. (0,2,0) settles it without an
+// !important.
+.spartrak-promo .spartrak-promo__cancel {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--color-text-price-sale);
+  font-family: inherit;
+  font-size: var(--text-16);
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:focus,
+  &:active {
+    border: 0;
+    background: none;
+  }
+
+  // FLAGGED: Figma draws no hover state for this text. An underline is the
+  // affordance this theme already uses for a text-only action, and a control
+  // whose only cue is its colour is not reachable by a shopper who cannot see
+  // that colour (CLAUDE.md section 15). Paint-only, so it cannot reflow.
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+  }
 }
 
 // Magento's coupon messages, in Figma's treatment — 554:11806 (success) and
@@ -2650,6 +2766,23 @@ button.spartrak-checkout-progress__marker {
     color: var(--color-action-primary-text);
   }
 
+  // -------------------------------------------------------------------------
+  // IN FLIGHT — a save is open and this control is locked
+  // -------------------------------------------------------------------------
+  // js/view/shipping-address-mixin.js disables it for the life of the request,
+  // because the dialog's save could otherwise be pressed repeatedly and each
+  // press sent another write — a duplicate address per press when adding, and
+  // concurrent writes to one record when editing.
+  //
+  // Same token pair as the checkout CTA's own disabled state (Figma 552:11748),
+  // which is the design's disabled navy, so the two primary buttons on this
+  // page go inert in the same colour rather than two near-identical ones.
+  .modal-footer .action-save-address:disabled {
+    background: var(--color-action-primary-disabled);
+    color: var(--color-action-primary-disabled-text);
+    cursor: not-allowed;
+  }
+
   .modal-footer .action-hide-popup {
     background: var(--color-bg-field);
     color: var(--color-action-secondary-text);
@@ -3200,7 +3333,9 @@ button.spartrak-checkout-progress__marker {
 // invalid form control is not focusable" — so a descendant selector no longer
 // matches anything. `+` and `~` are also cheaper and older than `:has()`.
 .spartrak-instapay__file:focus-visible + .spartrak-instapay__dropzone,
-.spartrak-instapay__file:focus-visible ~ .spartrak-instapay__chosen .spartrak-instapay__chosen-replace {
+.spartrak-instapay__file:focus-visible
+  ~ .spartrak-instapay__chosen
+  .spartrak-instapay__chosen-replace {
   outline: 2px solid var(--color-border-focus);
   outline-offset: 2px;
 }
@@ -3451,7 +3586,6 @@ button.spartrak-checkout-progress__marker {
   .spartrak-icon("trash-delete.svg"; 16px; currentColor);
 }
 
-
 .spartrak-instapay__submit {
   display: flex;
   align-items: center;
@@ -3535,7 +3669,33 @@ button.spartrak-checkout-progress__marker {
   // finally narrow together instead of one of them staying at zero.
   .checkout-index-index .opc-wrapper,
   .spartrak-checkout-summary {
-    padding: 24px;
+    padding-block: 24px;
+  }
+
+  // Only the gutter BETWEEN the two columns is kept below the desktop frame;
+  // each column's outer side goes to zero, so the pair sits flush against the
+  // page container's own inset instead of adding a second one to it.
+  //
+  // Logical, not physical: `opc-wrapper` is the first grid item, which is the
+  // right-hand column in Arabic and the left-hand one in English. Its
+  // inline-START is whichever of those faces the page edge, and the summary's
+  // inline-END is the opposite one — so this mirrors with the layout and needs
+  // no RTL counterpart.
+  //
+  // LONGHANDS, NOT `padding-inline: 0 24px`. The shorthand takes its two values
+  // as START then END, which is the opposite of how it reads to anyone
+  // scanning for which edge was zeroed — and this rule exists precisely to say
+  // which edge was zeroed. Both inline sides are stated on each column because
+  // the base rules outside this query set all four via `padding`, so leaving
+  // one unnamed would let 48px through on that side.
+  .checkout-index-index .opc-wrapper {
+    padding-inline-start: 0;
+    padding-inline-end: 24px;
+  }
+
+  .spartrak-checkout-summary {
+    padding-inline-start: 24px;
+    padding-inline-end: 0;
   }
 }
 

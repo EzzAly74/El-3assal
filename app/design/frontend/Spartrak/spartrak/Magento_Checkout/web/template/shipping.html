@@ -164,36 +164,24 @@
     <div class="checkout-shipping-method">
         <!--
           ===================================================================
-          THE HEADING BELONGS TO THE DELIVERY SEGMENT, LIKE THE CARDS UNDER IT
+          THE HEADING AND ITS CARDS ASK ONE QUESTION, IN ONE PLACE
           ===================================================================
-          Figma's pickup frames (554:13119 branch, 554:13750 depot) draw no
-          shipping-method section at all - the location IS the method, which is
-          why the card list below is already behind this same condition.
+          `spartrakShowDeliveryMethods()` is the whole condition — is this the
+          delivery segment, is there an address to ship to, and is there a rate
+          to draw a card for. Its three parts, and the reported defect behind
+          the second, are written out in js/view/shipping-mixin.js.
 
-          The heading was not, so on a pickup segment `وسيلة الشحن` stood over
-          an empty form: a section title with nothing beneath it and no way for
-          the shopper to tell what it was for.
+          The heading and the card list below used to carry two DIFFERENT
+          subsets of it, which is how they came to disagree on screen. Both now
+          read the same computed.
 
-          The condition wraps the TITLE ONLY. `#co-shipping-method-form` and its
-          `setShippingInformation` submit stay outside it and stay mounted,
-          because the pickup flows advance the checkout through that same form -
-          they change what is selected, never how it is submitted.
-
-          IT ASKS THE SAME QUESTION THE CARD LIST ASKS, AND ONE MORE. A heading
-          exists to head something, so its condition is "is there a card list
-          below me" rather than a second, independent guess at the mode:
-
-            spartrakMode.isDelivery()        the list is hidden on a pickup
-                                             segment - the location IS the method
-            spartrakDeliveryRates().length   there is at least one delivery rate
-                                             to draw a card for
-
-          The second half matters on its own: a merchant with no delivery
-          carrier enabled, or an address no delivery carrier will quote for,
-          leaves the list empty while the mode is still `delivery`. Without it
-          the heading would stand over nothing again, for a different reason.
+          THE CONDITION WRAPS THE TITLE AND THE LIST ONLY.
+          `#co-shipping-method-form` and its `setShippingInformation` submit
+          stay outside it and stay mounted, because the pickup flows advance
+          the checkout through that same form — they change what is selected,
+          never how it is submitted.
         -->
-        <!-- ko if: spartrakMode.isDelivery() && spartrakDeliveryRates().length -->
+        <!-- ko if: spartrakShowDeliveryMethods() -->
         <div class="step-title" translate="'Shipping Methods'" data-role="title"></div>
         <!-- /ko -->
 
@@ -205,13 +193,11 @@
                 submit="setShippingInformation" novalidate="novalidate">
 
                 <!--
-                  The method cards are a DELIVERY concern. Figma's pickup
-                  frames draw no shipping-method cards at all — the location IS
-                  the method — so the list is hidden on those segments while
-                  the form around it, and its submit, stay exactly where they
-                  were.
+                  Same condition as the heading above, deliberately — see the
+                  note there. The form around this list, and its submit, stay
+                  exactly where they were.
                 -->
-                <!-- ko if: spartrakMode.isDelivery() -->
+                <!-- ko if: spartrakShowDeliveryMethods() -->
                 <render args="shippingMethodListTemplate"></render>
                 <!-- /ko -->
 

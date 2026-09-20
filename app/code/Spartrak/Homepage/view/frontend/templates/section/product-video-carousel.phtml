@@ -24,7 +24,7 @@
  * Magento data, or it is not rendered at all.
  *
  * ===========================================================================
- * TWO HONEST GAPS, NOT PAPERED OVER
+ * THE OVERLAY CARRIES TWO BUTTONS. FIGMA DRAWS FIVE THINGS.
  * ===========================================================================
  *  1. TIMECODE. Figma shows "00:00 / 05.40". NOT RENDERED, and it cannot
  *     honestly be: Magento's media gallery stores no duration for an external
@@ -35,10 +35,23 @@
  *     the player would fill it; nothing ever did, so it was dead DOM on every
  *     card. Printing a fabricated runtime instead was never an option, so the
  *     slot is gone rather than empty.
- *  2. HANDLE. Figma shows "@العسال لقطع غيار الجرارات والمحركات". That is the
- *     video's own title in Magento's gallery (`video_title`) when the admin
- *     set one; there is no separate channel-handle field to invent, and no
- *     hardcoded fallback string is emitted.
+ *  2. HANDLE. Figma shows "@العسال لقطع غيار الجرارات والمحركات". REMOVED ON
+ *     INSTRUCTION (2026-09-17). It rendered `video_title` — there was never a
+ *     separate channel-handle field, and no fallback string was invented — and
+ *     that value is still read twice on this card, as the poster's `alt` and
+ *     as the player's iframe `title`. So the video is still named for
+ *     assistive tech and for a failed image load; only the visible band copy
+ *     is gone.
+ *  3. CAPTIONS TOGGLE. Figma draws a third 48px control (595:14836). REPLACED
+ *     BY A FULL-SCREEN CONTROL on instruction (2026-09-17), in the same slot
+ *     and at the same size. Captions could only ever be an embed url
+ *     parameter, so pressing it mid-playback rebuilt the iframe and restarted
+ *     the video; driving them without that restart needs the provider's player
+ *     API, i.e. the third-party weight this section exists to avoid. Full
+ *     screen has no equivalent cost: it is the browser's own Fullscreen API
+ *     applied to the frame this template already renders.
+ *
+ * Play, mute and full screen are what remain, and all three are real.
  *
  * @var \Spartrak\Homepage\Block\Section\ProductCarousel $block
  */
@@ -124,24 +137,43 @@ if ($hasAnyVideo) {
                       NO width / height. This <img> is `position: absolute;
                       inset: 0; width: 100%; height: 100%`, so intrinsic
                       attributes on it are inert - the space is reserved by
-                      .spartrak-home-showcase__media's `aspect-ratio: 533/692`,
-                      which is exact and is what actually prevents the layout
-                      shift. They used to be emitted as the image PRESET's
-                      650x650, which for an unpadded 16:9 poster is not the
-                      file's size at all.
+                      .spartrak-home-showcase__media's `aspect-ratio: 9/16`
+                      (plus an explicit height on desktop), which is exact and
+                      is what actually prevents the layout shift. They used to
+                      be emitted as the image PRESET's 650x650, which for an
+                      unpadded poster is not the file's size at all.
                     */ ?>
                     <?php if ($media) : ?>
                         <img class="spartrak-home-showcase__poster"
                              src="<?= $block->escapeUrl($media['url']) ?>"
                              <?php /*
-                               The frame is 533px on desktop and ~204px on a
-                               phone, so `sizes` says exactly that and lets the
-                               browser pick from the WebP set the resizer
+                               `sizes` states the frame's REAL width so the
+                               browser can pick from the WebP set the resizer
                                derived (Block\Section\ProductCarousel::
                                getMediaImage, which records why the preset's PNG
                                could not ship as-is). `w` descriptors and not
                                1x/2x: the box changes SIZE between breakpoints,
                                not just density, so DPR alone cannot choose.
+
+                               BOTH NUMBERS CHANGED WITH THE 9:16 FRAME, and
+                               they are arithmetic, not estimates:
+
+                                 desktop  the frame is height-driven at 692px,
+                                          so its width is 692 x 9/16 = 389 ->
+                                          390. It was 533. A narrower box wants
+                                          a smaller file, which is the whole
+                                          reason this hint has to move with the
+                                          ratio rather than after it.
+
+                                 mobile   the card is capped at 320px and
+                                          carries 12px of padding either side,
+                                          so the frame is at most 296 and, on a
+                                          375px phone, 271. 296 is stated
+                                          because overstating by 25px costs
+                                          nothing (the candidate ladder is
+                                          coarser than that) while understating
+                                          would ship a soft poster to the
+                                          widest phones. It was 204.
 
                                Emitted only when there IS a set - a resizer that
                                could not write its cache returns '' and the
@@ -150,7 +182,7 @@ if ($hasAnyVideo) {
                              */ ?>
                              <?php if ($media['srcset'] !== '') : ?>
                              srcset="<?= $block->escapeHtmlAttr($media['srcset']) ?>"
-                             sizes="(max-width: 767px) 204px, 533px"
+                             sizes="(max-width: 767px) 296px, 390px"
                              <?php endif; ?>
                              alt="<?= $block->escapeHtmlAttr(
                                  $video && $video['title'] !== ''
@@ -162,11 +194,39 @@ if ($hasAnyVideo) {
                     <?php endif; ?>
 
                     <?php /*
-                      The overlay is a dark gradient carrying the controls, the
-                      timecode and the handle. With no video there is none of
-                      that, and it rendered as an empty black band across every
-                      card — reported as corruption, correctly. It is now only
-                      emitted when it has something to hold.
+                      The overlay is a dark gradient carrying the controls.
+                      With no video there are none, and it rendered as an empty
+                      black band across every card — reported as corruption,
+                      correctly. It is now only emitted when it has something
+                      to hold.
+
+                      IT HOLDS THREE BUTTONS AND NOTHING ELSE — play, mute and
+                      full screen. Figma 595:14831 also draws a timecode, a
+                      handle and a captions toggle; none of the three is
+                      rendered, each for its own reason:
+
+                        timecode  never was — Magento's media gallery stores no
+                                  duration for an external video, and the
+                                  elapsed time is not readable from a
+                                  cross-origin iframe without loading that
+                                  provider's player API. See the file header.
+
+                        handle    removed on instruction (2026-09-17). It was
+                                  `video_title`, which is still carried — it is
+                                  the poster's `alt` above and the iframe's
+                                  `title` — so nothing about the video is lost
+                                  to assistive tech by dropping the visible
+                                  copy of it.
+
+                        captions  REPLACED, on instruction (2026-09-17), by the
+                                  full-screen control in its slot. It could
+                                  only ever be a url parameter on the embed, so
+                                  toggling it after playback restarted the
+                                  video; see js/spartrak-home-video. Full
+                                  screen has no such limit — it is the
+                                  browser's own API on the frame, and it
+                                  neither reloads the player nor touches the
+                                  provider.
                     */ ?>
                     <?php if ($video) : ?>
                     <div class="spartrak-home-showcase__overlay">
@@ -180,19 +240,26 @@ if ($hasAnyVideo) {
                                     data-video-mute
                                     aria-pressed="true"
                                     aria-label="<?= $block->escapeHtmlAttr(__('Unmute')) ?>"></button>
-                            <button type="button"
-                                    class="spartrak-home-showcase__control spartrak-home-showcase__control--captions"
-                                    data-video-captions
-                                    aria-pressed="false"
-                                    aria-label="<?= $block->escapeHtmlAttr(__('Captions')) ?>"></button>
-                        </div>
+                            <?php /*
+                              NO `aria-pressed`. Play and full screen are
+                              ACTIONS; only mute is a toggle. Giving this one a
+                              pressed state would announce it as a switch that
+                              never switches, and it would also pick up the
+                              dimmed `[aria-pressed="false"]` treatment in
+                              components/_homepage-sections.less.
 
-                        <div class="spartrak-home-showcase__meta">
-                            <?php if ($video['title'] !== '') : ?>
-                                <p class="spartrak-home-showcase__handle">
-                                    <?= $block->escapeHtml($video['title']) ?>
-                                </p>
-                            <?php endif; ?>
+                              The button is emitted unconditionally and REMOVED
+                              BY THE WIDGET where the browser cannot honour it
+                              (iPhone Safari has no element full screen) — see
+                              js/spartrak-home-video. Deciding it here is not
+                              possible: this markup is inside the full-page
+                              cache and is served to every device from one
+                              cached copy.
+                            */ ?>
+                            <button type="button"
+                                    class="spartrak-home-showcase__control spartrak-home-showcase__control--fullscreen"
+                                    data-video-fullscreen
+                                    aria-label="<?= $block->escapeHtmlAttr(__('Full screen')) ?>"></button>
                         </div>
                     </div>
                     <?php endif; ?>

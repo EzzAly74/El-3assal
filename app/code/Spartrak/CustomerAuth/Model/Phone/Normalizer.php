@@ -75,11 +75,13 @@ class Normalizer
      */
     public function normalize(string $input): string
     {
-        $raw = trim($this->convertNonLatinDigits($input));
+        $raw = trim($this->stripInvisibleMarks($this->convertNonLatinDigits($input)));
 
         if ($raw === '') {
             throw new InvalidPhoneNumberException(__('Please enter your phone number.'));
         }
+
+        $this->assertNoStrayCharacters($raw);
 
         // Remember whether the shopper signalled "this is already international"
         // BEFORE stripping punctuation, because that intent is carried by the
@@ -106,6 +108,72 @@ class Normalizer
         $this->assertReachableByCountry($e164);
 
         return '+' . $e164;
+    }
+
+    /**
+     * Reject input that is not a phone number spelled with phone-number
+     * characters.
+     *
+     * ===========================================================================
+     * THE HOLE THIS CLOSES, MEASURED ON THE LIVE STORE
+     * ===========================================================================
+     * `01149576594erwerwerwer` was accepted — by this class, and therefore by
+     * sign-up, sign-in, the OTP flow and both address forms. Reported from the
+     * checkout, where it sat in رقم الموبايل with no error against it.
+     *
+     * The cause is one line below this one: `preg_replace('/\D+/', '', $raw)`
+     * deletes everything that is not a digit, so the letters were not rejected,
+     * they were DISCARDED — and what was left, `01149576594`, is a perfectly
+     * good Etisalat number. The value then normalised to `+201149576594` and
+     * every check downstream passed, because by then there was nothing wrong
+     * with it.
+     *
+     * That strip has to stay: it is what makes `+20 101 234 5678`,
+     * `(010) 123-45678` and `0101 234 5678` the same number, which is the whole
+     * point of a normalizer. So the fix is not to stop stripping — it is to
+     * decide FIRST whether every character is one a phone number may be written
+     * with, and refuse the input if it is not.
+     *
+     * WHAT IS ALLOWED, and why each one: digits; `+` for E.164; space, `-`,
+     * `.`, `(` and `)` because people write numbers in groups; `/` because a
+     * shopper occasionally writes two numbers that way and should be told to
+     * pick one rather than have the second silently welded onto the first.
+     *
+     * Anything else — a letter, `@`, a word — means the shopper typed something
+     * that is not a phone number, and saying so is more useful than quietly
+     * keeping the digits out of it.
+     */
+    private function assertNoStrayCharacters(string $raw): void
+    {
+        if (preg_match('/[^0-9+\-.()\/\s]/u', $raw) === 1) {
+            throw new InvalidPhoneNumberException(__('Please enter a valid phone number.'));
+        }
+    }
+
+    /**
+     * Remove the invisible characters an Arabic-locale paste carries.
+     *
+     * ===========================================================================
+     * WHY THIS RUNS BEFORE THE CHARACTER CHECK AND NOT INSTEAD OF IT
+     * ===========================================================================
+     * Copying a number out of a right-to-left document, a WhatsApp message or a
+     * mail client routinely brings a bidi mark with it — RLM (U+200F), LRM
+     * (U+200E), the Arabic letter mark (U+061C), a zero-width joiner, or a BOM.
+     * They render as nothing at all.
+     *
+     * To `preg_replace('/\D+/', ...)` they were harmless, so they never mattered
+     * before. To assertNoStrayCharacters() they are "stray characters", and
+     * without this the strictness added above would reject a correct number that
+     * looks identical to an accepted one — on the store's primary locale, which
+     * is the worst possible place to put an unexplainable rejection.
+     *
+     * Deleted rather than allowed through the whitelist, because they carry no
+     * meaning in a phone number at all: an invisible character between two
+     * digits is noise either way.
+     */
+    private function stripInvisibleMarks(string $input): string
+    {
+        return preg_replace('/[\x{200B}-\x{200F}\x{061C}\x{2066}-\x{2069}\x{FEFF}]/u', '', $input) ?? $input;
     }
 
     /**

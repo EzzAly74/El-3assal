@@ -24,6 +24,12 @@
             -->
             <module name="Magento_Store"/>
             <!--
+              Magento_ProductVideo: view/adminhtml/requirejs-config.js declares
+              a mixin on that module's js/get-video-information, so this
+              module's RequireJS config must merge after the one it extends.
+            -->
+            <module name="Magento_ProductVideo"/>
+            <!--
               ===================================================================
               Spartrak_Homepage IS DELIBERATELY *NOT* SEQUENCED HERE.
               ===================================================================

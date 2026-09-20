@@ -2998,6 +2998,31 @@
       background-color: var(--color-action-primary-hover);
       color: var(--color-action-primary-text);
     }
+
+    // -------------------------------------------------------------------
+    // IN FLIGHT — the form has been submitted and the page is on its way
+    // -------------------------------------------------------------------
+    // js/spartrak-form-validation.js disables this the moment a VALID submit
+    // is allowed through, so pressing it again cannot post the address twice.
+    // Without a visible state the control would simply stop responding, which
+    // reads as the bug rather than as the fix.
+    //
+    // The pair is `action/primary/disabled` — the design's own disabled navy,
+    // already a token and already what the checkout CTA uses for exactly this
+    // (Figma 552:11748). Figma draws no disabled state for THIS button, so
+    // reusing the one it does draw is the nearest thing to a real value.
+    //
+    // `:disabled` must come after the three states above: they are the same
+    // specificity, so position decides, and a disabled button that still
+    // painted its hover colour on the way out would be worse than none.
+    &:disabled,
+    &:disabled:hover,
+    &:disabled:focus,
+    &:disabled:active {
+      background-color: var(--color-action-primary-disabled);
+      color: var(--color-action-primary-disabled-text);
+      cursor: not-allowed;
+    }
   }
 
   &__cancel {

@@ -266,6 +266,14 @@
                                   captcha child — because a disabled node cannot be
                                   re-parented, only replaced. It is deliberately
                                   identical to the original apart from where it sits.
+
+                                  WHERE IT SITS IS NOT WHEN IT SHOWS. This column is on
+                                  screen for the whole checkout, so mounting the panel
+                                  here would otherwise hand the shopper a coupon form
+                                  during shipping — a step the design draws without one
+                                  (552:11748). The step the panel belongs to is still
+                                  payment, and the component enforces that itself; see
+                                  Spartrak_Checkout/js/view/payment/discount.
                                 -->
                                 <item name="sidebar" xsi:type="array">
                                     <item name="children" xsi:type="array">
@@ -375,10 +383,52 @@
                                                                 <item name="template" xsi:type="string">Magento_Checkout/summary/subtotal</item>
                                                             </item>
                                                         </item>
+                                                        <!--
+                                                          `notCalculatedMessage` IS NOT AN ERROR,
+                                                          AND CORE'S DEFAULT READS LIKE ONE
+                                                          ==========================================
+                                                          Magento_Checkout's own layout sets it to
+                                                          "Selected shipping method is not available.
+                                                          Please select another shipping method for
+                                                          this order." — and summary/shipping.js
+                                                          prints it whenever `isCalculated()` is
+                                                          false, which is
+                                                            totals && isFullMode() && shippingMethod
+                                                          i.e. on the WHOLE shipping step, because
+                                                          isFullMode() only turns true once that
+                                                          step has been processed.
+
+                                                          So a shopper reading `مصاريف الشحن` on the
+                                                          step where they pick a method was told
+                                                          their method was unavailable while the
+                                                          method they picked sat selected beside it.
+                                                          Nothing was wrong; the charge simply had
+                                                          not been worked out yet. It also arrived
+                                                          untranslated on the Arabic store — core's
+                                                          string, not one this project had ever
+                                                          declared — and a full sentence in a cell
+                                                          sized for a price ran out of the summary
+                                                          card.
+
+                                                          Replaced with the words Magento itself
+                                                          uses for exactly this state: Magento_Tax's
+                                                          summary component calls its own pending
+                                                          value `Not yet calculated`. Same state,
+                                                          same wording, now declared here so it is
+                                                          translated with the rest of the checkout.
+
+                                                          The row is NOT hidden instead. The theme's
+                                                          summary/shipping.html has a `pending`
+                                                          modifier on this value precisely because
+                                                          the row belongs in the stack from the
+                                                          start; printing a zero or a stale figure is
+                                                          what it must not do.
+                                                        -->
                                                         <item name="shipping" xsi:type="array">
                                                             <item name="config" xsi:type="array">
                                                                 <item name="template" xsi:type="string">Magento_Checkout/summary/shipping</item>
                                                                 <item name="title" xsi:type="string" translate="true">Shipping charges</item>
+                                                                <item name="notCalculatedMessage" xsi:type="string" translate="true">Not yet calculated</item>
                                                             </item>
                                                         </item>
                                                         <item name="grand-total" xsi:type="array">
@@ -436,13 +486,40 @@
                                                 </item>
                                             </item>
                                         </item>
+                                        <!--
+                                          THE COUPON PANEL.
+
+                                          Both components EXTEND their core
+                                          counterparts rather than standing in
+                                          for them — every coupon action, the
+                                          server-side revalidation and the
+                                          totals recollection are still
+                                          Magento's. Each carries exactly one
+                                          override, and each file's header says
+                                          which and why:
+
+                                            discount.js          empties the
+                                              message container at the start of
+                                              an apply, so one attempt cannot
+                                              stack its verdict on top of the
+                                              previous one's.
+
+                                            discount-messages.js stands down
+                                              Magento_Ui/js/view/messages'
+                                              five-second auto-hide, which was
+                                              erasing the coupon result while
+                                              the shopper was still reading it
+                                              — and, because its selector is
+                                              global, taking the checkout's own
+                                              message area with it.
+                                        -->
                                         <item name="spartrak-promo" xsi:type="array">
-                                            <item name="component" xsi:type="string">Magento_SalesRule/js/view/payment/discount</item>
+                                            <item name="component" xsi:type="string">Spartrak_Checkout/js/view/payment/discount</item>
                                             <item name="displayArea" xsi:type="string">spartrak-promo</item>
                                             <item name="children" xsi:type="array">
                                                 <item name="errors" xsi:type="array">
                                                     <item name="sortOrder" xsi:type="string">0</item>
-                                                    <item name="component" xsi:type="string">Magento_SalesRule/js/view/payment/discount-messages</item>
+                                                    <item name="component" xsi:type="string">Spartrak_Checkout/js/view/payment/discount-messages</item>
                                                     <item name="displayArea" xsi:type="string">messages</item>
                                                 </item>
                                                 <item name="captcha" xsi:type="array">

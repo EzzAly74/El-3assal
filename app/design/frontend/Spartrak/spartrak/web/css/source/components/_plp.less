@@ -1121,11 +1121,25 @@
    and a white centre carrying the real 6x10 grip asset. Painting order is
    background-colour, then background-image, then the inset shadow on
    top — which is exactly the design's ring-inside-ring construction. */
+/* THE 24px BELOW ONLY LANDS BECAUSE OF AN EMPTY FILE.
+   Mageplaza's module LESS carried `height/width: 15px !important` on this
+   selector, which no specificity can beat, so the handles rendered 15x15 for
+   as long as it was in the cascade. It is silenced by the deliberately-empty
+   Mageplaza_LayeredNavigation/web/css/source/_module.less in this theme —
+   delete that file and this rule quietly stops working. */
 #layered-filter-block .ui-slider .ui-slider-handle {
   position: absolute;
   inset-block-start: 50%;
   width: 24px;
   height: 24px;
+  /* LOGICAL, AND IT HAS TO STAY LOGICAL — DO NOT "CORRECT" THIS TO margin-left.
+     This centres the handle on whichever edge it is anchored to, so it is only
+     right when the anchor is logical too. jQuery UI anchors with a hardcoded
+     physical `left`, which is why this used to be wrong in Arabic; the handle
+     is now anchored with `right` under RTL by
+     js/spartrak-price-slider-rtl.js, and
+     `margin-inline-start` resolves to `margin-right` there to match. The two
+     are a pair: change one and the handle sits 24px from its own value. */
   margin-inline-start: -12px;
   transform: translateY(-50%);
   border: 1.5px solid var(--color-text-inverse);
@@ -1711,4 +1725,9 @@
   #layered-filter-block {
     transition: none;
   }
+}
+@media screen and (min-width: 768px) {
+    .filter-options-content a {
+        display: flex !important;
+    }
 }

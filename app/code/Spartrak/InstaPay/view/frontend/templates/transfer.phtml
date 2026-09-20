@@ -61,10 +61,32 @@ $inputId = 'spartrak-instapay-proof';
         </div>
     </div>
 
+    <?php /*
+      ===========================================================================
+      THE PHONE FIELD HAD NO FORMAT RULE, AND THE SERVER HAD NO BETTER ONE
+      ===========================================================================
+      Reported with a screenshot: `01149576594ASaSAs` sat in
+      رقم الهاتف المسجل بإنستا باي with nothing against it, and Controller\Transfer\Save
+      would have taken it — its check counted DIGITS after stripping everything
+      else, so the letters were discarded rather than judged and eleven good
+      digits remained. The identical hole the address forms had.
+
+      `spartrakFormValidation` is the theme's wrapper around Magento's own
+      validation widget; `errorWrapper` points it at this form's field shape,
+      which is the same column-flex-with-6px-gap construction the account fields
+      use. `submitOnce` is right for the same reason it is on the address form:
+      this posts and NAVIGATES, the browser shows nothing in the gap, and a
+      second press would upload a second proof and place a second order.
+
+      The widget sets `novalidate` on the form itself, so the browser's native
+      bubbles hand over to the platform's inline messages rather than competing
+      with them — no attribute needed here.
+    */ ?>
     <form class="spartrak-instapay__card"
           action="<?= $escaper->escapeUrl($block->getUrl('spartrak_instapay/transfer/save')) ?>"
           method="post"
-          enctype="multipart/form-data">
+          enctype="multipart/form-data"
+          data-mage-init='{"spartrakFormValidation":{"submitOnce":true,"errorWrapper":".spartrak-instapay__field"}}'>
         <?= $block->getBlockHtml('formkey') ?>
 
         <!-- Figma 586:7751 - the InstaPay brand mark in a 100px ring. -->
@@ -107,6 +129,16 @@ $inputId = 'spartrak-instapay-proof';
                            required
                            autocomplete="tel"
                            inputmode="tel"
+                           dir="ltr"
+                           <?php /*
+                             The same rule the login modal, the account address
+                             form and the checkout address form use — one
+                             client-side definition of an Egyptian mobile number,
+                             in Spartrak_CustomerAuth/js/phone/egyptian-mobile,
+                             mirrored on the server by that module's
+                             Phone\Normalizer. Not a regex written here.
+                           */ ?>
+                           data-validate="{'required':true,'spartrak-egyptian-mobile':true}"
                            placeholder="<?= $escaper->escapeHtmlAttr(__('Please enter the phone number')) ?>"/>
                     <span class="spartrak-instapay__input-icon" aria-hidden="true"></span>
                 </div>

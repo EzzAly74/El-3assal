@@ -52,16 +52,30 @@ class ProductCarousel extends AbstractSection
     private array $videoMemo = [];
 
     /**
-     * Candidate widths for the showcase's media frame, in CSS pixels: the
-     * 533px desktop box and the ~204px mobile one, each doubled for DPR 2.
-     * See getMediaImage().
+     * Candidate widths for the showcase's media frame, in CSS pixels.
+     *
+     * RETUNED when that frame became 9:16 (see the note on
+     * .spartrak-home-showcase__media in components/_homepage-sections.less).
+     * The box is height-driven on desktop now, so it got NARROWER even though
+     * it got taller, and the old ladder — [228, 456, 533, 1066], sized for a
+     * 533px desktop box and a 204px mobile one — was serving files well past
+     * what the slot can show. CLAUDE.md section 11: never load an
+     * unnecessarily large image for the rendered size.
+     *
+     *   desktop   692 x 9/16 = 389 CSS px   -> 400 at 1x, 800 at 2x
+     *   mobile    271..296 CSS px           -> 300 at 1x, 600 at 2x
+     *
+     * The 1200 covers a 3x phone and a 3x desktop alike. Five widths rather
+     * than four because the two boxes no longer share a doubling — a fifth
+     * cached derivative is disk, while picking a 1066px file for a 296px box
+     * was ~13x the pixels on every card, on the one page most visits start on.
      *
      * @var int[]
      */
-    private const MEDIA_WIDTHS = [228, 456, 533, 1066];
+    private const MEDIA_WIDTHS = [300, 400, 600, 800, 1200];
 
     /** The desktop box, and therefore what `src` points at. */
-    private const MEDIA_DEFAULT_WIDTH = 533;
+    private const MEDIA_DEFAULT_WIDTH = 400;
 
     public function __construct(
         Context $context,
