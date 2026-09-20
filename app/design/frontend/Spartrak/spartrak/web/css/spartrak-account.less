@@ -48,4 +48,19 @@
 // it. See components/_pagination.less for the full note.
 @import "source/components/_pagination.less";
 
+// ---------------------------------------------------------------------------
+// THE ADDRESS DIALOG'S BOX
+// ---------------------------------------------------------------------------
+// `components/_account.less` styles the CONTENTS of this section's dialogs and
+// states, correctly, that the box itself is the shared one — the host carries
+// `.spartrak-address-modal` precisely so it inherits the 800px wrap, the header
+// and the 32px close circle.
+//
+// It was not imported anywhere this bundle could see. Those rules were compiled
+// into `spartrak-checkout.css` alone, so on every account page the dialog fell
+// back to Magento's own popup metrics: too narrow, wrong insets, and a field
+// grid squeezed until Figma's prompts were clipped inside their 48px bands.
+// One import, and the comment in _account.less becomes true.
+@import "source/components/_address-modal.less";
+
 @import "source/components/_account.less";

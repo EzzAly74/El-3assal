@@ -40,6 +40,34 @@
                     <comment>Charged to the shopper for collecting in person. Normally 0.</comment>
                 </field>
 
+
+                <!--
+                  ===========================================================
+                  HOW LONG BEFORE IT IS THERE TO COLLECT
+                  ===========================================================
+                  Two integers in WORKING days, read by
+                  Spartrak\Shipping\Model\DeliveryWindow under the naming rule
+                  `carriers/<carrier>/<method>_days_min|max` — the same rule the
+                  courier's own tiers use, which is why this module declares its
+                  fields here rather than the shipping module knowing about
+                  collection.
+
+                  It is what the order page's `مقدر الوصول` counts from
+                  (Model\EstimatedArrival adds the MAXIMUM, skipping the
+                  store's configured weekend). LEAVE THEM EMPTY and no date is
+                  shown at all: a merchant who has stated no window has made no
+                  promise, and the storefront must not invent one.
+                -->
+                <field id="branch_days_min" translate="label" type="text" sortOrder="46" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
+                    <label>Ready for Collection From (working days)</label>
+                    <validate>validate-digits</validate>
+                </field>
+
+                <field id="branch_days_max" translate="label" type="text" sortOrder="47" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
+                    <label>Ready for Collection Within (working days)</label>
+                    <validate>validate-digits</validate>
+                    <comment>The figure the shopper is shown as `estimated arrival`. Leave both empty to show no date.</comment>
+                </field>
                 <field id="sort_order" translate="label" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
                     <label>Sort Order</label>
                 </field>
@@ -98,6 +126,34 @@
                     <comment>The footnote shown under the depot list at checkout. Leave empty to hide it.</comment>
                 </field>
 
+
+                <!--
+                  ===========================================================
+                  HOW LONG BEFORE IT IS THERE TO COLLECT
+                  ===========================================================
+                  Two integers in WORKING days, read by
+                  Spartrak\Shipping\Model\DeliveryWindow under the naming rule
+                  `carriers/<carrier>/<method>_days_min|max` — the same rule the
+                  courier's own tiers use, which is why this module declares its
+                  fields here rather than the shipping module knowing about
+                  collection.
+
+                  It is what the order page's `مقدر الوصول` counts from
+                  (Model\EstimatedArrival adds the MAXIMUM, skipping the
+                  store's configured weekend). LEAVE THEM EMPTY and no date is
+                  shown at all: a merchant who has stated no window has made no
+                  promise, and the storefront must not invent one.
+                -->
+                <field id="depot_days_min" translate="label" type="text" sortOrder="46" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
+                    <label>Ready for Collection From (working days)</label>
+                    <validate>validate-digits</validate>
+                </field>
+
+                <field id="depot_days_max" translate="label" type="text" sortOrder="47" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
+                    <label>Ready for Collection Within (working days)</label>
+                    <validate>validate-digits</validate>
+                    <comment>The figure the shopper is shown as `estimated arrival`. Leave both empty to show no date.</comment>
+                </field>
                 <field id="sort_order" translate="label" type="text" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
                     <label>Sort Order</label>
                 </field>

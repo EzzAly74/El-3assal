@@ -10,6 +10,7 @@ namespace Spartrak\CustomerAccount\Model;
 use Magento\Framework\Phrase;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Model\Order;
+use Spartrak\PickupLocation\Model\ConsignmentPolicy;
 use Spartrak\PickupLocation\Model\DeliveryStatus;
 use Spartrak\PickupLocation\Model\FulfilmentChannel;
 use Spartrak\PickupLocation\Model\PickupType;
@@ -144,7 +145,9 @@ class OrderProgress
     ];
 
     public function __construct(
-        private readonly FulfilmentChannel $channel
+        private readonly FulfilmentChannel $channel,
+        // Which `موقف` networks carry with a named driver — see getLabels().
+        private readonly ConsignmentPolicy $consignmentPolicy
     ) {
     }
 
@@ -184,7 +187,15 @@ class OrderProgress
         if (DeliveryStatus::isSpartrakStatus($status)) {
             return match ($status) {
                 DeliveryStatus::DELIVERED => self::STEP_DELIVERED,
-                DeliveryStatus::OUT_FOR_DELIVERY => self::STEP_IN_TRANSIT,
+                // Two statuses, one station. `spartrak_ready_for_pickup` is the
+                // BRANCH channel's form of "it has left us and is waiting for
+                // you" — a parcel on a shelf rather than in a vehicle — and the
+                // rail draws the same third dot for both. See
+                // Spartrak\PickupLocation\Model\DeliveryStatus for why the
+                // business needs them to be two statuses even though the
+                // shopper sees one station.
+                DeliveryStatus::OUT_FOR_DELIVERY,
+                DeliveryStatus::READY_FOR_PICKUP => self::STEP_IN_TRANSIT,
                 DeliveryStatus::PACKED => self::STEP_PACKED,
                 default => self::STEP_AWAITING_APPROVAL,
             };
@@ -241,6 +252,35 @@ class OrderProgress
     public function getLabels(?OrderInterface $order = null): array
     {
         $overrides = self::CHANNEL_LABELS[$this->channel->get($order)] ?? [];
+
+        /**
+         * ===================================================================
+         * A `موقف` WITH NO DRIVER DOES NOT SAY "WITH THE DRIVER"
+         * ===================================================================
+         * `استلام من الموقف` is one carrier over several transport networks,
+         * and only some of them hand the parcel to a named driver the shopper
+         * meets at the station — which is the fact
+         * `الشحنة مع السائق` reports, and the fact the driver card beside it
+         * is about. On the others the parcel simply waits at the station to be
+         * collected, exactly as it waits at a branch: there is no driver, no
+         * card, and no number to ring.
+         *
+         * Model\ConsignmentPolicy is the one authority on which is which —
+         * shared with the card, the admin panel and the dispatch gate — so a
+         * shopper cannot be told about a driver on a page that shows none.
+         *
+         * `Ready for collection` rather than the branch's own
+         * `Ready for collection at the branch`: the place is a public
+         * transport station and calling it a branch would be a different
+         * untruth. FLAGGED as the one string here with no frame behind it —
+         * Figma draws the delivery rail (562:19205) and the design has no
+         * variant for a driverless station — so it is the branch line with the
+         * place removed rather than new copy, and it is worth a designer's
+         * confirmation.
+         */
+        if ($this->consignmentPolicy->isSelfCollectDepot($order)) {
+            $overrides[self::STEP_IN_TRANSIT] = 'Ready for collection';
+        }
 
         $labels = [];
 

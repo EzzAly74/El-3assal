@@ -206,17 +206,51 @@ class Service
     }
 
     /**
-     * Redeem a proof token, asserting it was issued for $phone and $purpose.
+     * Check a proof token WITHOUT spending it, and answer with its row id.
      *
-     * Single-use: the row moves to CONSUMED before this returns, so the same
-     * token cannot create two accounts or reset a password twice. The phone and
-     * purpose are re-checked here rather than trusted from the request, which is
-     * what stops a token earned on a signup flow being spent on a password
-     * reset for a different number.
+     * ===========================================================================
+     * WHY AUTHORIZING AND SPENDING ARE TWO CALLS
+     * ===========================================================================
+     * REPORTED DEFECT: a shopper who had just verified their number was told
+     * `انتهت صلاحية التحقق. من فضلك تحقق من رقم موبايلك مرة أخرى` on the
+     * `أكمل بياناتك الشخصية` form, minutes into a fifteen-minute window — and it
+     * was reported, reasonably, as the token expiring far too early.
      *
+     * Nothing had expired. This used to be one method, `redeemProofToken()`,
+     * which checked the token and burned it in the same breath, and every caller
+     * ran it FIRST — before validating the names, before the password rules,
+     * before "is this number already registered". So the FIRST submit of that
+     * form spent the token, and any ordinary validation failure — a blank last
+     * name, a password Magento refuses — bounced the shopper back to the form
+     * with their verification already gone. Their second submit found no
+     * VERIFIED row (loadByTokenHash filters on that status, and markConsumed()
+     * also nulls the digest), and the not-found branch answers with the same
+     * sentence as a genuine expiry.
+     *
+     * So one mistyped field cost a verification, and the failure was
+     * indistinguishable from a clock problem. Splitting the two lets a caller
+     * authorize up front — nothing is done for a request that has not proven
+     * the number — and spend only once the work it authorized has actually
+     * succeeded.
+     *
+     * ===========================================================================
+     * WHAT SINGLE-USE STILL GUARANTEES
+     * ===========================================================================
+     * The window between asserting and consuming is not a hole. Two concurrent
+     * submits can both pass this check, and what stops them producing two
+     * accounts is what always stopped it: the UNIQUE index on the phone number,
+     * which Registrar's own comment already names as "the real guarantee".
+     * Password reset and phone change are idempotent in the same way — the
+     * second request asks for a state that already holds.
+     *
+     * The phone and purpose are re-checked here rather than trusted from the
+     * request, which is what stops a token earned on a signup flow being spent
+     * on a password reset for a different number.
+     *
+     * @return int the row id, to be handed back to consumeProofToken()
      * @throws OtpVerificationException
      */
-    public function redeemProofToken(string $token, string $phone, string $purpose): void
+    public function assertProofToken(string $token, string $phone, string $purpose): int
     {
         Purpose::assertValid($purpose);
 
@@ -229,6 +263,24 @@ class Service
         $row = $this->otpRequestResource->loadByTokenHash($this->codeGenerator->hashProofToken($token));
 
         if ($row === null) {
+            /*
+             * Unknown, or already spent — the two are indistinguishable here by
+             * design, because markConsumed() nulls the digest and the lookup
+             * filters on VERIFIED.
+             *
+             * The SHOPPER is told the same thing either way, deliberately: a
+             * message that separated "we have never seen this token" from "that
+             * one is used up" would let a caller probe which tokens exist. But
+             * it is logged, because the two mean very different things to
+             * whoever is reading the log — and not being able to tell them
+             * apart is exactly what let the defect above be reported as a clock
+             * problem.
+             */
+            $this->logger->info(
+                'Spartrak_CustomerAuth: proof token not found or already spent; '
+                . 'answering as an expired verification.'
+            );
+
             throw new OtpVerificationException(
                 __('Your verification has expired. Please verify your phone number again.')
             );
@@ -255,6 +307,9 @@ class Service
         }
 
         if ($this->isExpired((string) ($row['token_expires_at'] ?? ''))) {
+            // A genuinely expired row IS retired here. It can never authorize
+            // anything again, so leaving it VERIFIED would only keep a dead
+            // digest in the table for the purge job to find later.
             $this->markConsumed((int) $row['request_id']);
 
             throw new OtpVerificationException(
@@ -262,7 +317,22 @@ class Service
             );
         }
 
-        $this->markConsumed((int) $row['request_id']);
+        return (int) $row['request_id'];
+    }
+
+    /**
+     * Spend a proof token that assertProofToken() has already approved.
+     *
+     * Called by the caller AFTER the work the token authorized has succeeded —
+     * see assertProofToken() for why that ordering is the whole point.
+     *
+     * Takes the row id rather than the token so this does not re-hash and
+     * re-query a row the caller is already holding, and so it cannot be reached
+     * without having passed the check first.
+     */
+    public function consumeProofToken(int $requestId): void
+    {
+        $this->markConsumed($requestId);
     }
 
     /**

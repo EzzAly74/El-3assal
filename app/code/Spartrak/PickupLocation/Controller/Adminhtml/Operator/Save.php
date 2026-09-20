@@ -16,6 +16,7 @@ use Spartrak\PickupLocation\Controller\Adminhtml\AbstractSave;
 use Spartrak\PickupLocation\Model\Operator;
 use Spartrak\PickupLocation\Model\OperatorFactory;
 use Spartrak\PickupLocation\Model\OperatorRepository;
+use Spartrak\PickupLocation\Model\ResourceModel\Operator\CollectionFactory;
 
 class Save extends AbstractSave
 {
@@ -25,7 +26,10 @@ class Save extends AbstractSave
         Context $context,
         DataPersistorInterface $dataPersistor,
         private readonly OperatorRepository $repository,
-        private readonly OperatorFactory $factory
+        private readonly OperatorFactory $factory,
+        // For the duplicate-code check alone — the repository answers by id,
+        // and this question is by code. See rejectDuplicateCode().
+        private readonly CollectionFactory $collectionFactory
     ) {
         parent::__construct($context, $dataPersistor);
     }
@@ -71,6 +75,96 @@ class Save extends AbstractSave
         if (!preg_match('/^[a-z0-9_]+$/', $code)) {
             throw new LocalizedException(
                 __('The operator code may contain only lowercase letters, numbers and underscores.')
+            );
+        }
+
+        $this->rejectChangedCode($data, $code);
+        $this->rejectDuplicateCode($data, $code);
+    }
+
+    /**
+     * The code is fixed once the operator exists.
+     *
+     * ===========================================================================
+     * WHY AN IDENTIFIER STOPS BEING EDITABLE
+     * ===========================================================================
+     * `code` is what the storefront's depot filter round-trips and what a
+     * merchant uses to refer to one transport network rather than another.
+     * Changing it breaks a saved link silently — the filter simply stops
+     * matching, with nothing on screen to explain it — and there is no
+     * migration for a value that other systems may already be holding.
+     *
+     * The two NAME fields are the labels, and renaming is what an admin
+     * actually wants when they reach for this field. Model\Operator\DataProvider
+     * disables the input on an existing row so they are not invited to type
+     * into it; a disabled input is simply not posted, so this method catches
+     * both the hand-crafted POST and any future form that forgets.
+     *
+     * @param array<string, mixed> $data
+     * @throws LocalizedException
+     */
+    private function rejectChangedCode(array $data, string $code): void
+    {
+        $operatorId = (int) ($data['operator_id'] ?? 0);
+
+        if ($operatorId <= 0) {
+            return;
+        }
+
+        $current = trim((string) $this->repository->getById($operatorId)->getData('code'));
+
+        if ($current !== '' && $current !== $code) {
+            throw new LocalizedException(
+                __(
+                    'The operator code cannot be changed once the operator has been saved. '
+                    . 'It is "%1", and the storefront filter and the order rules identify this '
+                    . 'network by it. Edit the Arabic or English name instead.',
+                    $current
+                )
+            );
+        }
+    }
+
+    /**
+     * No two operators may share a code.
+     *
+     * The schema already refuses it — `SPARTRAK_PICKUP_OPERATOR_CODE` is a
+     * unique index — but a constraint violation reaches the admin as
+     * "Something went wrong while saving the operator", which names neither the
+     * field nor the operator already holding the value. Asking first turns it
+     * into an instruction.
+     *
+     * The uniqueness itself is NOT enforced here: the index is, and stays, the
+     * authority. This check exists to produce the sentence, and it excludes the
+     * row being edited so re-saving an operator without touching its code is
+     * not refused by its own value.
+     *
+     * @param array<string, mixed> $data
+     * @throws LocalizedException
+     */
+    private function rejectDuplicateCode(array $data, string $code): void
+    {
+        $operatorId = (int) ($data['operator_id'] ?? 0);
+
+        $collection = $this->collectionFactory->create()
+            ->addFieldToFilter('code', $code)
+            ->setPageSize(1);
+
+        if ($operatorId > 0) {
+            $collection->addFieldToFilter('operator_id', ['neq' => $operatorId]);
+        }
+
+        /** @var Operator|false $clash */
+        $clash = $collection->getFirstItem();
+
+        if ($clash && (int) $clash->getId() > 0) {
+            throw new LocalizedException(
+                __(
+                    'The operator code "%1" is already used by "%2". Every transport operator '
+                    . 'needs a code of its own, because it is what identifies the network.',
+                    $code,
+                    (string) ($clash->getData('name_ar') ?: $clash->getData('name_en') ?: $code)
+                )
             );
         }
     }

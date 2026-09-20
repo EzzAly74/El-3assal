@@ -12,7 +12,6 @@ use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Model\Order;
 use Magento\Store\Model\ScopeInterface;
-use Spartrak\Shipping\Model\Carrier\Spartrak as SpartrakCarrier;
 
 /**
  * "مقدر الوصول 30 يوليو 2026" — the estimated arrival date the account section
@@ -55,11 +54,14 @@ use Spartrak\Shipping\Model\Carrier\Spartrak as SpartrakCarrier;
  * ===========================================================================
  * NULL IS A REAL ANSWER
  * ===========================================================================
- * Returned for a pickup order, for a third-party carrier, and for a method the
- * merchant has not given a window to. A shopper collecting from a coach depot
- * has not been promised a delivery date and must not be shown one; the
- * templates omit the line entirely rather than print a guess. This mirrors
+ * Returned for any carrier/method pair the merchant has not given a window to
+ * — a third-party carrier, or one of ours whose two fields are empty. A
+ * merchant who has stated no window has made no promise, and the templates omit
+ * the line entirely rather than print a guess. This mirrors
  * DeliveryWindow::get(), which returns null for the same reason.
+ *
+ * IT IS NO LONGER NULL FOR A PICKUP ORDER. That was this class's own rule
+ * rather than the merchant's, and it is gone — see windowFor().
  */
 class EstimatedArrival
 {
@@ -107,11 +109,33 @@ class EstimatedArrival
     /**
      * The configured window for the method this order was actually placed with.
      *
+     * ===========================================================================
+     * IT ASKS ABOUT THE ORDER'S OWN CARRIER — IT DOES NOT CHECK WHICH ONE IT IS
+     * ===========================================================================
+     * REPORTED DEFECT: `مقدر الوصول` never appeared on a collection order. This
+     * method used to return null for every carrier but `spartrak`, so a shopper
+     * collecting from a branch was told when their order was placed and nothing
+     * about when it would be there to collect — and the class docblock argued
+     * that was correct, on the reasoning that a pickup shopper "has not been
+     * promised a delivery date".
+     *
+     * That reasoning confused the PROMISE with the CHANNEL. A branch order is
+     * not instant: the goods have to reach the branch, and the merchant knows
+     * roughly how long that takes — which is a promise worth making and the one
+     * a shopper actually wants before they set off. The design draws the line on
+     * the order page without qualifying it by channel (562:19516).
+     *
+     * So the carrier test is gone and the WINDOW decides. A carrier the merchant
+     * has given two integers to produces an estimate; one they have not still
+     * produces null, which is the same "no promise, no date" rule as before —
+     * now stated once, in configuration, instead of twice, half of it in a
+     * hardcoded carrier code here. See DeliveryWindow for the paths.
+     *
      * `getShippingMethod(true)` rather than splitting the stored
      * "carrier_method" string: the pickup carriers are themselves called
      * `spartrak_branch` and `spartrak_depot`, so a naive explode('_') on the
-     * first underscore reads their carrier as "spartrak" and would go looking
-     * for a delivery window that must never exist for a collection order.
+     * first underscore reads their carrier as "spartrak" and would look up the
+     * courier's window for a collection order.
      *
      * @return array{min: int, max: int}|null
      */
@@ -123,15 +147,15 @@ class EstimatedArrival
 
         $method = $order->getShippingMethod(true);
 
-        if ($method === null || (string) $method->getData('carrier_code') !== SpartrakCarrier::CODE) {
+        if ($method === null) {
             return null;
         }
 
-        $methodCode = (string) $method->getData('method');
-
-        return $methodCode !== ''
-            ? $this->deliveryWindow->get($methodCode, $order->getStoreId())
-            : null;
+        return $this->deliveryWindow->get(
+            (string) $method->getData('carrier_code'),
+            (string) $method->getData('method'),
+            $order->getStoreId()
+        );
     }
 
     /**

@@ -70,6 +70,11 @@ class StampPackedOnPaymentApproval implements ObserverInterface
     private const AT_OR_BEYOND_PACKED = [
         DeliveryStatus::PACKED,
         DeliveryStatus::OUT_FOR_DELIVERY,
+        // The branch channel's form of OUT_FOR_DELIVERY, and at the same
+        // station. Without it here, invoicing an order whose parcel is already
+        // waiting on a branch shelf would reset the rail to `تم التعبئة` and
+        // tell the shopper to stop coming.
+        DeliveryStatus::READY_FOR_PICKUP,
         DeliveryStatus::DELIVERED,
     ];
 

@@ -63,6 +63,14 @@ $isNew = $addressId === 0;
 
 $governorates = $addressForm !== null ? $addressForm->getGovernorateOptions() : [];
 $selectedRegion = (string) ($address->getRegionId() ?? '');
+/*
+  NOT `$address->getFirstname()`. Core stamps the account holder's own name onto
+  every new address, and Figma draws both name fields empty with their prompts —
+  see AddressForm::getRecipientFirstname() for why, and for how a form the server
+  rejected still comes back carrying what the shopper typed.
+*/
+$firstname = $addressForm !== null ? $addressForm->getRecipientFirstname($address) : '';
+$lastname = $addressForm !== null ? $addressForm->getRecipientLastname($address) : '';
 $streetText = $addressForm !== null ? $addressForm->getStreetText($address) : '';
 $additionalPhone = $addressForm !== null ? $addressForm->getAdditionalPhone($address) : '';
 $isDefault = $addressForm !== null && $addressForm->isDefault($address);
@@ -130,7 +138,7 @@ $isDefault = $addressForm !== null && $addressForm->isDefault($address);
                        class="spartrak-account-field__input"
                        id="spartrak-address-firstname"
                        name="firstname"
-                       value="<?= $escaper->escapeHtmlAttr($address->getFirstname() ?? '') ?>"
+                       value="<?= $escaper->escapeHtmlAttr($firstname) ?>"
                        placeholder="<?= $escaper->escapeHtmlAttr(__('Please enter your first name')) ?>"
                        autocomplete="given-name"
                        required
@@ -148,7 +156,7 @@ $isDefault = $addressForm !== null && $addressForm->isDefault($address);
                        class="spartrak-account-field__input"
                        id="spartrak-address-lastname"
                        name="lastname"
-                       value="<?= $escaper->escapeHtmlAttr($address->getLastname() ?? '') ?>"
+                       value="<?= $escaper->escapeHtmlAttr($lastname) ?>"
                        placeholder="<?= $escaper->escapeHtmlAttr(__('Please enter your last name')) ?>"
                        autocomplete="family-name"
                        required

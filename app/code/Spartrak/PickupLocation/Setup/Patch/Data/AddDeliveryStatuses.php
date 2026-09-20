@@ -9,14 +9,12 @@ namespace Spartrak\PickupLocation\Setup\Patch\Data;
 
 use Magento\Framework\Setup\ModuleDataSetupInterface;
 use Magento\Framework\Setup\Patch\DataPatchInterface;
-use Magento\Sales\Model\Order\Status;
-use Magento\Sales\Model\Order\StatusFactory;
-use Magento\Sales\Model\ResourceModel\Order\Status as StatusResource;
-use Magento\Sales\Model\ResourceModel\Order\Status\CollectionFactory as StatusCollectionFactory;
+use Spartrak\PickupLocation\Model\DeliveryStatus;
+use Spartrak\PickupLocation\Setup\DeliveryStatusInstaller;
 
 /**
- * Creates the four fulfilment statuses the tracking stepper runs on and
- * assigns each to its state.
+ * Creates the four fulfilment statuses the tracking stepper launched with and
+ * assigns each to its states.
  *
  * Stores > Order Status shows only Magento's own thirteen on a fresh install
  * (verified on this project's admin), so all four are new rows.
@@ -24,7 +22,7 @@ use Magento\Sales\Model\ResourceModel\Order\Status\CollectionFactory as StatusCo
  * ===========================================================================
  * WHY A DATA PATCH AND NOT A MANUAL ADMIN STEP
  * ===========================================================================
- * The gate in Plugin\Sales\RequireConsignmentBeforeDispatch matches on
+ * The gate in Observer\RequireConsignmentBeforeDispatch matches on
  * DeliveryStatus::OUT_FOR_DELIVERY. If that status only exists because someone
  * typed it into the admin on one environment, then on every other environment
  * the gate matches nothing, the status is simply absent from the dropdown, and
@@ -32,22 +30,37 @@ use Magento\Sales\Model\ResourceModel\Order\Status\CollectionFactory as StatusCo
  * schema, not configuration.
  *
  * ===========================================================================
- * IDEMPOTENT, AND NON-DESTRUCTIVE ABOUT LABELS
+ * IT NAMES ITS FOUR RATHER THAN INSTALLING "ALL OF THEM"
  * ===========================================================================
- * A data patch runs once per install, but it also has to survive being
- * re-applied on an environment where the statuses were created by hand first —
- * and it must not overwrite a label a merchant has since edited. So each status
- * is created only when absent, and an existing one is left exactly as it is.
- * Only the state ASSIGNMENT is re-asserted, because without it the status does
- * not appear in the order view's dropdown at all and the feature is unusable.
+ * It used to iterate DeliveryStatus::all(), which reads well until a fifth
+ * status is added to that table: this patch has already run on every existing
+ * install and will never run again, so the new one would exist on fresh
+ * installs and be missing everywhere else — the worst of both, and invisible
+ * until a merchant went looking for it in the dropdown.
+ *
+ * A patch is a record of one migration, so it states exactly which statuses IT
+ * introduced. Anything added later brings its own patch;
+ * AddReadyForPickupStatus is the first.
+ *
+ * The create/assign rules themselves are in Setup\DeliveryStatusInstaller, so
+ * the two patches cannot apply them differently.
  */
 class AddDeliveryStatuses implements DataPatchInterface
 {
+    /**
+     * The statuses this migration introduced. Written out rather than derived,
+     * for the reason in the class header.
+     */
+    private const CODES = [
+        DeliveryStatus::AWAITING_APPROVAL,
+        DeliveryStatus::PACKED,
+        DeliveryStatus::OUT_FOR_DELIVERY,
+        DeliveryStatus::DELIVERED,
+    ];
+
     public function __construct(
         private readonly ModuleDataSetupInterface $moduleDataSetup,
-        private readonly StatusFactory $statusFactory,
-        private readonly StatusResource $statusResource,
-        private readonly StatusCollectionFactory $statusCollectionFactory
+        private readonly DeliveryStatusInstaller $installer
     ) {
     }
 
@@ -71,41 +84,7 @@ class AddDeliveryStatuses implements DataPatchInterface
     {
         $this->moduleDataSetup->startSetup();
 
-        $existing = [];
-
-        foreach ($this->statusCollectionFactory->create() as $status) {
-            $existing[(string) $status->getStatus()] = $status;
-        }
-
-        foreach (\Spartrak\PickupLocation\Model\DeliveryStatus::all() as $code => $definition) {
-            /** @var Status $status */
-            $status = $existing[$code] ?? null;
-
-            if ($status === null) {
-                $status = $this->statusFactory->create();
-                $status->setData([
-                    'status' => $code,
-                    'label' => $definition['label'],
-                ]);
-                $this->statusResource->save($status);
-            }
-
-            // An unassigned status is invisible in the order view's status
-            // dropdown, which would make the whole feature unreachable.
-            // `false` for isDefault — see Model\DeliveryStatus for why none of
-            // these may become a state's default.
-            //
-            // EVERY state the station may stand in, not one. A fulfilment
-            // station and a commercial state are two different axes (spec §2),
-            // and a station assigned to a single state becomes unreachable the
-            // moment the order is in another one — which is exactly what
-            // happened to `spartrak_delivered`, and what
-            // ReassignDeliveryStatusStates repairs on installations where this
-            // patch has already run.
-            foreach ($definition['states'] as $state) {
-                $status->assignState($state, false, true);
-            }
-        }
+        $this->installer->install(self::CODES);
 
         $this->moduleDataSetup->endSetup();
 

@@ -2718,124 +2718,17 @@ button.spartrak-checkout-progress__marker {
 }
 
 // ===========================================================================
-// THE ADD-ADDRESS DIALOG — Figma 557:5173 (desktop) / 687:15189 (mobile)
+// THE ADD-ADDRESS DIALOG
 // ===========================================================================
-// Magento's own modal widget renders this; only its chrome is restyled. On a
-// narrow viewport core's `responsive: true` already converts the popup into a
-// slide-up panel, which is exactly the desktop-modal-to-bottom-sheet change the
-// two frames describe — so the mobile half is a few overrides at the bottom of
-// this file rather than a second dialog.
-
-.spartrak-address-modal {
-  .modal-inner-wrap {
-    width: 800px;
-    max-width: calc(100vw - 32px);
-    margin: auto;
-    background: var(--color-bg-surface);
-    border-radius: 0;
-    box-shadow: var(--shadow-container);
-  }
-
-  .modal-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 24px 24px 0;
-  }
-
-  .modal-title {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    font-size: var(--text-18);
-    font-weight: 700;
-    line-height: 1.3;
-    color: var(--color-text-primary);
-  }
-
-  // Figma 557:5176 — a 32px circle filled bg/field with a 20px glyph.
-  //
-  // THE GLYPH IS NOT DRAWN HERE. components/_modal.less already owns the
-  // close control for every `.modal-popup` on the site: it sets
-  // `::before { content: none }` to switch off Porto's icon-font ✕ and then
-  // paints the Figma close.svg on `::after`.
-  //
-  // This block used to re-enable `::before` with a second copy of the same
-  // 20px masked glyph, so the dialog rendered TWO ✕ side by side — confirmed
-  // in the browser, both pseudo-elements computing to a 20x20 mask-image on
-  // one 32px button. Only the shape that is genuinely specific to this dialog
-  // — the 32px filled circle and its position opposite the title — belongs
-  // here; the glyph is the shared component's job (CLAUDE.md §9: do not
-  // duplicate a component that already works).
-  .action-close {
-    position: static;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    // Reading END: Figma puts the close control opposite the title.
-    order: 1;
-    border-radius: var(--radius-pill);
-    background: var(--color-bg-field);
-  }
-
-  .modal-content {
-    padding: 24px;
-  }
-
-  .modal-footer {
-    display: flex;
-    // The pair sits at the reading START of the footer (Figma 557:5194
-    // places both buttons against the container's right edge on an RTL
-    // canvas), with the primary first.
-    justify-content: flex-start;
-    gap: 24px;
-    padding: 24px;
-    border: 0;
-  }
-
-  .modal-footer button {
-    min-width: 163px;
-    height: 48px;
-    padding-inline: 24px;
-    border: 0;
-    border-radius: 0;
-    font-family: inherit;
-    font-size: var(--text-16);
-    font-weight: 500;
-    line-height: 1.5;
-  }
-
-  .modal-footer .action-save-address {
-    background: var(--color-action-primary);
-    color: var(--color-action-primary-text);
-  }
-
-  // -------------------------------------------------------------------------
-  // IN FLIGHT — a save is open and this control is locked
-  // -------------------------------------------------------------------------
-  // js/view/shipping-address-mixin.js disables it for the life of the request,
-  // because the dialog's save could otherwise be pressed repeatedly and each
-  // press sent another write — a duplicate address per press when adding, and
-  // concurrent writes to one record when editing.
-  //
-  // Same token pair as the checkout CTA's own disabled state (Figma 552:11748),
-  // which is the design's disabled navy, so the two primary buttons on this
-  // page go inert in the same colour rather than two near-identical ones.
-  .modal-footer .action-save-address:disabled {
-    background: var(--color-action-primary-disabled);
-    color: var(--color-action-primary-disabled-text);
-    cursor: not-allowed;
-  }
-
-  .modal-footer .action-hide-popup {
-    background: var(--color-bg-field);
-    color: var(--color-action-secondary-text);
-  }
-}
+// The BOX is components/_address-modal.less, imported by this bundle and by
+// spartrak-account.less. It used to be here, which meant the ACCOUNT
+// section's dialogs — which carry the same `.spartrak-address-modal` class
+// precisely so they would get it — rendered with no box at all, because this
+// file is only compiled into the checkout bundle. See that file.
+//
+// What follows is the CHECKOUT's own Knockout form inside that box, which the
+// account section does not share: it renders `.spartrak-address-form` there
+// instead and styles it in components/_account.less.
 
 // ---------------------------------------------------------------------------
 // The form inside it — Figma 557:5178
@@ -3972,52 +3865,9 @@ button.spartrak-checkout-progress__marker {
   // ---------------------------------------------------------------------
   // The add-address BOTTOM SHEET — Figma 687:15189
   // ---------------------------------------------------------------------
-  // Magento's modal widget adds `_show` and the `custom-slide` treatment at
-  // this width by itself. These rules turn its slide-in panel into the sheet
-  // Figma draws: anchored to the bottom, rounded at the top only, capped at
-  // 90% of the viewport so the page behind stays visible, and scrolling
-  // inside itself so the header and the actions never leave the screen.
+  // The sheet itself is components/_address-modal.less, with the desktop box.
+  // Only the checkout form's own one-column fallback is here.
   .spartrak-address-modal {
-    .modal-inner-wrap {
-      position: fixed;
-      inset-block-end: 0;
-      inset-inline: 0;
-      width: 100%;
-      max-width: none;
-      max-height: 90vh;
-      margin: 0;
-      border-start-start-radius: var(--radius-16);
-      border-start-end-radius: var(--radius-16);
-      display: flex;
-      flex-direction: column;
-    }
-
-    .modal-content {
-      flex: 1 1 auto;
-      overflow-y: auto;
-      padding: 16px;
-      // Momentum scrolling inside the sheet on iOS, which otherwise
-      // scrolls the page behind it instead.
-      -webkit-overflow-scrolling: touch;
-    }
-
-    .modal-header {
-      flex: 0 0 auto;
-      padding: 16px 16px 0;
-    }
-
-    .modal-footer {
-      flex: 0 0 auto;
-      flex-direction: column-reverse;
-      gap: 12px;
-      padding: 16px;
-    }
-
-    .modal-footer button {
-      width: 100%;
-      min-width: 0;
-    }
-
     // One column: two 368px fields do not fit at 440.
     #shipping-new-address-form {
       grid-template-columns: minmax(0, 1fr);

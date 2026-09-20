@@ -135,6 +135,7 @@ class LocationCatalog
      *   region_id     int|null
      *   operator_id   int|null
      *   operator      string|null   resolved chip label
+     *   requires_consignment  bool  does this network carry with a named driver
      *
      * @return array<int, array<string, mixed>>
      */
@@ -142,9 +143,9 @@ class LocationCatalog
     {
         return $this->load('depot', function (): array {
             // Resolved once and indexed, rather than a lookup per depot row.
-            $operatorNames = [];
+            $operators = [];
             foreach ($this->getOperators() as $operator) {
-                $operatorNames[$operator['id']] = $operator['name'];
+                $operators[$operator['id']] = $operator;
             }
 
             $rows = [];
@@ -174,7 +175,24 @@ class LocationCatalog
                     // An operator that has since been DISABLED is not in the
                     // index, so the chip simply disappears rather than
                     // rendering a name the filter row cannot offer.
-                    'operator' => $operatorId !== null ? ($operatorNames[$operatorId] ?? null) : null,
+                    'operator' => $operatorId !== null ? ($operators[$operatorId]['name'] ?? null) : null,
+                    /*
+                     * CARRIED ON THE DEPOT ROW, NOT LOOKED UP AGAIN.
+                     *
+                     * Model\ConsignmentPolicy asks this of an ORDER, which knows
+                     * only which depot it is going to — so without it here every
+                     * answer would be a depot lookup followed by an operator
+                     * lookup, on the admin order view, the storefront order page
+                     * and the dispatch gate alike. It is one boolean per row in
+                     * a list that is already cached whole.
+                     *
+                     * FALSE when the operator is missing or disabled, which is
+                     * the conservative answer: a depot nobody can attribute to a
+                     * driver network is treated like a branch, so no dispatch is
+                     * blocked for data this module cannot verify.
+                     */
+                    'requires_consignment' => $operatorId !== null
+                        && ($operators[$operatorId]['requires_consignment'] ?? false),
                 ];
             }
 
@@ -186,9 +204,10 @@ class LocationCatalog
      * Enabled operators for the current store view, in chip order.
      *
      * Shape, per row:
-     *   id    int
-     *   code  string
-     *   name  string
+     *   id                    int
+     *   code                  string
+     *   name                  string
+     *   requires_consignment  bool
      *
      * @return array<int, array<string, mixed>>
      */
@@ -211,6 +230,10 @@ class LocationCatalog
                     'id' => (int) $operator->getId(),
                     'code' => (string) $operator->getData('code'),
                     'name' => $name,
+                    // Whether this network's parcels travel with a named
+                    // driver. See etc/db_schema.xml, and Model\ConsignmentPolicy
+                    // for what reads it.
+                    'requires_consignment' => (bool) $operator->getData('requires_consignment'),
                 ];
             }
 

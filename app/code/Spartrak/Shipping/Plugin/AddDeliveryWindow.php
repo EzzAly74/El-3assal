@@ -10,7 +10,6 @@ namespace Spartrak\Shipping\Plugin;
 use Magento\Quote\Api\Data\ShippingMethodExtensionFactory;
 use Magento\Quote\Api\Data\ShippingMethodInterface;
 use Magento\Quote\Model\Cart\ShippingMethodConverter;
-use Spartrak\Shipping\Model\Carrier\Spartrak;
 use Spartrak\Shipping\Model\DeliveryWindow;
 
 /**
@@ -57,11 +56,19 @@ class AddDeliveryWindow
         ShippingMethodConverter $subject,
         ShippingMethodInterface $result
     ): ShippingMethodInterface {
-        if ($result->getCarrierCode() !== Spartrak::CODE) {
-            return $result;
-        }
-
-        $window = $this->deliveryWindow->get((string) $result->getMethodCode());
+        /*
+         * NO CARRIER TEST. It used to answer only for `spartrak`, which was a
+         * second place stating which carriers may have a window — and it went
+         * out of step the moment the pickup carriers were given one (see
+         * Model\DeliveryWindow). The CONFIGURATION decides now: a carrier with
+         * the two fields set gets the attribute, one without them falls through
+         * the null below, and a carrier nobody has told this module about opts
+         * in by declaring two integers under its own group.
+         */
+        $window = $this->deliveryWindow->get(
+            (string) $result->getCarrierCode(),
+            (string) $result->getMethodCode()
+        );
 
         if ($window === null) {
             // The merchant has not stated a window for this tier. The card

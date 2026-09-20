@@ -38,8 +38,16 @@ use Spartrak\CustomerAccount\ViewModel\Navigation;
 
 $modifier = (string) $block->getData('modifier');
 $badgeSource = $block->getData('badge_source');
-$badge = $badgeSource instanceof Navigation && $badgeSource->hasOrders()
-    ? $badgeSource->getOrderCount()
+/*
+  WHICH number, asked for by name. This used to be hardwired to the ORDERS
+  count — `hasOrders() ? getOrderCount() : null` — which is why `مفضلاتي` had
+  no badge however the layout declared it: Figma gives the counted row variant
+  (562:11007) to both destinations, and this template could only express one of
+  them. The view model owns what each kind counts and the word a screen reader
+  hears after it; this file only asks.
+*/
+$badge = $badgeSource instanceof Navigation
+    ? $badgeSource->getBadge((string) $block->getData('badge'))
     : null;
 $isCurrent = $block->isCurrent();
 ?>
@@ -53,8 +61,8 @@ $isCurrent = $block->isCurrent();
         <span class="spartrak-account-nav__label"><?= $escaper->escapeHtml(__($block->getLabel())) ?></span>
         <?php if ($badge !== null): ?>
             <span class="spartrak-account-nav__badge">
-                <?= $escaper->escapeHtml($badge) ?>
-                <span class="spartrak-visually-hidden"><?= $escaper->escapeHtml(__('orders')) ?></span>
+                <?= $escaper->escapeHtml($badge['count']) ?>
+                <span class="spartrak-visually-hidden"><?= $escaper->escapeHtml($badge['label']) ?></span>
             </span>
         <?php endif; ?>
     </a>

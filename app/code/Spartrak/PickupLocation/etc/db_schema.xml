@@ -54,6 +54,44 @@
         <column xsi:type="varchar" name="code" nullable="false" length="64" comment="Stable identifier used by the storefront filter"/>
         <column xsi:type="varchar" name="name_ar" nullable="false" length="255" comment="Operator name (Arabic store views)"/>
         <column xsi:type="varchar" name="name_en" nullable="true" length="255" comment="Operator name (English store views)"/>
+        <!--
+          ===================================================================
+          DOES A PARCEL ON THIS OPERATOR'S NETWORK TRAVEL WITH A NAMED DRIVER?
+          ===================================================================
+          `استلام من الموقف` is one carrier over several transport networks, and
+          they do not work the same way. On one of them the parcel is handed to
+          a driver, the customer is given his name, his phone and the vehicle's
+          plate, and meets him at the station — which is the whole of the
+          consignment feature (BUSINESS.md section 12).
+
+          On the others the parcel simply waits at the station to be collected,
+          exactly as it waits at a branch. There is no driver to name, nobody
+          for the customer to ring, and no vehicle to photograph — so the admin
+          order view must not demand those five fields before it will let the
+          order be dispatched, and the customer's order page must not show a
+          driver card with nothing in it.
+
+          ===================================================================
+          WHY IT IS A COLUMN AND NOT A CONFIG SETTING NAMING AN OPERATOR
+          ===================================================================
+          The alternative was `carriers/spartrak_depot/consignment_operator`,
+          holding one operator code. That makes the rule a single-valued
+          setting in a second place: it cannot express two networks that both
+          use drivers, it silently detaches when the operator it names is
+          deleted, and an admin creating an operator has to remember to go and
+          point a config field at it.
+
+          The fact belongs to the operator — "this network delivers with a
+          driver" — so it is stored on the operator and edited on the operator's
+          own form. Setting it on a second operator later is a checkbox, not a
+          deploy, and nothing in the codebase names any operator.
+
+          DEFAULT 0: an operator nobody has said anything about behaves like the
+          branch network, which is the conservative answer — it asks for no data
+          and blocks no dispatch.
+        -->
+        <column xsi:type="smallint" name="requires_consignment" unsigned="true" nullable="false" default="0"
+                comment="Parcels on this network travel with a named driver - driver and vehicle details required before dispatch"/>
         <column xsi:type="smallint" name="is_active" unsigned="true" nullable="false" default="1" comment="Enabled"/>
         <column xsi:type="int" name="sort_order" nullable="false" default="0" comment="Chip order"/>
         <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>

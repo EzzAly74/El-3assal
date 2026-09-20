@@ -71,10 +71,25 @@ class Registrar
         string $lastName,
         string $password
     ): CustomerInterface {
-        // Redeem FIRST. This both authorizes the request and burns the token, so
-        // a duplicate submit (double-click, retried request) fails here rather
-        // than racing to create a second account.
-        $this->otpService->redeemProofToken($proofToken, $phoneE164, Purpose::SIGNUP);
+        /*
+         * AUTHORIZE FIRST, SPEND LAST.
+         *
+         * The check stays here, before anything is read or written, so nothing
+         * happens at all for a request that has not proven ownership of the
+         * number. What moved is the BURN — see the bottom of this method.
+         *
+         * It used to be one call that did both, and the cost was borne by the
+         * shopper: every validation below runs after it, so a blank last name or
+         * a password Magento refuses spent the token, and the re-submit of the
+         * corrected form was answered "your verification has expired" seconds
+         * later. One mistyped field, and the whole SMS round trip again.
+         *
+         * Spending later does not weaken single-use. Two concurrent submits can
+         * both pass this check and the second still cannot create an account,
+         * because the UNIQUE index on the phone number refuses it — which is
+         * what the comment below already says is the real guarantee.
+         */
+        $proofTokenId = $this->otpService->assertProofToken($proofToken, $phoneE164, Purpose::SIGNUP);
 
         // Cheap pre-check for a clear error message. The real guarantee is the
         // UNIQUE index, enforced below — this check can lose a race and that is
@@ -100,16 +115,30 @@ class Registrar
         $customer->setCustomAttribute('phone_verified_at', $this->dateTime->gmtDate('Y-m-d H:i:s'));
 
         try {
-            return $this->accountManagement->createAccount($customer, $password);
+            $created = $this->accountManagement->createAccount($customer, $password);
         } catch (AlreadyExistsException | InputMismatchException $e) {
             // Either unique index fired: phone (someone registered the same
             // number in the last few milliseconds) or email (a real address
             // already in use). Both are the same instruction to the shopper.
+            //
+            // THE TOKEN IS DELIBERATELY NOT SPENT HERE. This branch means the
+            // number already has an account, so the shopper's next step is to
+            // sign in — and if they got here by losing a race, the winning
+            // request created the account. Nothing is left that the surviving
+            // token can do: it is bound to this number and this purpose, and
+            // the check above will now find the number registered.
             throw new InputMismatchException(
                 __('An account already exists for this phone number or email. Please sign in instead.'),
                 $e
             );
         }
+
+        // The account exists, so the verification has been used for what it was
+        // issued for. Burning it now — rather than before the validation above —
+        // is what stops a corrected re-submit being refused as expired.
+        $this->otpService->consumeProofToken($proofTokenId);
+
+        return $created;
     }
 
     /**

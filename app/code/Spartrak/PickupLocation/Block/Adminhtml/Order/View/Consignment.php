@@ -15,6 +15,7 @@ use Magento\Sales\Block\Adminhtml\Order\AbstractOrder;
 use Magento\Sales\Helper\Admin as AdminHelper;
 use Spartrak\PickupLocation\Api\ConsignmentRepositoryInterface;
 use Spartrak\PickupLocation\Api\Data\ConsignmentInterface;
+use Spartrak\PickupLocation\Model\ConsignmentPolicy;
 use Spartrak\PickupLocation\Model\ConsignmentRequirements;
 use Spartrak\PickupLocation\Model\DeliveryStatus;
 use Spartrak\PickupLocation\Model\LocationCatalog;
@@ -45,6 +46,7 @@ class Consignment extends AbstractOrder
         private readonly ConsignmentRequirements $requirements,
         private readonly LocationCatalog $locations,
         private readonly PaymentApproval $paymentApproval,
+        private readonly ConsignmentPolicy $policy,
         array $data = []
     ) {
         parent::__construct($context, $registry, $adminHelper, $data);
@@ -72,7 +74,36 @@ class Consignment extends AbstractOrder
     {
         $order = $this->getOrder();
 
-        return $order !== null && $this->pickup->getType($order) === PickupType::DEPOT;
+        if ($order === null || $this->pickup->getType($order) !== PickupType::DEPOT) {
+            return false;
+        }
+
+        /*
+         * ===============================================================
+         * AND ONLY FOR A NETWORK THAT ACTUALLY CARRIES WITH A DRIVER
+         * ===============================================================
+         * REPORTED DEFECT: this whole section — the payment band, the five
+         * required fields, the photo upload — opened on every `موقف` order,
+         * including the ones whose parcel simply waits at the station to be
+         * collected. There is no driver on those, so the form asked for
+         * information that does not exist and the gate below refused a
+         * dispatch until somebody invented it.
+         *
+         * Model\ConsignmentPolicy owns that question, so this panel, the
+         * gate, the customer's driver card and the tracking rail's wording
+         * cannot disagree about which orders have a driver.
+         *
+         * THE SECOND ARM IS THE REPAIR PATH, and it is deliberate. When
+         * nobody knows which station the order is going to, the operator
+         * cannot be resolved either — so the policy answers false, and
+         * hiding the panel on that answer would hide the one screen where
+         * a dispatcher can record the destination and make the order
+         * answerable again. It is the same reasoning that put the panel in
+         * front of snapshot-less orders in the first place; recording the
+         * station resolves it, and the panel then obeys the policy like
+         * any other.
+         */
+        return $this->policy->requiresConsignment($order) || !$this->hasDestination();
     }
 
     /**

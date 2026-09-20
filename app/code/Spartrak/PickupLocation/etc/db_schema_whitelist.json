@@ -8,7 +8,8 @@
             "is_active": true,
             "sort_order": true,
             "created_at": true,
-            "updated_at": true
+            "updated_at": true,
+            "requires_consignment": true
         },
         "constraint": {
             "PRIMARY": true,

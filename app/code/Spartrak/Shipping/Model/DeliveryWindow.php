@@ -35,11 +35,29 @@ use Magento\Store\Model\ScopeInterface;
 class DeliveryWindow
 {
     /**
-     * Every field this module owns lives under the carrier's own config group,
-     * which is what makes it appear in Stores > Configuration > Delivery
-     * Methods alongside the rest of the carrier's settings.
+     * ===========================================================================
+     * THE CARRIER IS A PARAMETER, NOT A CONSTANT
+     * ===========================================================================
+     * This path used to be hardcoded to `carriers/spartrak/…`, and the class
+     * read as "how long does the SpareTrak courier take". That is one carrier's
+     * answer to a question every fulfilment channel has:
+     *
+     *   carriers/spartrak/standard_days_min|max        شحن عادي
+     *   carriers/spartrak/express_days_min|max         شحن اكسبريس
+     *   carriers/spartrak_branch/branch_days_min|max   استلام من الفرع
+     *   carriers/spartrak_depot/depot_days_min|max     استلام من الموقف
+     *
+     * REPORTED DEFECT: `مقدر الوصول` was missing from every collection order —
+     * the account page simply omitted the line, because EstimatedArrival had no
+     * way to ask a question this class could not express. The pickup fields are
+     * declared by Spartrak_PickupLocation's own system.xml, next to that
+     * carrier's price and title, which is where a merchant looks for them.
+     *
+     * Still one shape and one naming rule, stated here and nowhere else — so a
+     * carrier opts in by declaring two integers under its own group, and
+     * nothing has to be told about it.
      */
-    private const PATH = 'carriers/' . Carrier\Spartrak::CODE . '/%s_days_%s';
+    private const PATH = 'carriers/%s/%s_days_%s';
 
     public function __construct(
         private readonly ScopeConfigInterface $scopeConfig
@@ -47,21 +65,27 @@ class DeliveryWindow
     }
 
     /**
-     * The configured window for one method, or null when it is not set.
+     * The configured window for one carrier's method, or null when it is not set.
      *
      * Null rather than a guessed default: a merchant who has not stated a
-     * delivery window has not made a promise, and inventing one on their behalf
-     * is the kind of thing that ends up in a dispute. The storefront simply
-     * omits the line when this returns null.
+     * window has not made a promise, and inventing one on their behalf is the
+     * kind of thing that ends up in a dispute. The storefront simply omits the
+     * line when this returns null — which is also what a third-party carrier
+     * that knows nothing about these fields gets.
      *
-     * @param string $methodCode 'standard' or 'express'
+     * @param string $carrierCode e.g. 'spartrak', 'spartrak_branch'
+     * @param string $methodCode e.g. 'standard', 'express', 'branch'
      * @param int|string|null $store
      * @return array{min: int, max: int}|null
      */
-    public function get(string $methodCode, $store = null): ?array
+    public function get(string $carrierCode, string $methodCode, $store = null): ?array
     {
-        $min = $this->read($methodCode, 'min', $store);
-        $max = $this->read($methodCode, 'max', $store);
+        if ($carrierCode === '' || $methodCode === '') {
+            return null;
+        }
+
+        $min = $this->read($carrierCode, $methodCode, 'min', $store);
+        $max = $this->read($carrierCode, $methodCode, 'max', $store);
 
         if ($min === null || $max === null) {
             return null;
@@ -78,10 +102,10 @@ class DeliveryWindow
     /**
      * @param int|string|null $store
      */
-    private function read(string $methodCode, string $bound, $store): ?int
+    private function read(string $carrierCode, string $methodCode, string $bound, $store): ?int
     {
         $value = $this->scopeConfig->getValue(
-            sprintf(self::PATH, $methodCode, $bound),
+            sprintf(self::PATH, $carrierCode, $methodCode, $bound),
             ScopeInterface::SCOPE_STORE,
             $store
         );

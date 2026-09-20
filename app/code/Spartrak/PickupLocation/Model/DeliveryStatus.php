@@ -10,8 +10,13 @@ namespace Spartrak\PickupLocation\Model;
 use Magento\Sales\Model\Order;
 
 /**
- * The four fulfilment stations the storefront's tracking stepper runs on, and
- * the Magento states each one is allowed to stand in.
+ * The fulfilment stations the storefront's tracking stepper runs on, and the
+ * Magento states each one is allowed to stand in.
+ *
+ * FIVE STATUSES, FOUR STATIONS. `spartrak_out_for_delivery` and
+ * `spartrak_ready_for_pickup` are the same point in the journey reached by two
+ * different channels — a parcel in a vehicle, or a parcel on a branch shelf —
+ * and the rail draws one station for both. See READY_FOR_PICKUP below.
  *
  * ===========================================================================
  * WHY THESE ARE ORDER STATUSES AND NOT DERIVED STATE
@@ -60,6 +65,10 @@ use Magento\Sales\Model\Order;
  *                                              have created the shipment at
  *                                              dispatch, which flips the state
  *                                              while the goods are still moving
+ *   ready for pickup    processing, complete   the branch channel's form of the
+ *                                              line above, and settable in the
+ *                                              same two states for the same
+ *                                              reasons
  *   delivered           processing, complete   `processing` because an order
  *                                              can be collected before anybody
  *                                              raised a shipment — and
@@ -95,8 +104,97 @@ final class DeliveryStatus
     /** شحنتك في الطريق اليك — the status whose gate this module enforces. */
     public const OUT_FOR_DELIVERY = 'spartrak_out_for_delivery';
 
+    /**
+     * جاهز للاستلام من الفرع — the BRANCH channel's third station.
+     *
+     * ===========================================================================
+     * WHY IT HAD TO BECOME A STATUS OF ITS OWN
+     * ===========================================================================
+     * REPORTED DEFECT: `جاهز للاستلام من الفرع` was a label with no status
+     * behind it. The storefront was already showing that wording — see
+     * Spartrak\CustomerAccount\Model\OrderProgress::CHANNEL_LABELS, which
+     * RENAMES station 2 per channel — but the only status an admin could
+     * actually set to reach station 2 was OUT_FOR_DELIVERY, "شحنتك في الطريق
+     * اليك". So the one sentence a branch shopper needs to read existed only as
+     * a translation of a different sentence, and the admin's own dropdown, the
+     * order grid, the order emails and every report said the parcel was on its
+     * way to a customer who had agreed to walk in and collect it.
+     *
+     * A station the business acts on is a status (see the class header). This
+     * one is exactly that: somebody at the branch puts the parcel on the shelf
+     * and says so.
+     *
+     * IT SHARES STATION 2 WITH OUT_FOR_DELIVERY rather than adding a fifth
+     * station — Figma draws four (562:19205) and there are still four. The two
+     * are the same point in the journey reached by different channels, which is
+     * why the rail's geometry does not change and the labels already did.
+     *
+     * NO CONSIGNMENT GATE. Observer\RequireConsignmentBeforeDispatch demands a
+     * driver and vehicle before OUT_FOR_DELIVERY, and only for DEPOT orders —
+     * a branch parcel is not with a driver, there is nobody for the shopper to
+     * phone, and there is nothing to record. That gate is untouched and does not
+     * reach this status.
+     */
+    public const READY_FOR_PICKUP = 'spartrak_ready_for_pickup';
+
     /** تم التوصيل / تم الاستلام */
     public const DELIVERED = 'spartrak_delivered';
+
+    /**
+     * ===========================================================================
+     * EVERY STATE A PARCEL CAN BE MOVING IN — WHICH IS ALL FOUR OF THEM
+     * ===========================================================================
+     * REPORTED DEFECT: the admin's status dropdown offered `Awaiting approval`
+     * and `Pending` and nothing else on a freshly placed order, so there was no
+     * way to mark it packed, dispatched or collected. It looked like the
+     * fulfilment vocabulary only existed for InstaPay orders; what it actually
+     * tracked was the STATE, and the statuses were assigned to `processing` and
+     * `complete` only.
+     *
+     * That assignment assumed every order is invoiced before it is picked. On
+     * this store it is the other way round for a whole payment method: an order
+     * paid on collection sits in state `new` with core's `pending` status from
+     * the moment it is placed until somebody invoices it — which happens WHEN
+     * THE MONEY ARRIVES, i.e. after the parcel has been packed, carried and
+     * handed over. The entire fulfilment journey of a cash order therefore
+     * happens inside state `new`, and Magento's admin
+     * (Controller\Adminhtml\Order\AddComment) silently discards a posted
+     * status that is not assigned to the current state, so the rail was
+     * unreachable and nothing said why.
+     *
+     * A state in Magento is a COMMERCIAL fact (is it paid, is it shipped) and
+     * these statuses are a FULFILMENT fact (where are the goods). §2 of the spec
+     * is explicit that the two axes are deliberately separate — so a fulfilment
+     * station has to be settable in EVERY commercial state the goods can be
+     * moving in, and the four below are all of them:
+     *
+     *   new              placed, not yet invoiced — every cash order, all the
+     *                    way through to the handover
+     *   pending_payment  an offline transfer waiting to be checked
+     *   processing       invoiced, still ours
+     *   complete         shipped and/or collected; the parcel may still be in a
+     *                    vehicle, because an admin may raise the shipment at
+     *                    dispatch
+     *
+     * NOT `canceled`, `closed` or `holded`. Those are not places goods move
+     * through — they are ends and pauses — and the tracker reports them as off
+     * the rail rather than as a station (Spartrak\CustomerAccount\Model     * OrderProgress::isOffRail).
+     *
+     * WHAT THIS DOES NOT DO: it does not let an admin dispatch an order the
+     * money has not been accepted for. That rule belongs to the consignment
+     * panel and its own gate (Model\PaymentApproval,
+     * Observer\RequireConsignmentBeforeDispatch), which is where it is stated
+     * and where the admin is told about it — not to a dropdown silently missing
+     * its options.
+     *
+     * @var string[]
+     */
+    private const FULFILMENT_STATES = [
+        Order::STATE_NEW,
+        Order::STATE_PENDING_PAYMENT,
+        Order::STATE_PROCESSING,
+        Order::STATE_COMPLETE,
+    ];
 
     /**
      * status code => [label, states it may be assigned to].
@@ -115,19 +213,23 @@ final class DeliveryStatus
     private const STATUSES = [
         self::AWAITING_APPROVAL => [
             'label' => 'Awaiting approval',
-            'states' => [Order::STATE_NEW, Order::STATE_PENDING_PAYMENT],
+            'states' => self::FULFILMENT_STATES,
         ],
         self::PACKED => [
             'label' => 'Packed',
-            'states' => [Order::STATE_PROCESSING],
+            'states' => self::FULFILMENT_STATES,
         ],
         self::OUT_FOR_DELIVERY => [
             'label' => 'Out for delivery',
-            'states' => [Order::STATE_PROCESSING, Order::STATE_COMPLETE],
+            'states' => self::FULFILMENT_STATES,
+        ],
+        self::READY_FOR_PICKUP => [
+            'label' => 'Ready for collection at the branch',
+            'states' => self::FULFILMENT_STATES,
         ],
         self::DELIVERED => [
             'label' => 'Delivered',
-            'states' => [Order::STATE_COMPLETE, Order::STATE_PROCESSING],
+            'states' => self::FULFILMENT_STATES,
         ],
     ];
 

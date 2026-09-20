@@ -303,8 +303,42 @@ class OrderView implements ArgumentInterface
         return array_values(array_filter($lines, static fn (string $line): bool => $line !== ''));
     }
 
+    /**
+     * The number printed under the destination — and WHOSE number that is
+     * depends on the channel.
+     *
+     * ===================================================================
+     * IT USED TO BE THE CUSTOMER'S, ON EVERY CHANNEL
+     * ===================================================================
+     * REPORTED DEFECT (two of them, one cause). This returned the shipping
+     * address's telephone unconditionally, and on a collection order that
+     * address is synthesised from the chosen location while deliberately
+     * keeping the customer's own contact details — see
+     * Spartrak\PickupLocation\Plugin\Checkout\ApplyPickupLocation, which
+     * preserves them so the people handling the parcel have a person to
+     * hand it to.
+     *
+     * The result was a number under the heading `فرع الاستلام`, below the
+     * branch's name and street, that looked like the branch's and was the
+     * shopper's own.
+     *
+     *   DELIVERY  the address's telephone — the recipient, which is who a
+     *             courier rings and is what this line has always meant.
+     *   BRANCH    the branch's own number, so `اتصل بالفرع` is possible.
+     *   DEPOT     nothing. A `موقف` is a public station with no number of
+     *             ours; when there is somebody to ring the consignment card
+     *             above already prints the driver under `رقم السائق`.
+     *
+     * The pickup half is answered by Spartrak_PickupLocation's own view
+     * model, which owns the location record; this method only chooses which
+     * question to ask.
+     */
     public function getShipToPhone(OrderInterface $order): ?string
     {
+        if ($this->pickup->isPickup($order)) {
+            return $this->pickup->getPhone($order);
+        }
+
         $address = $order->getShippingAddress();
 
         if ($address === null) {
@@ -421,18 +455,85 @@ class OrderView implements ArgumentInterface
     }
 
     /**
-     * The struck-through original, when the line was discounted — Figma
-     * 562:19483. Null when it was not, so the template prints one price.
+     * The struck-through CATALOGUE price, when this product was bought on
+     * offer — Figma 562:19483. Null when it was not, so the template prints
+     * one price.
+     *
+     * ===========================================================================
+     * IT USED TO ADD THE COUPON BACK ON AND CALL THE RESULT AN OLD PRICE
+     * ===========================================================================
+     * REPORTED DEFECT, and the most serious one on this page: every line of
+     * every order paid for with a discount code was drawn as though the product
+     * had been reduced. The old implementation was
+     *
+     *     row_total_incl_tax + discount_amount
+     *
+     * and `sales_order_item.discount_amount` is the CART RULE's share of the
+     * line — the coupon, the automatic promotion, the free-shipping rule. It is
+     * not a price the product ever carried.
+     *
+     * Measured on order #2000000069: a 6,257.00 line with a 10% code attached
+     * rendered as `6,257.00` beside a struck-through `6,882.70`. No such price
+     * exists in the catalogue, in the order, or in any history of that product —
+     * the page computed it, printed it as a former price, and thereby told the
+     * shopper the item had been marked down when the saving was theirs from a
+     * code they had typed. The order summary underneath was meanwhile reporting
+     * the same money AGAIN, correctly, as `وفرت -625.70`, so the discount was
+     * shown twice and one of the two was a fabrication.
+     *
+     * ===========================================================================
+     * THE CATALOGUE PRICE IS A COLUMN, AND IT IS THE ONLY HONEST SOURCE
+     * ===========================================================================
+     * `original_price` is what the product cost before catalogue price rules and
+     * special prices; `price` is what it actually sold for. The gap between them
+     * IS the offer, it is per product, and it is frozen on the order line — so
+     * it still reads correctly years later when the promotion is long gone.
+     *
+     * Cart-rule discounts are not part of it and must not be: they belong to the
+     * ORDER, not to the product, and the summary panel already states them once
+     * under `وفرت`.
+     *
+     * SAME RULE AS THE CART, DELIBERATELY. Spartrak\Checkout\ViewModel\
+     * CartItemPricing answers this question for a quote line and has always
+     * answered it this way — `original_price` against `price`, with a
+     * hundredth-of-a-unit epsilon so a rounding artefact does not strike through
+     * a price identical to the one beside it. The two are separate classes
+     * because they take different objects (a quote item, an order item) and
+     * report different things (a unit price, a row total); the RULE is the same
+     * and is stated in both places rather than being inferred.
+     *
+     * ===========================================================================
+     * ROW TOTAL, AND INCLUDING TAX, BECAUSE THAT IS WHAT IT IS STRUCK THROUGH
+     * ===========================================================================
+     * The live figure beside it is `row_total_incl_tax`. A struck-through unit
+     * price next to a row total, or an ex-tax figure next to an inc-tax one,
+     * would be two numbers on one line measured differently — which reads as a
+     * pricing bug even when both are individually right. So the catalogue price
+     * is multiplied by the ordered quantity and carried to the same tax basis
+     * using the line's OWN rate, which is the rate the tax engine already
+     * applied rather than a recalculation.
      */
     public function getItemOriginalRowTotal(OrderInterface $order, OrderItemInterface $item): ?string
     {
-        $discount = (float) $item->getDiscountAmount();
+        $original = (float) $item->getOriginalPrice();
+        $actual = (float) $item->getPrice();
 
-        if ($discount <= 0.0) {
+        // A hundredth of a currency unit — see the header. `<` rather than
+        // `<=` so an exactly-equal pair (the overwhelmingly common case, and
+        // what an item with no `original_price` at all reports) falls out here.
+        if ($original - $actual < 0.01) {
             return null;
         }
 
-        return $this->formatPrice($order, (float) $item->getRowTotalInclTax() + $discount);
+        $taxPercent = (float) $item->getTaxPercent();
+
+        if ($taxPercent > 0.0) {
+            $original *= 1 + $taxPercent / 100;
+        }
+
+        $qty = (float) $item->getQtyOrdered();
+
+        return $this->formatPrice($order, $original * ($qty > 0.0 ? $qty : 1.0));
     }
 
     // ------------------------------------------------------------------

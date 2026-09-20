@@ -95,12 +95,14 @@
             <arguments>
                 <argument name="modifier" xsi:type="string">orders</argument>
                 <!--
-                  The only link with a count beside it (Figma 562:11010). The
-                  view model is handed to the link rather than read from the
-                  template so the badge cannot appear on a link that has
-                  nothing to count.
+                  One of the TWO links Figma counts (562:11010; the wishlist
+                  below is the other). The view model is handed to the link
+                  rather than read from the template so a badge cannot appear on
+                  a link that has nothing to count, and `badge` names WHICH
+                  number — the view model owns what each kind counts.
                 -->
                 <argument name="badge_source" xsi:type="object">Spartrak\CustomerAccount\ViewModel\Navigation</argument>
+                <argument name="badge" xsi:type="string">orders</argument>
             </arguments>
         </referenceBlock>
 
@@ -123,6 +125,15 @@
                         template="Magento_Customer::account/link.phtml">
             <arguments>
                 <argument name="modifier" xsi:type="string">wishlist</argument>
+                <!--
+                  REPORTED DEFECT: this row had no count. Figma draws the
+                  counted row variant (562:11007) for `مفضلاتي` as well as for
+                  `طلباتي`, and the number was simply never wired — the link
+                  template could only produce the orders count, whatever it was
+                  handed. Same view model, same badge markup, different kind.
+                -->
+                <argument name="badge_source" xsi:type="object">Spartrak\CustomerAccount\ViewModel\Navigation</argument>
+                <argument name="badge" xsi:type="string">wishlist</argument>
             </arguments>
         </referenceBlock>
 

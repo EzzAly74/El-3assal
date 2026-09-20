@@ -88,11 +88,20 @@ class PhoneChanger
      */
     public function change(int $customerId, string $phoneE164, string $token): CustomerInterface
     {
-        // FIRST, before anything is loaded or saved. redeemProofToken() re-checks
-        // the purpose and the number the token was minted for, so a token
-        // obtained for signup — or for a different number — dies here rather
-        // than being spent on this account.
-        $this->otpService->redeemProofToken($token, $phoneE164, Purpose::PHONE_CHANGE);
+        /*
+         * FIRST, before anything is loaded or saved. assertProofToken()
+         * re-checks the purpose and the number the token was minted for, so a
+         * token obtained for signup — or for a different number — dies here
+         * rather than being spent on this account.
+         *
+         * IT IS NOT SPENT YET, and that is the same split Registrar and
+         * PasswordResetter now use: "another account already uses this number"
+         * is decided below, and burning the token on the way to that refusal
+         * would cost the shopper their verification for a number they cannot
+         * have anyway — and answer their next attempt, on a number they CAN
+         * have, with "your verification has expired".
+         */
+        $proofTokenId = $this->otpService->assertProofToken($token, $phoneE164, Purpose::PHONE_CHANGE);
 
         $owner = $this->phoneLocator->findCustomerIdByPhone($phoneE164);
 
@@ -105,9 +114,12 @@ class PhoneChanger
 
         $customer = $this->customerRepository->getById($customerId);
 
-        // Already there — the token is spent and the state is what was asked
-        // for, so this is a success, not a conflict. Happens on a double submit.
+        // Already there — the state is what was asked for, so this is a success,
+        // not a conflict. Happens on a double submit, where the first request
+        // made the change and spent its own token.
         if ($owner === $customerId) {
+            $this->otpService->consumeProofToken($proofTokenId);
+
             return $customer;
         }
 
@@ -119,13 +131,22 @@ class PhoneChanger
         $customer->setCustomAttribute('phone_verified_at', $this->dateTime->gmtDate('Y-m-d H:i:s'));
 
         try {
-            return $this->customerRepository->save($customer);
+            $saved = $this->customerRepository->save($customer);
         } catch (AlreadyExistsException $e) {
+            // Lost the race for this number. The token is left unspent for the
+            // same reason as in the branch above: the shopper's next attempt
+            // will be a DIFFERENT number, and it should not be refused as an
+            // expired verification.
             throw new FieldValidationException(
                 __('Another account already uses this phone number.'),
                 'phone',
                 $e
             );
         }
+
+        // The number is on the account, so the verification has been spent.
+        $this->otpService->consumeProofToken($proofTokenId);
+
+        return $saved;
     }
 }

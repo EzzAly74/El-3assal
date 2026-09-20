@@ -8,7 +8,6 @@ declare(strict_types=1);
 namespace Spartrak\PickupLocation\Model;
 
 use Magento\Framework\Phrase;
-use Magento\Sales\Api\Data\OrderInterface;
 use Spartrak\PickupLocation\Api\Data\ConsignmentInterface;
 
 /**
@@ -95,18 +94,20 @@ class ConsignmentRequirements
         'getVehiclePhoto' => 'Vehicle photo',
     ];
 
-    /**
-     * Does the gate apply to this order at all?
+    /*
+     * `appliesTo()` USED TO BE HERE and has been removed rather than corrected.
      *
-     * Depot only. A branch collection has no driver and no vehicle — the
-     * customer comes to us — and a home delivery has a courier this feature
-     * says nothing about. `سوبر جيت` is out of scope (§7 question 1) and has no
-     * carrier of its own, so nothing here pretends to cover it.
+     * It answered "does the gate apply to this order" as `$channel->isDepot()`,
+     * it had no callers — the block and the observer each asked the same
+     * question in their own words — and it was wrong in the same way both of
+     * them were: `استلام من الموقف` covers several transport networks and only
+     * some of them carry with a named driver.
+     *
+     * Model\ConsignmentPolicy is that question now, with one answer for the
+     * admin panel, the dispatch gate, the customer's driver card and the
+     * tracking rail's wording. This class is left with what it was actually for:
+     * WHICH FIELDS are still missing, once the policy has said they are wanted.
      */
-    public function appliesTo(FulfilmentChannel $channel, ?OrderInterface $order): bool
-    {
-        return $channel->isDepot($order);
-    }
 
     /**
      * @return array<int, Phrase> the labels of the fields still to be filled,

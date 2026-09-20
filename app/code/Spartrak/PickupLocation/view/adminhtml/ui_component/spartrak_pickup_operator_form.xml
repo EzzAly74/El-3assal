@@ -7,6 +7,16 @@
   lowercase letters, numbers and underscores so it stays safe in a URL and in a
   CSS hook, and so a database integrity error becomes a sentence an admin can
   act on.
+
+  IT IS ALSO FIXED ONCE SAVED. Model\Operator\DataProvider marks the field
+  disabled on an existing row and the Save controller refuses a changed value,
+  because the code is what the storefront's chip filter and any saved link
+  round-trip - renaming it silently breaks both, with nothing on screen to say
+  so. The Arabic and English NAMES are the editable labels; the code is the key.
+
+  `requires_consignment` is the rule that decides whether a `موقف` order gets
+  the driver-and-vehicle flow at all. See etc/db_schema.xml for why the fact
+  lives on the operator rather than in a configuration field naming one.
 -->
 <form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
     <argument name="data" xsi:type="array">
@@ -66,7 +76,13 @@
                 <validation>
                     <rule name="required-entry" xsi:type="boolean">true</rule>
                 </validation>
-                <notice translate="true">Lowercase letters, numbers and underscores only. Used by the storefront filter, not shown to shoppers.</notice>
+                <!--
+                  The `disabled` state itself is set per record by
+                  Model\Operator\DataProvider::getMeta() - a new operator can
+                  type one, an existing one cannot change it. It is not declared
+                  here because it is not true of every render of this field.
+                -->
+                <notice translate="true">Lowercase letters, numbers and underscores only, and unique. Used by the storefront filter and by the order rules, not shown to shoppers. It cannot be changed once the operator is saved.</notice>
             </settings>
         </field>
 
@@ -96,6 +112,25 @@
                     <rule name="validate-number" xsi:type="boolean">true</rule>
                 </validation>
             </settings>
+        </field>
+
+        <field name="requires_consignment" formElement="checkbox" sortOrder="45">
+            <settings>
+                <dataType>boolean</dataType>
+                <label translate="true">Parcels Travel With a Driver</label>
+                <notice translate="true">Turn this on for a network whose parcels are carried by a named driver the customer meets at the station. The order then asks for the driver, the phone, the plate and a photo of the vehicle before it can be dispatched, and shows them to the customer. Leave it off for a network where the parcel simply waits at the station to be collected, as it does at a branch.</notice>
+            </settings>
+            <formElements>
+                <checkbox>
+                    <settings>
+                        <valueMap>
+                            <map name="false" xsi:type="number">0</map>
+                            <map name="true" xsi:type="number">1</map>
+                        </valueMap>
+                        <prefer>toggle</prefer>
+                    </settings>
+                </checkbox>
+            </formElements>
         </field>
 
         <field name="is_active" formElement="checkbox" sortOrder="50">

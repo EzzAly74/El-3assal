@@ -8,35 +8,56 @@ declare(strict_types=1);
 namespace Spartrak\CustomerAccount\ViewModel;
 
 use Magento\Customer\Model\Session as CustomerSession;
+use Magento\Framework\Phrase;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
-use Magento\Sales\Model\ResourceModel\Order\CollectionFactoryInterface;
 use Magento\Sales\Model\Order\Config as OrderConfig;
+use Magento\Sales\Model\ResourceModel\Order\CollectionFactoryInterface;
+use Magento\Wishlist\Helper\Data as WishlistHelper;
 
 /**
- * The number in the sidebar's "طلباتي" badge — Figma 562:11010.
+ * The counts in the account rail's badges — Figma 562:11010.
  *
  * ===========================================================================
- * WHY THIS COUNTS THE SAME THING THE ORDERS PAGE LISTS
+ * TWO ROWS CARRY A NUMBER, AND ONLY ONE OF THEM DID
  * ===========================================================================
- * The badge sits directly above a link to `sales/order/history`, so a shopper
- * reading "4" and then finding three rows has been lied to. Core's history
- * block builds its list from the customer's own order collection narrowed to
- * `Config::getVisibleOnFrontStatuses()`; this asks the same factory the same
- * question and takes `getSize()` instead of the rows.
+ * REPORTED DEFECT: `مفضلاتي` had no badge. Figma gives one to `طلباتي` AND to
+ * `مفضلاتي` (562:11007 is the counted variant of the row component, used
+ * twice), and this class could only answer the first — `hasOrders()` /
+ * `getOrderCount()` were named for the one thing they counted, and the link
+ * template hardcoded that pair.
  *
- * `getSize()` issues a COUNT(*) against the same filtered select rather than
- * hydrating order models — the whole point of using the collection here rather
- * than OrderRepository + SearchCriteria, which would build DTOs for rows nobody
- * renders.
+ * So the badge is now asked for BY KIND. Adding a third counted row is a layout
+ * argument and a branch here, not a second copy of the badge markup.
  *
  * ===========================================================================
- * WHY THE COUNT IS MEMOISED
+ * EACH COUNT ASKS THE PAGE ITS ROW LINKS TO
  * ===========================================================================
- * The sidebar renders on EVERY account page, and the link block that reads this
- * is instantiated once per page — but a template is free to ask twice (the
- * mobile tab strip and the desktop rail are two renders of the same nav on the
- * same page, see the theme's account/navigation.phtml). One query per request
- * either way.
+ * A badge sits directly above a link, so a shopper reading "4" and then finding
+ * three rows has been lied to. Both counts therefore come from the same source
+ * the destination page itself uses:
+ *
+ *   orders    the customer's order collection narrowed to
+ *             Config::getVisibleOnFrontStatuses(), which is exactly what core's
+ *             history block lists — asked for `getSize()` (a COUNT(*) against
+ *             the same filtered select) rather than for the rows, so nothing is
+ *             hydrated to produce a number.
+ *
+ *   wishlist  Magento\Wishlist\Helper\Data::getItemCount(), the platform's own
+ *             @api answer and the number its header link already shows. It
+ *             honours both settings that change what "how many" means —
+ *             `wishlist/wishlist_link/use_qty` and whether out-of-stock items
+ *             are displayed — and it is session-cached and invalidated by
+ *             core's own observers. Counting the item collection here instead
+ *             would be a second opinion that disagrees with the header on any
+ *             store that changed either setting.
+ *
+ * ===========================================================================
+ * WHY THE COUNTS ARE MEMOISED
+ * ===========================================================================
+ * The sidebar renders on EVERY account page, and a template is free to ask
+ * twice (the mobile tab strip and the desktop rail are two renders of the same
+ * nav on the same page, see the theme's account/navigation.phtml). One query
+ * per request either way.
  *
  * ===========================================================================
  * WHY THERE IS NO CACHE
@@ -48,13 +69,60 @@ use Magento\Sales\Model\Order\Config as OrderConfig;
  */
 class Navigation implements ArgumentInterface
 {
+    /**
+     * The kinds a rail row may ask for, and the noun a screen reader hears
+     * after the number.
+     *
+     * The badge is a bare digit on screen, which says nothing on its own to
+     * somebody who cannot see which row it is attached to — so each kind
+     * carries the word that completes it (CLAUDE.md §15).
+     */
+    public const KIND_ORDERS = 'orders';
+    public const KIND_WISHLIST = 'wishlist';
+
     private ?int $orderCount = null;
+
+    private ?int $wishlistCount = null;
 
     public function __construct(
         private readonly CustomerSession $customerSession,
         private readonly CollectionFactoryInterface $orderCollectionFactory,
-        private readonly OrderConfig $orderConfig
+        private readonly OrderConfig $orderConfig,
+        private readonly WishlistHelper $wishlistHelper
     ) {
+    }
+
+    /**
+     * The badge for one rail row, or null when there is nothing to show.
+     *
+     * NULL RATHER THAN ZERO, for both kinds. Figma draws no empty badge — a
+     * customer with no orders gets the plain row — and the decision is stated
+     * once, here, rather than as a bare `> 0` in markup.
+     *
+     * An unknown kind is also null: a link declared with a badge nobody counts
+     * renders as a plain row instead of fatalling on an account page.
+     *
+     * @return array{count: int, label: Phrase}|null
+     */
+    public function getBadge(string $kind): ?array
+    {
+        $count = match ($kind) {
+            self::KIND_ORDERS => $this->getOrderCount(),
+            self::KIND_WISHLIST => $this->getWishlistCount(),
+            default => 0,
+        };
+
+        if ($count <= 0) {
+            return null;
+        }
+
+        return [
+            'count' => $count,
+            'label' => match ($kind) {
+                self::KIND_WISHLIST => __('items in your wishlist'),
+                default => __('orders'),
+            },
+        ];
     }
 
     /**
@@ -84,9 +152,25 @@ class Navigation implements ArgumentInterface
     }
 
     /**
-     * Figma draws no empty badge — a customer with no orders gets the plain
-     * row. Asked by the template so the decision is stated once, here, rather
-     * than as a bare `> 0` in markup.
+     * How many items are in this customer's wishlist — the same number the
+     * header's own wishlist link shows. See the class header.
+     */
+    public function getWishlistCount(): int
+    {
+        if ($this->wishlistCount !== null) {
+            return $this->wishlistCount;
+        }
+
+        if (!$this->customerSession->getCustomerId()) {
+            return $this->wishlistCount = 0;
+        }
+
+        return $this->wishlistCount = (int) $this->wishlistHelper->getItemCount();
+    }
+
+    /**
+     * Kept because the orders badge is the one this class launched with and
+     * other templates may still ask. `getBadge()` is what the rail uses.
      */
     public function hasOrders(): bool
     {

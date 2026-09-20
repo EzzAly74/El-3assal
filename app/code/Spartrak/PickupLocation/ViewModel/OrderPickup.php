@@ -11,6 +11,7 @@ use Magento\Framework\Phrase;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Sales\Api\Data\OrderInterface;
 use Spartrak\PickupLocation\Model\FulfilmentChannel;
+use Spartrak\PickupLocation\Model\LocationCatalog;
 use Spartrak\PickupLocation\Model\OrderDestination;
 use Spartrak\PickupLocation\Model\PickupType;
 
@@ -52,7 +53,12 @@ class OrderPickup implements ArgumentInterface
 {
     public function __construct(
         private readonly FulfilmentChannel $channel,
-        private readonly OrderDestination $destination
+        private readonly OrderDestination $destination,
+        // The live branch record, for getPhone() alone — see that method for
+        // why a telephone number is the one field here that must not be a
+        // snapshot. The catalogue is cached and tag-invalidated, so this costs
+        // a cache read rather than a query.
+        private readonly LocationCatalog $locationCatalog
     ) {
     }
 
@@ -108,6 +114,65 @@ class OrderPickup implements ArgumentInterface
     public function getLocationId(?OrderInterface $order): ?int
     {
         return $this->destination->getLocationId($order);
+    }
+
+    /**
+     * The number to ring about THIS collection — the branch's own.
+     *
+     * ===========================================================================
+     * TWO REPORTED DEFECTS, ONE CAUSE
+     * ===========================================================================
+     * The order page's destination panel printed
+     * `$order->getShippingAddress()->getTelephone()` whatever the channel. On a
+     * collection order that address is synthesised from the chosen location by
+     * Plugin\Checkout\ApplyPickupLocation, which deliberately PRESERVES the
+     * customer's own contact details onto it so the parcel has a person's name
+     * and number attached for the people handling it.
+     *
+     * Correct for a manifest; wrong on the screen. Under the heading
+     * `فرع الاستلام`, beneath the branch's name and street, the shopper was
+     * shown THEIR OWN mobile number — a phone number that looks like the
+     * branch's and rings the person reading it.
+     *
+     *   BRANCH  the branch's `phone` column, which the admin already maintains
+     *           (db_schema.xml) and which the checkout list already publishes.
+     *   DEPOT   nothing. A `موقف` is a public transport station, not a counter
+     *           of ours; there is no number that belongs to it and the schema
+     *           has never had a column for one. When a depot order is with a
+     *           driver there IS somebody to ring, and the consignment card
+     *           above already carries that number under `رقم السائق`.
+     *
+     * ===========================================================================
+     * LIVE, NOT SNAPSHOTTED — AND THAT IS THE POINT OF A PHONE NUMBER
+     * ===========================================================================
+     * The name and the address on an order are snapshots, because an order is a
+     * financial record and must still read correctly after a branch is renamed
+     * (see db_schema.xml). A telephone number is not that kind of fact: it is an
+     * instruction to do something NOW, and the only useful answer is the number
+     * that rings today. So it is looked up against the live record, by the id
+     * the order carries, and is simply absent for a branch that has since been
+     * removed or has no number on file.
+     *
+     * Through OrderDestination's effective location id, so a consignment that
+     * redirected the order to another place gives that place's number rather
+     * than the one the customer originally chose.
+     */
+    public function getPhone(?OrderInterface $order): ?string
+    {
+        if (!$this->channel->isBranch($order)) {
+            return null;
+        }
+
+        $locationId = $this->destination->getLocationId($order);
+
+        if ($locationId === null) {
+            return null;
+        }
+
+        $branch = $this->locationCatalog->getBranchById($locationId);
+        $phone = $branch !== null ? trim((string) ($branch['phone'] ?? '')) : '';
+
+        return $phone !== '' ? $phone : null;
     }
 
     /**

@@ -14,10 +14,9 @@ use Magento\Framework\Model\AbstractModel;
 use Magento\Sales\Api\Data\OrderInterface;
 use Spartrak\PickupLocation\Api\ConsignmentRepositoryInterface;
 use Spartrak\PickupLocation\Api\Data\ConsignmentInterface;
+use Spartrak\PickupLocation\Model\ConsignmentPolicy;
 use Spartrak\PickupLocation\Model\ConsignmentRequirements;
 use Spartrak\PickupLocation\Model\DeliveryStatus;
-use Spartrak\PickupLocation\Model\PickupType;
-use Spartrak\PickupLocation\ViewModel\OrderPickup;
 
 /**
  * THE GATE.
@@ -141,8 +140,8 @@ class RequireConsignmentBeforeDispatch implements ObserverInterface
 {
     public function __construct(
         private readonly ConsignmentRepositoryInterface $consignments,
-        private readonly OrderPickup $pickup,
-        private readonly ConsignmentRequirements $requirements
+        private readonly ConsignmentRequirements $requirements,
+        private readonly ConsignmentPolicy $policy
     ) {
     }
 
@@ -212,7 +211,23 @@ class RequireConsignmentBeforeDispatch implements ObserverInterface
             return false;
         }
 
-        return $this->pickup->getType($order) === PickupType::DEPOT;
+        /*
+         * ===============================================================
+         * ONLY A NETWORK THAT CARRIES WITH A DRIVER HAS ANYTHING TO GATE
+         * ===============================================================
+         * This used to be `getType() === DEPOT`, which refused to move ANY
+         * `موقف` order out for delivery until five driver-and-vehicle fields
+         * were filled — including the orders whose parcel simply waits at
+         * the station to be collected, where there is no driver and the
+         * five fields describe nobody. The dispatcher's only way past it
+         * was to invent the data the gate was protecting.
+         *
+         * Model\ConsignmentPolicy is the single authority, shared with the
+         * admin panel that draws the form and with the customer's own order
+         * page — so the screen that asks for the details, the rule that
+         * demands them and the card that shows them cannot disagree.
+         */
+        return $this->policy->requiresConsignment($order);
     }
 
     /**

@@ -90,6 +90,93 @@ class AddressForm implements ArgumentInterface
     }
 
     /**
+     * The recipient's first name as the FORM should show it — which for a
+     * brand-new address is nothing at all.
+     *
+     * ===========================================================================
+     * CORE STAMPS THE ACCOUNT HOLDER'S NAME ONTO EVERY NEW ADDRESS
+     * ===========================================================================
+     * REPORTED DEFECT: `الإسم الأول` and `اسم العائلة` arrived filled in with the
+     * signed-in shopper's own name. That is Magento\Customer\Block\Address\Edit
+     * ::initAddressObject(), which does
+     *
+     *     $this->_address = $this->addressDataFactory->create();
+     *     $this->_address->setFirstname($customer->getFirstname());
+     *     $this->_address->setLastname($customer->getLastname());
+     *
+     * for any request with no address id — a reasonable platform default, and
+     * not what this form is. Figma 557:10376 draws both fields empty, carrying
+     * the prompts `من فضلك ادخل الاسم الأول` / `من فضلك ادخل اسم العائلة`,
+     * because the name on a shipping address is the person RECEIVING the parcel
+     * and that is frequently not the account holder — a workshop, a relative, a
+     * driver. A pre-filled field reads as an answer already given, and the
+     * shoppers who should change it are exactly the ones who will not notice.
+     *
+     * ===========================================================================
+     * WHY IT IS NOT SIMPLY BLANKED FOR EVERY NEW ADDRESS
+     * ===========================================================================
+     * Core reuses the same block, and the same "new address" shape, to REDRAW a
+     * form whose save the server rejected: the posted values are read back out
+     * of the session and populated onto that address (Edit::_prepareLayout).
+     * Blanking on `!getId()` alone would therefore throw away what the shopper
+     * had typed at the one moment they are already being told they got something
+     * wrong.
+     *
+     * By the time a template runs, both cases are the same object and the
+     * session slot has been consumed, so the two are told apart by what else is
+     * on the address. Core's prefill sets the NAME PARTS AND NOTHING ELSE; a
+     * restored submission carries the fields the shopper actually filled in.
+     * So an address with no id and no street, telephone, governorate, postcode
+     * or company on it was not typed by anybody — it is the platform's
+     * courtesy, and this form declines it.
+     *
+     * The remaining gap is a shopper who submitted a form containing NOTHING but
+     * a name and was rejected for it: they get an empty form back rather than
+     * their two words. Which is what a form with nothing usable in it should
+     * look like, and is in any case unreachable through the browser now that the
+     * template runs Magento's validation widget.
+     */
+    public function getRecipientFirstname(?AddressInterface $address): string
+    {
+        return $this->isPrefilledFromAccount($address) ? '' : (string) $address?->getFirstname();
+    }
+
+    public function getRecipientLastname(?AddressInterface $address): string
+    {
+        return $this->isPrefilledFromAccount($address) ? '' : (string) $address?->getLastname();
+    }
+
+    /**
+     * Is this an unsaved address carrying nothing but the courtesy name core
+     * put on it? See getRecipientFirstname() for the whole argument.
+     */
+    private function isPrefilledFromAccount(?AddressInterface $address): bool
+    {
+        if ($address === null || $address->getId()) {
+            return false;
+        }
+
+        $street = $address->getStreet();
+
+        $typed = [
+            is_array($street) ? implode('', $street) : (string) $street,
+            (string) $address->getTelephone(),
+            (string) $address->getRegionId(),
+            (string) $address->getPostcode(),
+            (string) $address->getCompany(),
+            $this->getAdditionalPhone($address),
+        ];
+
+        foreach ($typed as $value) {
+            if (trim($value) !== '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * `additional_phone` is a custom attribute (Spartrak_CustomerAddress's
      * AddAdditionalPhoneAttribute patch), so it is not on AddressInterface and
      * has to be read through the custom-attribute bag.

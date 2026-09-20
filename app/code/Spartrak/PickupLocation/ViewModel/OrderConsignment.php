@@ -12,8 +12,8 @@ use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Sales\Api\Data\OrderInterface;
 use Spartrak\PickupLocation\Api\ConsignmentRepositoryInterface;
 use Spartrak\PickupLocation\Api\Data\ConsignmentInterface;
+use Spartrak\PickupLocation\Model\ConsignmentPolicy;
 use Spartrak\PickupLocation\Model\DeliveryStatus;
-use Spartrak\PickupLocation\Model\PickupType;
 use Spartrak\PickupLocation\Model\VehiclePhotoStorage;
 
 /**
@@ -58,16 +58,24 @@ class OrderConsignment implements ArgumentInterface
     public function __construct(
         private readonly ConsignmentRepositoryInterface $consignments,
         private readonly OrderPickup $pickup,
-        private readonly VehiclePhotoStorage $photoStorage
+        private readonly VehiclePhotoStorage $photoStorage,
+        private readonly ConsignmentPolicy $policy
     ) {
     }
 
     /**
      * Should the card render at all?
+     *
+     * THE DEPOT TEST IS NOT ENOUGH, AND IS NOW THE POLICY'S. `استلام من الموقف`
+     * covers several transport networks, and only the ones whose parcels travel
+     * with a named driver have a card to show — on the others nobody is
+     * carrying it and there is no name, number or plate to print. See
+     * Model\ConsignmentPolicy, which the admin panel and the dispatch gate read
+     * too, so the three cannot disagree about which orders have a driver.
      */
     public function isVisible(?OrderInterface $order): bool
     {
-        if ($order === null || $this->pickup->getType($order) !== PickupType::DEPOT) {
+        if ($order === null || !$this->policy->requiresConsignment($order)) {
             return false;
         }
 

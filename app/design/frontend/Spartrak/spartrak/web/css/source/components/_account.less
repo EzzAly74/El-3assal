@@ -2228,6 +2228,68 @@
     background-color: var(--color-bg-inverse);
   }
 
+  // -----------------------------------------------------------------------
+  // A DOT AT EVERY STATION — 562:19207 / 19208 / 19209 / 19210
+  // -----------------------------------------------------------------------
+  // REPORTED DEFECT: the rail was drawn as a bar with nothing on it, so the
+  // four stations existed only as the four captions underneath and there was
+  // no mark to read the fill against. The frame puts four 6px ellipses on the
+  // 10px bar, in bg/surface — white on the grey remainder, white on the dark
+  // reached portion — spaced so the outer two sit half a cap in from each end:
+  //
+  //   x = 2, 302.667, 603.333, 904   in a 912-wide bar, ø6
+  //   i.e. centres at 5 and 907, three equal 300.667 steps between them
+  //
+  // Which is exactly where the fill's rounded cap lands at each station, so the
+  // two geometries are written from the same expression: a station's centre is
+  // `5px + (100% - 10px) * i/3`, and `::after` already grows to
+  // `10px + (100% - 10px) * ratio`. Neither can drift from the other without
+  // the numbers below being changed on purpose.
+  //
+  // ON THE <li>, NOT ON THE RAIL'S OWN PSEUDO-ELEMENTS. Both of those are
+  // already spoken for — one is the track, the other is the fill — and a
+  // background on the track would be painted over by the fill, which is the
+  // half of the rail where the dots matter most. The steps are the only other
+  // elements here, they are already the four things being marked, and `100%`
+  // inside them resolves against this list because it is the positioned
+  // ancestor.
+  //
+  // `z-index: 1` is load-bearing and not a tie-breaker: `::after` is the
+  // element's LAST child in paint order, so a positioned descendant declared
+  // before it loses without one. This list is `position: relative` with no
+  // z-index of its own, so the lift is scoped to it and escapes nothing.
+  //
+  // NO EXTRA MARKUP AND NO SCRIPT: four `:nth-child` rules against a rail whose
+  // four stations are fixed by the design (562:19205 draws four, and
+  // Model\OrderProgress has exactly four steps — its `getCompletion()` divides
+  // by that same count).
+  &__step::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 2px;
+    z-index: 1;
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-bg-surface);
+  }
+
+  &__step:nth-child(1)::before {
+    inset-inline-start: 2px;
+  }
+
+  &__step:nth-child(2)::before {
+    inset-inline-start: calc(2px + (100% - 10px) / 3);
+  }
+
+  &__step:nth-child(3)::before {
+    inset-inline-start: calc(2px + (100% - 10px) * 2 / 3);
+  }
+
+  &__step:nth-child(4)::before {
+    inset-inline-start: calc(100% - 8px);
+  }
+
   &__step {
     flex: 1 1 0;
     min-inline-size: 0;

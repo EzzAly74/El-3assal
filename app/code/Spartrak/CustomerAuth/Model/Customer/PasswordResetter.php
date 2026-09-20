@@ -78,9 +78,20 @@ class PasswordResetter
         string $newPassword,
         bool $signIn = true
     ): CustomerInterface {
-        // Redeem first: authorizes the request and makes the token single-use, so
-        // a replayed request cannot reset the password a second time.
-        $this->otpService->redeemProofToken($proofToken, $phoneE164, Purpose::PASSWORD_RESET);
+        /*
+         * AUTHORIZE FIRST, SPEND LAST — the same split, for the same reason, as
+         * Registrar::register(). Nothing below runs for a request that has not
+         * proven the number; the burn moved to after the reset succeeded.
+         *
+         * `resetPassword()` enforces Magento's own password rules, so a password
+         * it refuses used to spend the token on the way to the error — and the
+         * shopper's corrected second attempt was answered "your verification has
+         * expired" rather than accepted.
+         *
+         * A replay after a SUCCESSFUL reset is still refused: the token is
+         * consumed below before this method returns.
+         */
+        $proofTokenId = $this->otpService->assertProofToken($proofToken, $phoneE164, Purpose::PASSWORD_RESET);
 
         $customer = $this->phoneLocator->findCustomerByPhone($phoneE164);
 
@@ -96,6 +107,11 @@ class PasswordResetter
         $resetToken = $this->random->getRandomString(self::RESET_TOKEN_LENGTH);
         $this->accountManagement->changeResetPasswordLinkToken($customer, $resetToken);
         $this->accountManagement->resetPassword($customer->getEmail(), $resetToken, $newPassword);
+
+        // The password has actually changed, so the verification has been spent.
+        // Everything below this line is follow-up on an outcome that already
+        // happened, and none of it can send the shopper back to the form.
+        $this->otpService->consumeProofToken($proofTokenId);
 
         // Ownership of the number was just re-proven, so refresh the stamp.
         // Re-read the entity first: resetPassword() saved it, and continuing to
