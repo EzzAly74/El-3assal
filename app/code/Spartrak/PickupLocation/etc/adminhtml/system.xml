@@ -52,11 +52,13 @@
                   fields here rather than the shipping module knowing about
                   collection.
 
-                  It is what the order page's `مقدر الوصول` counts from
-                  (Model\EstimatedArrival adds the MAXIMUM, skipping the
-                  store's configured weekend). LEAVE THEM EMPTY and no date is
-                  shown at all: a merchant who has stated no window has made no
-                  promise, and the storefront must not invent one.
+                  It is the line printed on this method's CHECKOUT row, the
+                  window a shopper compares before choosing. It is NOT the
+                  `مقدر الوصول` date on the placed order: that is one figure
+                  for every order, at Delivery Methods > Estimated Arrival.
+                  LEAVE THEM EMPTY and the row shows no window: a merchant who
+                  has stated none has made no promise, and the storefront must
+                  not invent one.
                 -->
                 <field id="branch_days_min" translate="label" type="text" sortOrder="46" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
                     <label>Ready for Collection From (working days)</label>
@@ -138,11 +140,13 @@
                   fields here rather than the shipping module knowing about
                   collection.
 
-                  It is what the order page's `مقدر الوصول` counts from
-                  (Model\EstimatedArrival adds the MAXIMUM, skipping the
-                  store's configured weekend). LEAVE THEM EMPTY and no date is
-                  shown at all: a merchant who has stated no window has made no
-                  promise, and the storefront must not invent one.
+                  It is the line printed on this method's CHECKOUT row, the
+                  window a shopper compares before choosing. It is NOT the
+                  `مقدر الوصول` date on the placed order: that is one figure
+                  for every order, at Delivery Methods > Estimated Arrival.
+                  LEAVE THEM EMPTY and the row shows no window: a merchant who
+                  has stated none has made no promise, and the storefront must
+                  not invent one.
                 -->
                 <field id="depot_days_min" translate="label" type="text" sortOrder="46" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
                     <label>Ready for Collection From (working days)</label>

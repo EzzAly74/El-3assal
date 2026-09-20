@@ -18,26 +18,33 @@ use Magento\Store\Model\ScopeInterface;
  * and in its details panel (562:19516).
  *
  * ===========================================================================
- * IT IS DERIVED, NOT STORED
+ * ONE SETTING, EVERY ORDER
  * ===========================================================================
- * There is no promised-delivery-date column on an order, and adding one would
- * mean a value frozen at checkout that no later change could correct. The date
- * a shopper should read is a function of two things the order already carries:
- * when it was placed, and which shipping method it was placed with.
+ * Stores > Configuration > Sales > Delivery Methods > **Estimated Arrival**.
+ * The merchant types a number of working days; every order shows that many
+ * days counted forward from the day it was placed.
  *
- *     arrival = order placed at + the method's MAXIMUM window, in working days
+ *     arrival = order placed at + the configured working days
  *
- * The maximum rather than the minimum, deliberately. Figma prints one date, not
- * a range, and the one date a merchant can safely put in front of a shopper is
- * the far end of their own promise — under-promise, arrive early. Quoting the
- * near end would make the majority of on-time deliveries look late.
+ * IT USED TO BE PER SHIPPING METHOD, reading the same two-integer window the
+ * checkout prints on each delivery row, and it was the wrong shape twice over.
+ * It silently produced NOTHING for any carrier whose fields nobody had filled
+ * — which is how `مقدر الوصول` came to be missing from the order page while
+ * looking like working code — and it tied the promise on the order page to a
+ * label on the checkout row, so a merchant could not change one without moving
+ * the other.
+ *
+ * The checkout row keeps its own per-method window (see Model\DeliveryWindow,
+ * which is what `شحن عادي ٥-٧ أيام عمل` is drawn from). They are separate
+ * because they are separate promises: the row is what a shopper compares
+ * BEFORE choosing, this is what their placed order says. Nothing here reads
+ * that window any more.
  *
  * ===========================================================================
  * WORKING DAYS, AND WHERE THE WEEKEND COMES FROM
  * ===========================================================================
- * The merchant configures the window in WORKING days — DeliveryWindow's own
- * docblock and the Figma string "٥–٧ أيام عمل" both say so — which is useless
- * without knowing which days are not working days.
+ * The setting is in WORKING days — the Figma string "٥–٧ أيام عمل" is — which
+ * is useless without knowing which days are not working days.
  *
  * That setting already exists on the platform: `general/locale/weekend`, edited
  * at Stores > Configuration > General > Locale Options > Weekend, and already
@@ -53,17 +60,20 @@ use Magento\Store\Model\ScopeInterface;
  * ===========================================================================
  * NULL IS A REAL ANSWER
  * ===========================================================================
- * Returned for any carrier/method pair the merchant has not given a window to
- * — a third-party carrier, or one of ours whose two fields are empty. A
- * merchant who has stated no window has made no promise, and the templates omit
- * the line entirely rather than print a guess. This mirrors
- * DeliveryWindow::get(), which returns null for the same reason.
- *
- * IT IS NO LONGER NULL FOR A PICKUP ORDER. That was this class's own rule
- * rather than the merchant's, and it is gone — see windowFor().
+ * Returned when the field is empty. A merchant who has stated no window has
+ * made no promise, and the templates omit the line entirely rather than print a
+ * guess — clearing the field is how you turn the line off.
  */
 class EstimatedArrival
 {
+    /**
+     * The one field. Under `carriers` because that section is Delivery Methods,
+     * which is where a merchant looks for a delivery promise — NOT because this
+     * is a carrier. Magento\Shipping\Model\Config ignores a group with no
+     * `model` node, so nothing tries to instantiate it as one.
+     */
+    private const XML_PATH_DAYS = 'carriers/spartrak_estimated_arrival/days';
+
     /**
      * Magento's own path, not one of ours. See the class docblock.
      */
@@ -78,10 +88,6 @@ class EstimatedArrival
     private const MAX_SKIPPED_DAYS = 7;
 
     public function __construct(
-        private readonly DeliveryWindow $deliveryWindow,
-        // Which carrier and which method this order is actually on. NOT
-        // Order::getShippingMethod(true) — see windowFor().
-        private readonly OrderShippingMethod $shippingMethod,
         private readonly ScopeConfigInterface $scopeConfig,
         private readonly TimezoneInterface $timezone
     ) {
@@ -93,9 +99,10 @@ class EstimatedArrival
      */
     public function forOrder(OrderInterface $order): ?\DateTimeImmutable
     {
-        $window = $this->windowFor($order);
+        $storeId = (int) $order->getStoreId();
+        $days = $this->configuredDays($storeId);
 
-        if ($window === null) {
+        if ($days === null) {
             return null;
         }
 
@@ -105,65 +112,31 @@ class EstimatedArrival
             return null;
         }
 
-        return $this->addWorkingDays($placedAt, $window['max'], (int) $order->getStoreId());
+        return $this->addWorkingDays($placedAt, $days, $storeId);
     }
 
     /**
-     * The configured window for the method this order was actually placed with.
+     * The merchant's number of working days, or null when they have not set one.
      *
-     * ===========================================================================
-     * IT ASKS ABOUT THE ORDER'S OWN CARRIER — IT DOES NOT CHECK WHICH ONE IT IS
-     * ===========================================================================
-     * REPORTED DEFECT: `مقدر الوصول` never appeared on a collection order. This
-     * method used to return null for every carrier but `spartrak`, so a shopper
-     * collecting from a branch was told when their order was placed and nothing
-     * about when it would be there to collect — and the class docblock argued
-     * that was correct, on the reasoning that a pickup shopper "has not been
-     * promised a delivery date".
-     *
-     * That reasoning confused the PROMISE with the CHANNEL. A branch order is
-     * not instant: the goods have to reach the branch, and the merchant knows
-     * roughly how long that takes — which is a promise worth making and the one
-     * a shopper actually wants before they set off. The design draws the line on
-     * the order page without qualifying it by channel (562:19516).
-     *
-     * So the carrier test is gone and the WINDOW decides. A carrier the merchant
-     * has given two integers to produces an estimate; one they have not still
-     * produces null, which is the same "no promise, no date" rule as before —
-     * now stated once, in configuration, instead of twice, half of it in a
-     * hardcoded carrier code here. See DeliveryWindow for the paths.
-     *
-     * ===========================================================================
-     * AND IT NO LONGER SPLITS THE METHOD STRING WITH CORE'S OWN SPLITTER
-     * ===========================================================================
-     * SECOND REPORTED DEFECT, same symptom, different cause: after the carrier
-     * test was removed, `مقدر الوصول` was STILL missing from every branch and
-     * depot order while appearing correctly on courier ones.
-     *
-     * This method used to call `$order->getShippingMethod(true)`, whose docblock
-     * here claimed it was chosen precisely BECAUSE a naive `explode('_')` would
-     * misread the pickup carriers. It does not: core's implementation is that
-     * explode, with a limit of 2. `spartrak_depot_depot` came back as carrier
-     * `spartrak`, method `depot_depot`, so the lookup asked for
-     * `carriers/spartrak/depot_depot_days_max` — a path no merchant can ever
-     * fill — and the null it produced was read as "no promise made".
-     *
-     * Model\OrderShippingMethod splits it against the carriers that actually
-     * exist, longest prefix first, which is the same prefix rule
-     * Spartrak\PickupLocation\Model\PickupType had already been forced to
-     * write for the same reason.
-     *
-     * @return array{min: int, max: int}|null
+     * Zero and negative are treated as unset rather than as "arrives today":
+     * they are what an emptied field with something odd left in it looks like,
+     * and a promise nobody typed should not be printed.
      */
-    private function windowFor(OrderInterface $order): ?array
+    private function configuredDays(int $storeId): ?int
     {
-        $method = $this->shippingMethod->forOrder($order);
+        $value = $this->scopeConfig->getValue(
+            self::XML_PATH_DAYS,
+            ScopeInterface::SCOPE_STORE,
+            $storeId
+        );
 
-        if ($method === null) {
+        if ($value === null || trim((string) $value) === '') {
             return null;
         }
 
-        return $this->deliveryWindow->get($method['carrier'], $method['method'], $order->getStoreId());
+        $days = (int) $value;
+
+        return $days > 0 ? $days : null;
     }
 
     /**

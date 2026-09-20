@@ -95,6 +95,44 @@
                     <label>Sort Order</label>
                 </field>
             </group>
+
+            <!--
+              ===================================================================
+              ONE FIELD, EVERY ORDER — `مقدر الوصول` ON THE ACCOUNT PAGES
+              ===================================================================
+              Sorted to the top of Delivery Methods (sortOrder 5) because it is
+              not a carrier and should not be hunted for among them. It is under
+              this section because this section is where a merchant looks for a
+              delivery promise; Magento\Shipping\Model\Config ignores a group
+              with no `model` node, so nothing tries to instantiate it as a
+              carrier.
+
+              It is DELIBERATELY NOT per shipping method. The delivery windows on
+              each carrier's own group are what the CHECKOUT row prints
+              (`شحن عادي ٥-٧ أيام عمل`) — a comparison a shopper makes before
+              choosing. This is what the PLACED ORDER says, it is one number, and
+              the merchant changes it in one place.
+            -->
+            <group id="spartrak_estimated_arrival" translate="label comment" type="text" sortOrder="5" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Estimated Arrival</label>
+                <comment><![CDATA[
+                    The <strong>مقدر الوصول</strong> date shown on the customer's order
+                    page and on their order cards in My Account.
+                ]]></comment>
+
+                <field id="days" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Estimated Arrival (working days)</label>
+                    <validate>validate-digits</validate>
+                    <comment><![CDATA[
+                        How many <strong>working</strong> days after an order is placed
+                        the customer should expect it. The date is counted forward from
+                        the order date, skipping the weekend set under
+                        <strong>General &gt; Locale Options &gt; Weekend</strong>.<br/><br/>
+                        Applies to <strong>every order</strong>, whatever it was shipped or
+                        collected with. <strong>Leave it empty to show no date at all.</strong>
+                    ]]></comment>
+                </field>
+            </group>
         </section>
     </system>
 </config>

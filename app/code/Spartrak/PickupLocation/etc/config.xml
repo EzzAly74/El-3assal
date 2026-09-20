@@ -28,12 +28,15 @@
                 <price>0.00</price>
                 <!--
                   ===========================================================
-                  WHEN IT IS THERE TO COLLECT — `مقدر الوصول` ON THE ORDER PAGE
+                  WHEN IT IS THERE TO COLLECT — THE CHECKOUT ROW'S WINDOW
                   ===========================================================
                   Working days, read through Spartrak\Shipping's DeliveryWindow
-                  under the naming rule `carriers/<carrier>/<method>_days_*`.
-                  The order page prints the MAXIMUM as a date, skipping the
-                  store's configured weekend.
+                  under the naming rule `carriers/<carrier>/<method>_days_*`,
+                  and printed on this method's row at checkout.
+
+                  NOT the `مقدر الوصول` date on a placed order — that is one
+                  figure for every order, at Delivery Methods > Estimated
+                  Arrival.
 
                   THE FIGURE IS THE COURIER TIER'S, AND IT IS A PLACEHOLDER THE
                   MERCHANT MUST CONFIRM. Figma states a window for the two

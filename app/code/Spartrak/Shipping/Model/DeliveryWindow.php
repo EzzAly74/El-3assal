@@ -47,15 +47,28 @@ class DeliveryWindow
      *   carriers/spartrak_branch/branch_days_min|max   استلام من الفرع
      *   carriers/spartrak_depot/depot_days_min|max     استلام من الموقف
      *
-     * REPORTED DEFECT: `مقدر الوصول` was missing from every collection order —
-     * the account page simply omitted the line, because EstimatedArrival had no
-     * way to ask a question this class could not express. The pickup fields are
-     * declared by Spartrak_PickupLocation's own system.xml, next to that
-     * carrier's price and title, which is where a merchant looks for them.
+     * The pickup fields are declared by Spartrak_PickupLocation's own
+     * system.xml, next to that carrier's price and title, which is where a
+     * merchant looks for them.
      *
      * Still one shape and one naming rule, stated here and nowhere else — so a
      * carrier opts in by declaring two integers under its own group, and
      * nothing has to be told about it.
+     *
+     * ===========================================================================
+     * THIS IS THE CHECKOUT ROW'S WINDOW, NOT THE ORDER'S ARRIVAL DATE
+     * ===========================================================================
+     * Its one consumer is Plugin\AddDeliveryWindow, which publishes it to the
+     * shipping step so each method's card can print `٥-٧ أيام عمل`. It is
+     * what a shopper COMPARES BEFORE CHOOSING, so it necessarily differs per
+     * method — express would be pointless otherwise.
+     *
+     * Model\EstimatedArrival used to read it too, and no longer does. The
+     * `مقدر الوصول` date on a PLACED order is one figure for every
+     * order, set once at Delivery Methods > Estimated Arrival. Deriving it from
+     * here meant the order page silently printed nothing for any method whose
+     * two fields nobody had filled, and tied a promise on the order page to a
+     * label on the checkout row.
      */
     private const PATH = 'carriers/%s/%s_days_%s';
 

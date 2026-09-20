@@ -40,6 +40,24 @@
         </general>
 
         <carriers>
+            <!--
+              THE ESTIMATED ARRIVAL EVERY ORDER IS SHOWN.
+
+              Seven working days, which is the far end of the `شحن عادي` window
+              Figma states (551:9705) and therefore the most defensible starting
+              point available — it is NOT a measurement, and the merchant is the
+              only one who knows the real figure.
+
+              Set it at Stores > Configuration > Sales > Delivery Methods >
+              Estimated Arrival, or clear the field to show no date at all.
+
+              A DEFAULT, not a lock. Everything in this file is.
+            -->
+            <spartrak_estimated_arrival>
+                <days>7</days>
+            </spartrak_estimated_arrival>
+
+
             <spartrak>
                 <active>1</active>
                 <model>Spartrak\Shipping\Model\Carrier\Spartrak</model>
