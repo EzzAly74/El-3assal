@@ -21,13 +21,15 @@ use Spartrak\Catalog\Model\BrandModel\OptionLabels;
  * belong to its brand.
  *
  * ===========================================================================
- * MANY MODELS, ONE BRAND, ONE RULE PER MODEL
+ * MANY MODELS, MANY BRANDS, ONE RULE PER MODEL
  * ===========================================================================
- * `model` is a multiselect (Setup\Patch\Data\AllowManyModelsPerProduct)
- * because one part fits several machines. The relation is unchanged by that:
- * each chosen model must be linked to the chosen brand, or be linked to no
- * brand at all. A product is legal when every one of its models is — so the
- * refusal NAMES the ones that are not, and says which brands each belongs to.
+ * Both `brand` and `model` are multiselects (Setup\Patch\Data\
+ * AllowManyModelsPerProduct, AllowManyBrandsPerProduct) because one part fits
+ * several machines, sometimes across several makes. The relation is unchanged
+ * by that: each chosen model must be linked to AT LEAST ONE of the chosen
+ * brands, or be linked to no brand at all. A product is legal when every one
+ * of its models is — so the refusal NAMES the ones that are not, and says
+ * which brands each belongs to.
  *
  * Registered for the adminhtml area only (etc/adminhtml/events.xml), and it
  * only looks at a product whose brand or model list is being set or changed,
@@ -58,9 +60,9 @@ class ValidateBrandModelPair implements ObserverInterface
             return;
         }
 
-        $brandId = (int) $product->getData(OptionLabels::BRAND);
+        $brandIds = ModelValues::toIds($product->getData(OptionLabels::BRAND));
         $modelIds = ModelValues::toIds($product->getData(OptionLabels::MODEL));
-        $rejected = $this->links->rejectedModels($brandId, $modelIds);
+        $rejected = $this->links->rejectedModels($brandIds, $modelIds);
 
         if ($rejected === []) {
             return;
@@ -68,6 +70,10 @@ class ValidateBrandModelPair implements ObserverInterface
 
         $brands = $this->optionLabels->adminLabels(OptionLabels::BRAND);
         $models = $this->optionLabels->adminLabels(OptionLabels::MODEL);
+        $chosen = implode(', ', array_map(
+            static fn (int $id): string => $brands[$id] ?? (string) $id,
+            $brandIds
+        ));
 
         /*
          * ONE MESSAGE, EVERY OFFENDING MODEL, each with the brands it does
@@ -92,9 +98,9 @@ class ValidateBrandModelPair implements ObserverInterface
         );
 
         throw new LocalizedException(__(
-            'These models do not belong to the brand "%1": %2. Choose a different brand or remove them, '
-            . 'or link them in Catalog > Inventory > Brands & Models.',
-            $brands[$brandId] ?? (string) $brandId,
+            'These models do not belong to any of this product\'s brands (%1): %2. Add the right brand '
+            . 'or remove them, or link them in Catalog > Inventory > Brands & Models.',
+            $chosen,
             implode((string) __('; '), $details)
         ));
     }
@@ -105,10 +111,12 @@ class ValidateBrandModelPair implements ObserverInterface
      * A new product always is — it has no stored pair to leave alone. An
      * existing one is checked only when the brand or the MODEL SET changes.
      *
-     * The model half cannot use `dataHasChangedFor()`: that compares the
-     * stored string "12,13" with the form's posted array ['12','13'] and
-     * answers "changed" every time, which would apply the rule to every
-     * product update and report an old mismatch on a row nobody touched. See
+     * NEITHER half can use `dataHasChangedFor()`: it compares the stored
+     * string "12,13" with the form's posted array ['12','13'] and answers
+     * "changed" every time, which would apply the rule to every product update
+     * and report an old mismatch on a row nobody touched. That was already
+     * true of `model` and is now true of `brand` as well, which is why the
+     * two are tested the same way. See
      * Model\BrandModel\ModelValues::hasChanged().
      */
     private function isPairBeingSet(Product $product): bool
@@ -117,10 +125,12 @@ class ValidateBrandModelPair implements ObserverInterface
             return true;
         }
 
-        return $product->dataHasChangedFor(OptionLabels::BRAND)
-            || ModelValues::hasChanged(
-                $product->getOrigData(OptionLabels::MODEL),
-                $product->getData(OptionLabels::MODEL)
-            );
+        foreach ([OptionLabels::BRAND, OptionLabels::MODEL] as $code) {
+            if (ModelValues::hasChanged($product->getOrigData($code), $product->getData($code))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

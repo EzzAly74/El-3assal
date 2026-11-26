@@ -91,33 +91,18 @@ class ProductRowValidator implements RowValidatorInterface
             $pairs = [];
 
             foreach ($checked as [$rowNumber, $values, $id]) {
-                $brand = $this->effective($values, OptionLabels::BRAND, $stored[$id] ?? []);
-                $models = $this->effectiveModels($values, $stored[$id] ?? []);
+                $brands = $this->effectiveList($values, OptionLabels::BRAND, $stored[$id] ?? []);
+                $models = $this->effectiveList($values, OptionLabels::MODEL, $stored[$id] ?? []);
 
-                if ($brand === '' || $models === []) {
+                if ($brands === [] || $models === []) {
                     continue;
                 }
 
-                $brandId = $this->optionLabels->find(OptionLabels::BRAND, $brand);
+                $brandIds = $this->resolve(OptionLabels::BRAND, $brands);
+                $modelIds = $this->resolve(OptionLabels::MODEL, $models);
 
-                if ($brandId === null) {
-                    continue;
-                }
-
-                $modelIds = [];
-
-                foreach ($models as $model) {
-                    $modelId = $this->optionLabels->find(OptionLabels::MODEL, $model);
-
-                    if ($modelId !== null) {
-                        // Keyed by id so a cell naming the same model twice
-                        // reports it once, with the label as typed.
-                        $modelIds[$modelId] = $model;
-                    }
-                }
-
-                if ($modelIds !== []) {
-                    $pairs[] = [$rowNumber, $brand, $brandId, $modelIds];
+                if ($brandIds !== [] && $modelIds !== []) {
+                    $pairs[] = [$rowNumber, $brandIds, $modelIds];
                 }
             }
 
@@ -128,7 +113,7 @@ class ProductRowValidator implements RowValidatorInterface
             $everyModelId = [];
 
             foreach ($pairs as $pair) {
-                foreach (array_keys($pair[3]) as $modelId) {
+                foreach (array_keys($pair[2]) as $modelId) {
                     $everyModelId[$modelId] = $modelId;
                 }
             }
@@ -143,12 +128,14 @@ class ProductRowValidator implements RowValidatorInterface
 
         $errors = [];
 
-        foreach ($pairs as [$rowNumber, $brand, $brandId, $modelIds]) {
-            $rejected = $this->links->rejectedModels($brandId, array_keys($modelIds));
+        foreach ($pairs as [$rowNumber, $brandIds, $modelIds]) {
+            $rejected = $this->links->rejectedModels(array_keys($brandIds), array_keys($modelIds));
 
             if ($rejected === []) {
                 continue;
             }
+
+            $chosen = implode(', ', $brandIds);
 
             $details = array_map(
                 function (int $modelId) use ($modelIds, $brandLabels): string {
@@ -163,10 +150,10 @@ class ProductRowValidator implements RowValidatorInterface
             );
 
             $errors[] = (string) __(
-                'Row %1: these models do not belong to the brand "%2": %3. '
-                . 'Correct the brand or the models, or link them in Catalog > Inventory > Brands & Models.',
+                'Row %1: these models do not belong to any of the row\'s brands (%2): %3. '
+                . 'Correct the brands or the models, or link them in Catalog > Inventory > Brands & Models.',
                 $rowNumber,
-                $brand,
+                $chosen,
                 implode((string) __('; '), $details)
             );
         }
@@ -175,10 +162,10 @@ class ProductRowValidator implements RowValidatorInterface
     }
 
     /**
-     * The models the row will END UP with, as labels.
+     * The brands, or the models, the row will END UP with, as labels.
      *
-     * The Model cell is one string holding a list, so the whole cell decides:
-     * a cell with a value replaces the stored list entirely (Magento's import
+     * Both cells are one string holding a list, so the whole cell decides: a
+     * cell with a value replaces the stored list entirely (Magento's import
      * does not merge multiselects), an empty cell keeps it, and
      * __EMPTY__VALUE__ clears it.
      *
@@ -186,9 +173,36 @@ class ProductRowValidator implements RowValidatorInterface
      * @param array<string, string|int|float|null> $stored
      * @return string[]
      */
-    private function effectiveModels(array $values, array $stored): array
+    private function effectiveList(array $values, string $code, array $stored): array
     {
-        return ModelValues::splitLabels($this->effective($values, OptionLabels::MODEL, $stored));
+        return ModelValues::splitLabels($this->effective($values, $code, $stored));
+    }
+
+    /**
+     * Labels to option ids, keyed by id so a cell naming the same option twice
+     * reports it once — with the label AS TYPED, which is what the admin has
+     * to find and correct in their own sheet.
+     *
+     * A label that is not an option at all is skipped: Magento's own import
+     * already refuses the row and names it, and two messages about one typo is
+     * one message too many.
+     *
+     * @param string[] $labels
+     * @return array<int, string> option id => label as typed
+     */
+    private function resolve(string $code, array $labels): array
+    {
+        $ids = [];
+
+        foreach ($labels as $label) {
+            $id = $this->optionLabels->find($code, $label);
+
+            if ($id !== null) {
+                $ids[$id] = $label;
+            }
+        }
+
+        return $ids;
     }
 
     /**

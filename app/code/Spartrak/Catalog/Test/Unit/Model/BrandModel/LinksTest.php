@@ -76,22 +76,55 @@ class LinksTest extends TestCase
             ->willReturn([80 => [1, 2, 3], 1104 => [7]]);
 
         // Asked as Fiat: 80 is hers, 1104 is not, 6C is nobody's.
-        self::assertSame([1104], $this->links->rejectedModels(1, [80, 1104, 6]));
+        self::assertSame([1104], $this->links->rejectedModels([1], [80, 1104, 6]));
+    }
+
+    /**
+     * A part that fits several makes. 1104 is Perkins's alone, so adding
+     * Perkins to the product makes it legal — the rule is AT LEAST ONE of the
+     * product's brands, not all of them.
+     */
+    public function testAModelIsLegalWhenANY_OfTheProductsBrandsOwnsIt(): void
+    {
+        $this->resource->method('getBrandIdsForModels')->willReturn([80 => [1, 2, 3], 1104 => [7]]);
+
+        self::assertSame([], $this->links->rejectedModels([1, 7], [80, 1104]));
+    }
+
+    public function testAModelIsRejectedOnlyWhenNoneOfTheBrandsOwnsIt(): void
+    {
+        $this->resource->method('getBrandIdsForModels')->willReturn([80 => [1, 2, 3], 1104 => [7]]);
+
+        // Fiat and Zetor, neither of which owns 1104.
+        self::assertSame([1104], $this->links->rejectedModels([1, 3], [80, 1104]));
     }
 
     public function testRejectedModelsAcceptsAFullyLinkedList(): void
     {
         $this->resource->method('getBrandIdsForModels')->willReturn([80 => [1, 2], 90 => [1]]);
 
-        self::assertSame([], $this->links->rejectedModels(1, [80, 90]));
+        self::assertSame([], $this->links->rejectedModels([1], [80, 90]));
     }
 
     public function testRejectedModelsHasNoPairToCheckWithoutABrand(): void
     {
         $this->resource->expects(self::never())->method('getBrandIdsForModels');
 
-        self::assertSame([], $this->links->rejectedModels(0, [80, 1104]));
-        self::assertSame([], $this->links->rejectedModels(1, []));
+        self::assertSame([], $this->links->rejectedModels([], [80, 1104]));
+        self::assertSame([], $this->links->rejectedModels([0, -2], [80, 1104]));
+        self::assertSame([], $this->links->rejectedModels([1], []));
+    }
+
+    /**
+     * However many brands are on the product, the models are read once.
+     */
+    public function testTheModelsAreReadInOneQueryWhateverTheBrandCount(): void
+    {
+        $this->resource->expects(self::once())
+            ->method('getBrandIdsForModels')
+            ->willReturn([1104 => [7]]);
+
+        self::assertSame([1104], $this->links->rejectedModels([1, 2, 3, 4], [80, 1104]));
     }
 
     /**
@@ -102,7 +135,7 @@ class LinksTest extends TestCase
     {
         $this->resource->method('getBrandIdsForModels')->willReturn([1104 => [7]]);
 
-        self::assertSame([1104], $this->links->rejectedModels(1, [1104, 1104, 0, -3]));
+        self::assertSame([1104], $this->links->rejectedModels([1], [1104, 1104, 0, -3]));
     }
 
     public function testPreloadingReadsManyModelsInOneQuery(): void

@@ -4,17 +4,34 @@ Catalog extensions for the storefront: specification attributes, item codes,
 search tuning, category hero/promo, brand navigation, SVG swatches — and the
 **brand → model relation** described here.
 
-## One SKU, many models
+## One SKU, many models — and many brands
 
-`model` is a **multiselect** (`Setup\Patch\Data\AllowManyModelsPerProduct`).
+**Both** `model` and `brand` are **multiselects**
+(`Setup\Patch\Data\AllowManyModelsPerProduct`, `AllowManyBrandsPerProduct`).
+
 A spare part is not made for one machine — the same pump fits the 80 and the
-1104 — and the attribute now says so.
+1104 — and on some parts the make is the compatibility statement itself: a
+gasket set fits نصر **and** بركنز, an oil seal fits نيوهولند **and** فيات.
 
-`brand` stays **single-valued**, deliberately: it is a Visual Swatch whose
-per-option logos drive the header pane, the homepage strip and the brand page
-(`ViewModel\BrandNavigation`), and Magento only offers swatches on a
-single-select. Making it a multiselect would take brand artwork away from the
-admin's own screen.
+> **Why multi-brand does not lose information here, and how that was checked.**
+> Making both multi-valued normally does: brands `[A, B]` with models `[X, Y]`
+> claims four combinations when only two may be real, and there is nowhere to
+> say which — the argument for a separate fitment table
+> (`.claude/fitment-implementation-brief.md`). Measured on the supplier
+> catalogue (4,454 items): **1,322** have one brand and one model, **108** one
+> brand and many models, **90** many brands and **no model at all**, and
+> **zero** have many brands *and* many models. The dangerous shape is absent,
+> because every multi-brand part in this catalogue is a gasket, seal or filter
+> with no model to multiply against. Full reasoning:
+> `.claude/multi-brand-implementation-plan.md` §1.
+
+**The brand logos survive the conversion.** Swatch-ness is read from
+`additional_data`, not `frontend_input`, and `AllowManyBrandsPerProduct`
+deliberately never writes that column — so `ViewModel\BrandNavigation` keeps
+resolving images by option id. What is lost is Magento's swatch **upload
+panel**, which it offers for single-selects only; the Brands & Models screen
+has to grow a logo field before a new brand can get one. The patch's header
+cites the exact classes.
 
 What the conversion involves, and why, is in the patch's own header: the
 values move from `catalog_product_entity_int` to `catalog_product_entity_text`
@@ -56,11 +73,16 @@ on delete.
   only be paired with those brands; a model with no links is unconstrained; a
   brand with no links shows, in the finder, every model its products carry. So
   the relation can be loaded gradually without breaking anything.
-- **With many models the rule is applied per model**, unchanged in substance:
-  a product is legal when *every* model it carries belongs to its brand.
-  `rejectedModels()` answers with the ones that do not — one indexed query for
-  the whole list — and both enforcement points name every offender in one
-  message, because correcting a sheet one model per upload is not a workflow.
+- **With many models AND many brands the rule is applied per model**, unchanged
+  in substance: a model is legal when **at least one** of the product's brands
+  is among its own, and a product is legal when every model it carries is.
+  "At least one" rather than "all" is the only reading the catalogue supports
+  — a gasket set for نصر and بركنز carries both, and a model belonging to one
+  of them does not stop belonging because the other is also on the product.
+  `rejectedModels()` answers with the models that fail — one indexed query for
+  the whole list, whatever the number of brands — and both enforcement points
+  name every offender in one message, because correcting a sheet one model per
+  upload is not a workflow.
 
 ### Where it applies
 
@@ -68,7 +90,7 @@ on delete.
 |---|---|
 | Part finder (homepage + category quick search) | Model lists the brand's linked models that have products (Spartrak_Homepage `Model\Cascade\ModelOptions`). |
 | Excel product import | Rows creating a product or changing Brand/Model must pair every model in the cell with one of its brands (`Model\BrandModel\ProductRowValidator`). |
-| Admin product form | The Model picker offers only the brand's models (`Ui\Product\Form\Modifier\ModelsOfBrand`), and the same rule is enforced on save when the brand or the model SET changes (`Observer\ValidateBrandModelPair`, adminhtml only). |
+| Admin product form | The Model picker offers only the models of the brands chosen on the form — the **union**, since any one of them makes a model legal (`Ui\Product\Form\Modifier\ModelsOfBrand`). The same rule is enforced on save when either SET changes (`Observer\ValidateBrandModelPair`, adminhtml only). |
 
 ### The product form's Model picker
 
@@ -97,10 +119,11 @@ Three things about it are deliberate:
   left alone** — no map in the form config and no component to go wrong on a
   store that does not use the relation.
 
-The model set is compared through `Model\BrandModel\ModelValues`, never
+Both sets are compared through `Model\BrandModel\ModelValues`, never
 `Product::dataHasChangedFor()`: core would compare the stored `"12,13"` with
 the form's posted `['12','13']` and call every save a change, which would
-apply the rule to products nobody edited.
+apply the rule to products nobody edited. That was already true of `model` and
+became true of `brand` with the same conversion.
 
 Not enforced: Magento's own System > Data Transfer > Import and mass "Update
 attributes" (no product-save event). Use the Excel import for brand/model data.

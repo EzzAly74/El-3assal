@@ -63,23 +63,38 @@ interface BrandModelLinksInterface
     public function isAllowed(int $brandOptionId, int $modelOptionId): bool;
 
     /**
-     * Of these models, which ones this brand may NOT carry — the many-valued
-     * form of isAllowed(), for the one SKU that fits several models.
+     * Of these models, which ones this product may NOT carry — the
+     * many-valued form of isAllowed(), for the one SKU that fits several
+     * models under several brands.
      *
-     * The rule is applied PER MODEL and it is unchanged: a model linked to
-     * brands may only travel with one of them, a model linked to none is
-     * unconstrained. A product's model list is legal when every entry in it
-     * is, so this answers with the entries that are not — the callers name
-     * them, and a message that names the offending model is the difference
-     * between a rule somebody can satisfy and one they have to guess at.
+     * ===========================================================================
+     * THE RULE, UNCHANGED IN SUBSTANCE: AT LEAST ONE
+     * ===========================================================================
+     * A model linked to brands may only travel with one of them. A product
+     * carries several brands, so a model is legal when ANY of the product's
+     * brands is among that model's — and rejected only when the model is
+     * linked and NONE of them is. A model linked to no brand stays
+     * unconstrained, which is what lets the relation be filled in gradually.
+     *
+     * "At least one" rather than "all" is deliberate and is the only reading
+     * the catalogue supports: a gasket set for نصر and بركنز carries both
+     * brands, and a model belonging to one of them does not stop belonging
+     * because the other is also on the product.
+     *
+     * A product's model list is legal when every entry in it is, so this
+     * answers with the entries that are not — the callers name them, and a
+     * message that names the offending model is the difference between a rule
+     * somebody can satisfy and one they have to guess at.
      *
      * Returned in the order they were given, so an admin reading the error
-     * sees them in the order they chose them. One query for the whole list.
+     * sees them in the order they chose them. One query for the whole list,
+     * whatever the number of brands.
      *
+     * @param int[] $brandOptionIds the product's brands; [] is "no brand", which constrains nothing
      * @param int[] $modelOptionIds
-     * @return int[] the subset this brand is not linked to
+     * @return int[] the subset none of these brands is linked to
      */
-    public function rejectedModels(int $brandOptionId, array $modelOptionIds): array;
+    public function rejectedModels(array $brandOptionIds, array $modelOptionIds): array;
 
     /**
      * Every link, as brand option id => model option ids.

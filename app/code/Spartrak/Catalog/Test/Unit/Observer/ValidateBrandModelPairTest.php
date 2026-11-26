@@ -43,12 +43,14 @@ class ValidateBrandModelPairTest extends TestCase
         $this->links->method('getBrandIds')
             ->willReturnCallback(static fn (int $model): array => $brandsByModel[$model] ?? []);
         $this->links->method('rejectedModels')->willReturnCallback(
-            static fn (int $brand, array $models): array => array_values(array_filter(
+            static fn (array $chosen, array $models): array => array_values(array_filter(
                 $models,
-                static function (int $model) use ($brand, $brandsByModel): bool {
+                static function (int $model) use ($chosen, $brandsByModel): bool {
                     $brands = $brandsByModel[$model] ?? [];
 
-                    return $brands !== [] && !in_array($brand, $brands, true);
+                    // Rejected only when the model is linked and NONE of the
+                    // product's brands is among its own.
+                    return $brands !== [] && array_intersect($chosen, $brands) === [];
                 }
             ))
         );
@@ -64,7 +66,7 @@ class ValidateBrandModelPairTest extends TestCase
 
     public function testANewProductWhoseModelsAllBelongToItsBrandIsSaved(): void
     {
-        $this->observer->execute($this->event($this->product(null, self::FIAT, ['51'])));
+        $this->observer->execute($this->event($this->product(null, [(string) self::FIAT], ['51'])));
 
         $this->addToAssertionCount(1);
     }
@@ -74,9 +76,53 @@ class ValidateBrandModelPairTest extends TestCase
      */
     public function testSeveralModelsOfTheSameBrandAreAccepted(): void
     {
-        $this->observer->execute($this->event($this->product(null, self::PERKINS, ['50'])));
+        $this->observer->execute($this->event($this->product(null, [(string) self::PERKINS], ['50'])));
 
         $this->addToAssertionCount(1);
+    }
+
+    /**
+     * The business case for a multi-brand product: a part that fits a Fiat
+     * machine and a Perkins engine. Each model belongs to one of the two, and
+     * the rule is AT LEAST ONE — so the pair is legal.
+     */
+    public function testAModelIsAcceptedWhenANY_OfTheProductsBrandsOwnsIt(): void
+    {
+        $this->observer->execute($this->event(
+            $this->product(null, [(string) self::FIAT, (string) self::PERKINS], ['51', '50'])
+        ));
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function testAModelNoneOfTheBrandsOwnsIsStillRefused(): void
+    {
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessageMatches('/1104/');
+
+        // Fiat owns 80; nobody here owns 1104.
+        $this->observer->execute($this->event(
+            $this->product(null, [(string) self::FIAT], ['51', '50'])
+        ));
+    }
+
+    /**
+     * Adding a brand is an edit to the pair and must be re-checked, exactly
+     * as adding a model is.
+     */
+    public function testAddingABrandToAnExistingProductIsAChange(): void
+    {
+        $this->links->expects(self::once())->method('rejectedModels')->willReturn([]);
+
+        $product = $this->product(
+            7,
+            [(string) self::FIAT, (string) self::PERKINS],
+            ['51'],
+            (string) self::FIAT,
+            '51'
+        );
+
+        $this->observer->execute($this->event($product));
     }
 
     public function testAModelFromAnotherBrandIsRefusedAndNamed(): void
@@ -84,7 +130,7 @@ class ValidateBrandModelPairTest extends TestCase
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessageMatches('/1104/');
 
-        $this->observer->execute($this->event($this->product(null, self::FIAT, ['51', '50'])));
+        $this->observer->execute($this->event($this->product(null, [(string) self::FIAT], ['51', '50'])));
     }
 
     /**
@@ -93,7 +139,7 @@ class ValidateBrandModelPairTest extends TestCase
      */
     public function testAnUnlinkedModelIsAccepted(): void
     {
-        $this->observer->execute($this->event($this->product(null, self::FIAT, ['999'])));
+        $this->observer->execute($this->event($this->product(null, [(string) self::FIAT], ['999'])));
 
         $this->addToAssertionCount(1);
     }
@@ -108,7 +154,7 @@ class ValidateBrandModelPairTest extends TestCase
     {
         $this->links->expects(self::never())->method('rejectedModels');
 
-        $product = $this->product(7, self::FIAT, ['51'], '51');
+        $product = $this->product(7, [(string) self::FIAT], ['51'], (string) self::FIAT, '51');
         $product->method('dataHasChangedFor')->willReturn(false);
 
         $this->observer->execute($this->event($product));
@@ -118,7 +164,7 @@ class ValidateBrandModelPairTest extends TestCase
     {
         $this->expectException(LocalizedException::class);
 
-        $product = $this->product(7, self::FIAT, ['51', '50'], '51');
+        $product = $this->product(7, [(string) self::FIAT], ['51', '50'], (string) self::FIAT, '51');
         $product->method('dataHasChangedFor')->willReturn(false);
 
         $this->observer->execute($this->event($product));
@@ -132,17 +178,27 @@ class ValidateBrandModelPairTest extends TestCase
     }
 
     /**
+     * @param string[] $brandIds as the admin form posts them — brand is a
+     *                 multiselect too since AllowManyBrandsPerProduct
      * @param string[] $modelIds as the admin form posts them
      */
-    private function product(?int $id, int $brandId, array $modelIds, ?string $storedModels = null): Product&MockObject
-    {
+    private function product(
+        ?int $id,
+        array $brandIds,
+        array $modelIds,
+        ?string $storedBrands = null,
+        ?string $storedModels = null
+    ): Product&MockObject {
         $product = $this->createMock(Product::class);
         $product->method('getId')->willReturn($id);
         $product->method('getData')->willReturnMap([
-            ['brand', null, $brandId],
+            ['brand', null, $brandIds],
             ['model', null, $modelIds],
         ]);
-        $product->method('getOrigData')->willReturnMap([['model', $storedModels]]);
+        $product->method('getOrigData')->willReturnMap([
+            ['brand', $storedBrands],
+            ['model', $storedModels],
+        ]);
 
         return $product;
     }

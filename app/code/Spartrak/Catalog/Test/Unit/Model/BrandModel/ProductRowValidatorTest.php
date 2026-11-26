@@ -50,12 +50,12 @@ class ProductRowValidatorTest extends TestCase
         $this->links->method('getBrandIds')
             ->willReturnCallback(static fn (int $model): array => $brandsByModel[$model] ?? []);
         $this->links->method('rejectedModels')->willReturnCallback(
-            static fn (int $brand, array $models): array => array_values(array_filter(
+            static fn (array $chosen, array $models): array => array_values(array_filter(
                 $models,
-                static function (int $model) use ($brand, $brandsByModel): bool {
+                static function (int $model) use ($chosen, $brandsByModel): bool {
                     $brands = $brandsByModel[$model] ?? [];
 
-                    return $brands !== [] && !in_array($brand, $brands, true);
+                    return $brands !== [] && array_intersect($chosen, $brands) === [];
                 }
             ))
         );
@@ -69,7 +69,7 @@ class ProductRowValidatorTest extends TestCase
 
         $columnSet = $this->createMock(ColumnSet::class);
         $columnSet->method('forImport')->willReturn([
-            'brand' => ['code' => 'brand', 'attribute' => 'brand', 'kind' => 'select', 'label' => 'Brand'],
+            'brand' => ['code' => 'brand', 'attribute' => 'brand', 'kind' => 'multiselect', 'label' => 'Brand'],
             'model' => ['code' => 'model', 'attribute' => 'model', 'kind' => 'multiselect', 'label' => 'Model'],
         ]);
 
@@ -110,6 +110,44 @@ class ProductRowValidatorTest extends TestCase
             [[]],
             []
         ));
+    }
+
+    /**
+     * The Brand cell holds a list too since AllowManyBrandsPerProduct — a
+     * gasket set for نصر and بركنز. A model owned by either one is legal.
+     */
+    public function testAModelOwnedByANY_OfTheRowsBrandsPasses(): void
+    {
+        self::assertSame([], $this->validator->validate(
+            [[4, ['sku' => 'NEW-1', 'brand' => 'فيات,بركنز', 'model' => '80,1104']]],
+            [[]],
+            []
+        ));
+    }
+
+    public function testAModelNoneOfTheRowsBrandsOwnsIsRefused(): void
+    {
+        $errors = $this->validator->validate(
+            [[4, ['sku' => 'NEW-1', 'brand' => 'فيات, بركنز', 'model' => '80,1104,999']]],
+            [[]],
+            []
+        );
+
+        // 999 resolves to nothing, so Magento's own import reports it — not us.
+        self::assertSame([], $errors);
+    }
+
+    public function testTheErrorNamesEveryBrandOnTheRow(): void
+    {
+        $errors = $this->validator->validate(
+            [[4, ['sku' => 'NEW-1', 'brand' => 'فيات', 'model' => '1104']]],
+            [[]],
+            []
+        );
+
+        self::assertCount(1, $errors);
+        self::assertStringContainsString('فيات', $errors[0]);
+        self::assertStringContainsString('بركنز', $errors[0], 'and the brand 1104 does belong to');
     }
 
     public function testOnlyTheOffendingModelsInACellAreReported(): void

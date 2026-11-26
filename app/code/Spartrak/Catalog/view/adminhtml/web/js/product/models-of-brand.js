@@ -100,25 +100,42 @@ define([
         },
 
         /**
-         * Show the models this brand may carry.
+         * Show the models these brands may carry.
          *
-         * @param {String|Number|null} brandId
+         * `brand` is a multiselect too since
+         * Setup\Patch\Data\AllowManyBrandsPerProduct — one part fits several
+         * makes — so this arrives as an array, or as "12,13" from the stored
+         * value, or as a bare id, or as nothing. Every one of those shapes is
+         * real and they all reach here, which is why the parsing is written
+         * out rather than assumed.
+         *
+         * THE UNION, not the intersection: a model belonging to ONE of the
+         * product's brands is legal, exactly as
+         * Api\BrandModelLinksInterface::rejectedModels() has it. Intersecting
+         * would hide every model as soon as a second brand was added.
+         *
+         * @param {String|Number|Array|null} brandValue
          */
-        applyBrand: function (brandId) {
-            var brand = brandId === null || typeof brandId === 'undefined' ? '' : String(brandId),
-                allowed,
+        applyBrand: function (brandValue) {
+            var brands = this.toIds(brandValue),
+                allowed = {},
                 selected;
 
             this.brandApplied = true;
 
-            if (brand === '') {
+            if (brands.length === 0) {
                 // No brand constrains nothing — the interface's own rule.
                 this.setOptions(this.initialOptions);
 
                 return;
             }
 
-            allowed = _.indexBy(_.map(this.brandLinks[brand] || [], String));
+            brands.forEach(function (brand) {
+                (this.brandLinks[brand] || []).forEach(function (modelId) {
+                    allowed[String(modelId)] = true;
+                }, this);
+            }, this);
+
             selected = _.indexBy(_.map(this.value() || [], String));
 
             this.setOptions(_.filter(this.initialOptions, function (option) {
@@ -132,6 +149,34 @@ define([
                     || _.has(allowed, value)
                     || _.has(selected, value);
             }, this));
+        },
+
+        /**
+         * The option ids in whatever shape the Brand field hands over.
+         *
+         * The PHP twin of this is Model\BrandModel\ModelValues::toIds(), and
+         * for the same reason: a multiselect reaches its readers as an array
+         * (the form), as "12,13" (the stored value) or as nothing, and a
+         * reader that assumes one of them is correct until the day it meets
+         * another.
+         *
+         * @param {String|Number|Array|null} value
+         * @returns {Array} ids as strings
+         */
+        toIds: function (value) {
+            var parts;
+
+            if (value === null || typeof value === 'undefined' || value === '') {
+                return [];
+            }
+
+            parts = _.isArray(value) ? value : String(value).split(',');
+
+            return _.filter(_.map(parts, function (part) {
+                return _.isArray(part) || _.isObject(part) ? '' : String(part).trim();
+            }), function (id) {
+                return id !== '' && id !== '0';
+            });
         }
     });
 });

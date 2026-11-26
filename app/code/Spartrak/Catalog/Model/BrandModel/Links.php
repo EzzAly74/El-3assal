@@ -99,14 +99,12 @@ class Links implements BrandModelLinksInterface
     /**
      * @inheritDoc
      */
-    public function rejectedModels(int $brandOptionId, array $modelOptionIds): array
+    public function rejectedModels(array $brandOptionIds, array $modelOptionIds): array
     {
-        $modelOptionIds = array_values(array_unique(array_filter(
-            array_map('intval', $modelOptionIds),
-            static fn (int $id): bool => $id > 0
-        )));
+        $brandOptionIds = self::ids($brandOptionIds);
+        $modelOptionIds = self::ids($modelOptionIds);
 
-        if ($brandOptionId <= 0 || $modelOptionIds === []) {
+        if ($brandOptionIds === [] || $modelOptionIds === []) {
             // No brand is no pair to check, exactly as isAllowed() has it:
             // a product with models and no brand is incomplete, not wrong,
             // and it is Magento's own required-field rule to state.
@@ -120,8 +118,42 @@ class Links implements BrandModelLinksInterface
 
         return array_values(array_filter(
             $modelOptionIds,
-            fn (int $modelId): bool => !$this->isAllowed($brandOptionId, $modelId)
+            fn (int $modelId): bool => !$this->isAllowedForAny($brandOptionIds, $modelId)
         ));
+    }
+
+    /**
+     * Is this model legal beside ANY of these brands?
+     *
+     * The many-brand form of isAllowed(), and it reuses that method's two
+     * rules rather than restating them: an unlinked model is unconstrained,
+     * and a linked one needs one of its own brands present.
+     *
+     * @param int[] $brandOptionIds already cleaned, non-empty
+     */
+    private function isAllowedForAny(array $brandOptionIds, int $modelOptionId): bool
+    {
+        foreach ($brandOptionIds as $brandOptionId) {
+            if ($this->isAllowed($brandOptionId, $modelOptionId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Positive option ids, de-duplicated, order preserved.
+     *
+     * @param mixed[] $ids
+     * @return int[]
+     */
+    private static function ids(array $ids): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map('intval', $ids),
+            static fn (int $id): bool => $id > 0
+        )));
     }
 
     /**
