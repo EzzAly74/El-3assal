@@ -105,8 +105,47 @@ The first is a rule about the operator's network
 > stranger's vehicle. A recorded driver is now always shown, which also covers
 > a listed depot whose operator flag is off but which a dispatcher drove
 > anyway, and one deleted from the network after the order was placed.
-> An **incomplete** row is still no driver: half a card promises a phone
-> number it does not have.
+> **A name and a number** are the test — not `isComplete()`, which is the
+> dispatch gate's five-field rule and would hide the card on a panel that marks
+> From station and the photo optional. Below a name and a number there is no
+> card worth drawing, and the template leaves out the rows that are empty.
+
+### All or nothing, where the fields are optional
+
+Optional was read as *fill in whatever you like*, and it produced the state
+nothing downstream was written for: a driver's name, phone and plate recorded
+with **no origin station**, on a panel that then announced "Ready to dispatch".
+
+So the five fields are a **group**. Leave it entirely empty — there is no
+driver, the parcel waits at the station — or finish it. The half-way state is
+the only one that means nothing, and it is refused:
+
+| | Asterisks | Save button |
+|---|---|---|
+| network requires a driver | always | disabled until all five are filled |
+| otherwise, group untouched | none | enabled (saves the destination alone) |
+| otherwise, group started | on all five | disabled until all five are filled |
+
+`Model\ConsignmentRequirements` owns it (`isStarted()`, `isPartiallyFilled()`,
+and `getFields()` — the form's own input names), so the asterisks, the Save
+button, the panel's checklist and the dispatch gate cannot name different
+fields. The button's initial state is PHP
+(`Block\…\Consignment::isSaveBlocked()`) and
+`view/adminhtml/web/js/order/consignment-fields.js` keeps it true as the
+dispatcher types. **A disabled button is a courtesy**, so
+`Controller\Adminhtml\Consignment\Save` refuses the same state — the same split
+the payment rule already uses for the fieldset.
+
+Two details worth knowing:
+
+- The `required` **attribute** is set only where the network requires a driver.
+  The asterisk follows "required now"; a native `required` would make clearing
+  an optional group back to *no driver* impossible.
+- **The photo does not start the group.** It is the one field the form cannot
+  empty ("leave empty to keep the current photo"), so a stored photograph would
+  hold the group open for ever. The four typed fields decide whether a driver is
+  being recorded; clearing them all drops the stored photograph with them rather
+  than orphaning the file.
 
 `ViewModel\OrderConsignment::isDispatched()` reads
 `DeliveryStatus::isDispatchedStatus()` — every form of station two, not just

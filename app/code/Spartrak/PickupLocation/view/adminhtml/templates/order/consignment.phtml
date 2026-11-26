@@ -40,6 +40,30 @@ $isRedirected = $block->isDestinationRedirected();
 $destinationReason = $block->getDestinationReason();
 $selectedDestinationId = $block->getSelectedDestinationId();
 $requiresDriver = $block->requiresDriver();
+/*
+  ===========================================================================
+  REQUIRED NOW vs REQUIRED ALWAYS — AND THE ASTERISK FOLLOWS THE FIRST
+  ===========================================================================
+  `$requiresDriver` is the NETWORK's rule: these five are mandatory because
+  the parcel travels with a named driver. Where it is false — a depot the
+  customer typed at checkout — the group is optional, but it is ALL OR
+  NOTHING (Model\ConsignmentRequirements::isStarted): leave it empty, or
+  finish it. Starting it is therefore what makes the rest required, and the
+  asterisks have to say so from the first character typed.
+
+  So there are two different marks, and they are deliberately not the same:
+
+    class `_required`   the ASTERISK. Follows "required now", and the script
+                        below re-evaluates it as the dispatcher types.
+    attribute `required` the browser's own block on submitting an empty field.
+                        ONLY where the network requires a driver — because on
+                        an optional panel the dispatcher must stay able to
+                        CLEAR the whole group back to "no driver", and a
+                        native `required` would make that impossible.
+*/
+$driverRequiredNow = $block->isDriverRequiredNow();
+$driverGroupStarted = $block->isDriverGroupStarted();
+$saveBlocked = $block->isSaveBlocked();
 $isCustomDepot = $block->isCustomDepot();
 $allowsTypedDestination = $block->allowsFreeTextDestination();
 $typedDestination = $block->getFreeTextDestination();
@@ -149,6 +173,38 @@ $typedDestination = $block->getFreeTextDestination();
             <?php endif; ?>
 
             <?php /*
+              THE HALF-FILLED GROUP, where the fields are OPTIONAL.
+
+              The band above is about DISPATCH and on this panel it says
+              "ready" — correctly, because no driver is demanded here and the
+              gate will not stop the order. This one is about the FORM: the
+              dispatcher has begun recording a driver and not finished, which
+              is the one state that means nothing to anybody downstream (see
+              Model\ConsignmentRequirements::isStarted). It is reported
+              separately so the two answers cannot be read as contradicting
+              each other.
+            */ ?>
+            <?php if ($isPaymentApproved && !$requiresDriver && $driverGroupStarted && $missing !== []): ?>
+                <div class="message message-warning">
+                    <strong><?= $escaper->escapeHtml(
+                        __('The driver and vehicle are half recorded.')
+                    ) ?></strong>
+                    <?= $escaper->escapeHtml(__('Still needed:')) ?>
+                    <ul>
+                        <?php foreach ($missing as $field): ?>
+                            <li><?= $escaper->escapeHtml($field) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?= $escaper->escapeHtml(
+                        __(
+                            'Finish them, or clear them all if nobody is carrying this order — the customer '
+                            . 'is shown the whole card or none of it.'
+                        )
+                    ) ?>
+                </div>
+            <?php endif; ?>
+
+            <?php /*
               THE DESTINATION IS A DATA FAULT WHEN IT IS ABSENT — AND IT NOW
               HAS SOMEWHERE TO BE FIXED.
 
@@ -193,7 +249,7 @@ $typedDestination = $block->getFreeTextDestination();
                   while payment is pending, and cannot change it.
                 */ ?>
                 <fieldset class="admin__fieldset"<?= $isPaymentApproved ? '' : ' disabled' ?>>
-                    <div class="admin__field<?= $requiresDriver ? ' _required' : '' ?>">
+                    <div class="admin__field<?= $driverRequiredNow ? ' _required' : '' ?>">
                         <label class="admin__field-label" for="spartrak-driver-name">
                             <span><?= $escaper->escapeHtml(__('Driver name')) ?></span>
                         </label>
@@ -207,7 +263,7 @@ $typedDestination = $block->getFreeTextDestination();
                         </div>
                     </div>
 
-                    <div class="admin__field<?= $requiresDriver ? ' _required' : '' ?>">
+                    <div class="admin__field<?= $driverRequiredNow ? ' _required' : '' ?>">
                         <label class="admin__field-label" for="spartrak-driver-phone">
                             <span><?= $escaper->escapeHtml(__('Driver phone')) ?></span>
                         </label>
@@ -226,7 +282,7 @@ $typedDestination = $block->getFreeTextDestination();
                         </div>
                     </div>
 
-                    <div class="admin__field<?= $requiresDriver ? ' _required' : '' ?>">
+                    <div class="admin__field<?= $driverRequiredNow ? ' _required' : '' ?>">
                         <label class="admin__field-label" for="spartrak-plate-number">
                             <span><?= $escaper->escapeHtml(__('Vehicle plate number')) ?></span>
                         </label>
@@ -243,7 +299,7 @@ $typedDestination = $block->getFreeTextDestination();
                         </div>
                     </div>
 
-                    <div class="admin__field<?= $requiresDriver ? ' _required' : '' ?>">
+                    <div class="admin__field<?= $driverRequiredNow ? ' _required' : '' ?>">
                         <label class="admin__field-label" for="spartrak-origin-station">
                             <span><?= $escaper->escapeHtml(__('From station')) ?></span>
                         </label>
@@ -485,7 +541,7 @@ $typedDestination = $block->getFreeTextDestination();
                         </div>
                     </div>
 
-                    <div class="admin__field<?= $photoUrl === null && $requiresDriver ? ' _required' : '' ?>">
+                    <div class="admin__field<?= $photoUrl === null && $driverRequiredNow ? ' _required' : '' ?>">
                         <label class="admin__field-label" for="spartrak-vehicle-photo">
                             <span><?= $escaper->escapeHtml(__('Vehicle photo')) ?></span>
                         </label>
@@ -515,13 +571,64 @@ $typedDestination = $block->getFreeTextDestination();
                 </fieldset>
 
                 <div class="admin__field-complex">
+                    <?php /*
+                      DISABLED UNTIL THE GROUP IS WHOLE — see $driverRequiredNow
+                      at the top for the two states, and the block's
+                      isSaveBlocked() for the rule. The script below re-runs it
+                      on every keystroke so the button follows the form instead
+                      of the page load.
+
+                      A disabled button is a courtesy: anyone can post around
+                      it, so Controller\Adminhtml\Consignment\Save refuses the
+                      same states. This is the same split the payment rule
+                      already uses for the fieldset above.
+                    */ ?>
                     <button type="submit"
                             class="action-default primary"
-                            <?= $isPaymentApproved ? '' : 'disabled' ?>>
+                            data-role="spartrak-consignment-submit"
+                            <?= $saveBlocked ? 'disabled' : '' ?>>
                         <span><?= $escaper->escapeHtml(__('Save driver and vehicle')) ?></span>
                     </button>
+                    <?php if ($isPaymentApproved): ?>
+                        <p class="admin__field-note"
+                           data-role="spartrak-consignment-hint"
+                           <?= $saveBlocked ? '' : 'style="display:none"' ?>>
+                            <?= $escaper->escapeHtml($requiresDriver
+                                ? __('Fill in every field marked * to save.')
+                                : __(
+                                    'Driver and vehicle are optional here — but once you start them, '
+                                    . 'fill in every field marked * to save. Clear them all to record '
+                                    . 'that nobody is carrying this order.'
+                                )) ?>
+                        </p>
+                    <?php endif; ?>
                 </div>
             </form>
+
+            <?php /*
+              ===================================================================
+              THE ASTERISKS AND THE BUTTON, KEPT IN STEP AS THE ADMIN TYPES
+              ===================================================================
+              x-magento-init rather than an inline <script>: the browser does not
+              execute it, so it is not a CSP inline-script violation, and
+              Magento's own loader hands the element and the config to the
+              module. The field list and both rules come from PHP — the same
+              Model\ConsignmentRequirements the checklist above and the dispatch
+              gate read — so the script decides nothing of its own.
+            */ ?>
+            <script type="text/x-magento-init">
+            {
+                ".spartrak-order-consignment form": {
+                    "Spartrak_PickupLocation/js/order/consignment-fields": <?= /* @noEscape */ json_encode([
+                        'fields' => array_keys($block->getDriverFields()),
+                        'photoField' => 'vehicle_photo',
+                        'hasStoredPhoto' => $photoUrl !== null,
+                        'alwaysRequired' => $requiresDriver,
+                        'locked' => !$isPaymentApproved,
+                    ], JSON_THROW_ON_ERROR) ?>
+                }
+            }
+            </script>
         </div>
     </div>
 </section>

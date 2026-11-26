@@ -106,6 +106,32 @@
         </arguments>
     </type>
 
+    <!--
+      ===========================================================================
+      THE PRODUCT FORM'S MODEL PICKER OFFERS THE BRAND'S MODELS, NOT ALL OF THEM
+      ===========================================================================
+      `model` is a multiselect of a few thousand options and only the ones
+      linked to the product's brand may be saved on it
+      (Observer\ValidateBrandModelPair). Letting the admin pick from the whole
+      list and then refusing the save is a rule they meet as a punishment; the
+      modifier narrows the list instead, and the observer stays exactly where it
+      is — a picker is not an enforcement point.
+
+      sortOrder 200: AFTER Magento's own `eav` modifier (10), which is what
+      creates the field this one reconfigures. Before it, there is no `model`
+      node in the meta to find.
+    -->
+    <virtualType name="Magento\Catalog\Ui\DataProvider\Product\Form\Modifier\Pool">
+        <arguments>
+            <argument name="modifiers" xsi:type="array">
+                <item name="spartrak_models_of_brand" xsi:type="array">
+                    <item name="class" xsi:type="string">Spartrak\Catalog\Ui\Product\Form\Modifier\ModelsOfBrand</item>
+                    <item name="sortOrder" xsi:type="number">200</item>
+                </item>
+            </argument>
+        </arguments>
+    </virtualType>
+
     <virtualType name="Magento\Catalog\CategoryImageUpload" type="Magento\Catalog\Model\ImageUploader">
         <arguments>
             <argument name="allowedExtensions" xsi:type="array">

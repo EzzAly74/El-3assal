@@ -68,7 +68,34 @@ on delete.
 |---|---|
 | Part finder (homepage + category quick search) | Model lists the brand's linked models that have products (Spartrak_Homepage `Model\Cascade\ModelOptions`). |
 | Excel product import | Rows creating a product or changing Brand/Model must pair every model in the cell with one of its brands (`Model\BrandModel\ProductRowValidator`). |
-| Admin product form | Same rule on save, when the brand or the model SET changes (`Observer\ValidateBrandModelPair`, adminhtml only). |
+| Admin product form | The Model picker offers only the brand's models (`Ui\Product\Form\Modifier\ModelsOfBrand`), and the same rule is enforced on save when the brand or the model SET changes (`Observer\ValidateBrandModelPair`, adminhtml only). |
+
+### The product form's Model picker
+
+`Ui\Product\Form\Modifier\ModelsOfBrand` swaps the Model field's component for
+`view/adminhtml/web/js/product/models-of-brand.js`, which extends the stock
+multiselect and narrows its options to the brand chosen on the same form —
+re-filtering as the Brand field changes, through an `imports` on
+`${ $.provider }:data.product.brand`.
+
+**It enforces nothing.** The observer still refuses a bad pair on save. This is
+the same rule said earlier, where it costs the admin nothing; a picker is not
+an enforcement point and JavaScript is not a validator.
+
+Three things about it are deliberate:
+
+- **Magento's own `filterBy` cannot express this.** `Magento_Ui/js/form/element/select.js`
+  filters with `item[field] === value` — one option, one scalar — and a model
+  belongs to many brands ("80" is Fiat, Russia and Zetor). An option cannot
+  carry three values in one property.
+- **A model the product already carries is never hidden**, whatever the brand
+  says. Dropping a selected option removes it from the form, and the next save
+  would silently delete a model from the product — on exactly the legacy rows
+  whose pair predates the links. The observer has the same shape: it checks a
+  pair only when somebody changes it.
+- **With no links loaded, or no Brand field on the form, the stock picker is
+  left alone** — no map in the form config and no component to go wrong on a
+  store that does not use the relation.
 
 The model set is compared through `Model\BrandModel\ModelValues`, never
 `Product::dataHasChangedFor()`: core would compare the stored `"12,13"` with

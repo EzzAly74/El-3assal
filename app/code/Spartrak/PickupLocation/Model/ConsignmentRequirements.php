@@ -79,19 +79,29 @@ use Spartrak\PickupLocation\Api\Data\ConsignmentInterface;
 class ConsignmentRequirements
 {
     /**
-     * getter => the label the admin form uses for that field.
+     * getter => [the form input's name, the label the admin form uses].
      *
      * The labels are the form's own, verbatim, so the checklist and the
-     * refusal name fields the dispatcher can actually find on screen.
+     * refusal name fields the dispatcher can actually find on screen. The
+     * input names are here so the TEMPLATE and its script read the same list
+     * too — a sixth field added below reaches the asterisks, the Save button's
+     * enabled state, the checklist and the gate at once, instead of four
+     * places that can drift.
      *
-     * @var array<string, string>
+     * @var array<string, array{0: string, 1: string}>
      */
+    /**
+     * The one field the form cannot clear — see isStarted() for why that
+     * makes it unable to start the group.
+     */
+    public const PHOTO_FIELD = 'vehicle_photo';
+
     private const FIELDS = [
-        'getDriverName' => 'Driver name',
-        'getDriverPhone' => 'Driver phone',
-        'getPlateNumber' => 'Vehicle plate number',
-        'getOriginStation' => 'From station',
-        'getVehiclePhoto' => 'Vehicle photo',
+        'getDriverName' => ['driver_name', 'Driver name'],
+        'getDriverPhone' => ['driver_phone', 'Driver phone'],
+        'getPlateNumber' => ['plate_number', 'Vehicle plate number'],
+        'getOriginStation' => ['origin_station', 'From station'],
+        'getVehiclePhoto' => ['vehicle_photo', 'Vehicle photo'],
     ];
 
     /*
@@ -117,10 +127,8 @@ class ConsignmentRequirements
     {
         $missing = [];
 
-        foreach (self::FIELDS as $getter => $label) {
-            $value = $consignment === null ? '' : (string) $consignment->{$getter}();
-
-            if (trim($value) === '') {
+        foreach (self::FIELDS as $getter => [, $label]) {
+            if ($this->isBlank($consignment, $getter)) {
                 $missing[] = __($label);
             }
         }
@@ -131,6 +139,88 @@ class ConsignmentRequirements
     public function isSatisfied(?ConsignmentInterface $consignment): bool
     {
         return $consignment !== null && $consignment->isComplete();
+    }
+
+    /**
+     * The form's input names with their labels, in the order they appear on
+     * screen — for the template's asterisks and the script that keeps the
+     * Save button in step with them.
+     *
+     * @return array<string, Phrase> input name => label
+     */
+    public function getFields(): array
+    {
+        $fields = [];
+
+        foreach (self::FIELDS as [$input, $label]) {
+            $fields[$input] = __($label);
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Has the dispatcher entered ANY of them?
+     *
+     * ===========================================================================
+     * ALL OR NOTHING, WHERE THE FIELDS ARE OPTIONAL
+     * ===========================================================================
+     * On a `موقف` whose network carries with a driver the five are simply
+     * required and this question does not arise. On the others — a
+     * customer-added depot above all — they are optional, because no record
+     * says a driver goes there and demanding one could strand a parcel at a
+     * station nobody drives to.
+     *
+     * Optional turned out not to mean "fill in whatever you like". The
+     * reported defect: a dispatcher filled the driver's name, phone and plate,
+     * left From station empty, saved, and the panel answered "Ready to
+     * dispatch" — a consignment that is a driver by any reasonable reading,
+     * recorded in a state no screen downstream was written for.
+     *
+     * So the group is all or nothing: leave every field empty (there is no
+     * driver — the parcel waits at the station) or fill every field (there is
+     * one). What is refused is the half-way state, which is the only one that
+     * means nothing.
+     *
+     * ===========================================================================
+     * THE PHOTO DOES NOT START THE GROUP, AND THAT IS NOT AN EXCEPTION
+     * ===========================================================================
+     * It is the one field the form cannot empty: the input says "leave empty
+     * to keep the current photo", so an untouched file control on an order
+     * that already has one is not a statement about anything. If a stored
+     * photo could hold the group open, a dispatcher who recorded a driver by
+     * mistake could never clear it — every text field blank, the group still
+     * "started", and the refusal naming four fields they had just emptied on
+     * purpose.
+     *
+     * So the four TYPED fields decide whether a driver is being recorded, and
+     * the photo is required once one is. Clearing them all is then a real
+     * answer, and Controller\Adminhtml\Consignment\Save drops the stored
+     * photograph with them rather than leaving it orphaned.
+     */
+    public function isStarted(?ConsignmentInterface $consignment): bool
+    {
+        foreach (self::FIELDS as $getter => [$input]) {
+            if ($input !== self::PHOTO_FIELD && !$this->isBlank($consignment, $getter)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Started and not finished — the one state the form refuses to save where
+     * the fields are optional.
+     */
+    public function isPartiallyFilled(?ConsignmentInterface $consignment): bool
+    {
+        return $this->isStarted($consignment) && $this->getMissing($consignment) !== [];
+    }
+
+    private function isBlank(?ConsignmentInterface $consignment, string $getter): bool
+    {
+        return $consignment === null || trim((string) $consignment->{$getter}()) === '';
     }
 
     /**

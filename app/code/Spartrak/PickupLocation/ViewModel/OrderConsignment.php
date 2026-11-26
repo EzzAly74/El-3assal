@@ -78,20 +78,20 @@ class OrderConsignment implements ArgumentInterface
      * themselves (`موقف مخصص`) has no network record to ask — so a dispatcher
      * could fill in the driver, the plate and the photo, save them, and this
      * card still refused to render. A driver that has been recorded is shown.
+     *
+     * TWO CONDITIONS, AND THE SECOND USED TO BE A THIRD. There was an
+     * `isComplete()` here as well, which re-asked the DISPATCH GATE's
+     * five-field question about a card — and on a customer-added depot, where
+     * the panel marks From station and the vehicle photo optional, it hid the
+     * card on a form the dispatcher had filled in as instructed. The policy
+     * owns "is there a driver" (a name and a number); this method owns "have
+     * the goods left", and the template draws whatever else is there.
      */
     public function isVisible(?OrderInterface $order): bool
     {
-        if ($order === null || !$this->policy->carriesWithDriver($order)) {
-            return false;
-        }
-
-        if (!$this->isDispatched($order)) {
-            return false;
-        }
-
-        $consignment = $this->get($order);
-
-        return $consignment !== null && $consignment->isComplete();
+        return $order !== null
+            && $this->policy->carriesWithDriver($order)
+            && $this->isDispatched($order);
     }
 
     public function get(?OrderInterface $order): ?ConsignmentInterface

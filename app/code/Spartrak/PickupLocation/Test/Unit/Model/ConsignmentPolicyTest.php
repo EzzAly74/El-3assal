@@ -110,13 +110,28 @@ class ConsignmentPolicyTest extends TestCase
     public function testACustomDepotWithARecordedDriverCarriesOne(): void
     {
         $this->depotOrder(null);
-        $this->consignments->method('getByOrderId')->willReturn($this->consignment(true));
+        $this->consignments->method('getByOrderId')->willReturn($this->consignment('Ezz aly', '01122334455'));
 
         $policy = $this->policy();
 
         self::assertFalse($policy->requiresConsignment($this->order()), 'nothing may be demanded of it');
         self::assertTrue($policy->carriesWithDriver($this->order()), 'but a driver is recorded');
         self::assertFalse($policy->isSelfCollectDepot($this->order()), 'so it is not a self-collect station');
+    }
+
+    /**
+     * On a customer-added depot the panel marks From station and the vehicle
+     * photo OPTIONAL, so a dispatcher who fills in the name, the number and
+     * the plate has completed the form the screen gave them. Demanding all
+     * five here hid the card on exactly that order.
+     */
+    public function testTheOptionalFieldsAreNotRequiredForACard(): void
+    {
+        $this->depotOrder(null);
+        $this->consignments->method('getByOrderId')
+            ->willReturn($this->consignment('Ezz aly', '01122334455', isComplete: false));
+
+        self::assertTrue($this->policy()->carriesWithDriver($this->order()));
     }
 
     public function testACustomDepotWithNoDriverYetIsStillSelfCollect(): void
@@ -128,19 +143,34 @@ class ConsignmentPolicyTest extends TestCase
     }
 
     /**
-     * A dispatcher who filled two fields and stopped has not dispatched
-     * anything. Half a card is worse than none: the phone number is the only
-     * actionable thing on it.
+     * A number with nobody's name attached asks the customer to ring a
+     * stranger they cannot ask for, and a name with no number is not a card
+     * at all — the phone is the only actionable item on it (§5).
+     *
+     * @dataProvider notADriver
      */
-    public function testAHalfFilledRecordIsNotADriver(): void
+    public function testBelowANameAndANumberThereIsNoCard(string $name, string $phone): void
     {
         $this->depotOrder(null);
-        $this->consignments->method('getByOrderId')->willReturn($this->consignment(false));
+        $this->consignments->method('getByOrderId')->willReturn($this->consignment($name, $phone));
 
         $policy = $this->policy();
 
         self::assertFalse($policy->carriesWithDriver($this->order()));
         self::assertTrue($policy->isSelfCollectDepot($this->order()));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function notADriver(): array
+    {
+        return [
+            'nothing at all' => ['', ''],
+            'a name with no number' => ['Ezz aly', ''],
+            'a number with no name' => ['', '01122334455'],
+            'whitespace' => ['  ', '  '],
+        ];
     }
 
     /**
@@ -152,7 +182,7 @@ class ConsignmentPolicyTest extends TestCase
         $this->consignments->expects(self::once())
             ->method('getByOrderId')
             ->with(self::ORDER_ID)
-            ->willReturn($this->consignment(true));
+            ->willReturn($this->consignment('Ezz aly', '01122334455'));
 
         $policy = $this->policy();
         $order = $this->order();
@@ -181,10 +211,17 @@ class ConsignmentPolicyTest extends TestCase
         $this->destination->method('getLocationId')->willReturn($destinationId);
     }
 
-    private function consignment(bool $complete): ConsignmentInterface&MockObject
-    {
+    private function consignment(
+        string $driverName,
+        string $driverPhone,
+        bool $isComplete = true
+    ): ConsignmentInterface&MockObject {
         $consignment = $this->createMock(ConsignmentInterface::class);
-        $consignment->method('isComplete')->willReturn($complete);
+        $consignment->method('getDriverName')->willReturn($driverName);
+        $consignment->method('getDriverPhone')->willReturn($driverPhone);
+        // Present so a test can state that the five-field gate is NOT what
+        // this class reads; nothing here should call it.
+        $consignment->method('isComplete')->willReturn($isComplete);
 
         return $consignment;
     }

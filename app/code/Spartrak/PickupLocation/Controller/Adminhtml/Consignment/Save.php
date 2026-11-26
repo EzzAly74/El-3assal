@@ -22,6 +22,7 @@ use Spartrak\PickupLocation\Api\Data\ConsignmentInterface;
 use Spartrak\PickupLocation\Api\Data\ConsignmentInterfaceFactory;
 use Spartrak\PickupLocation\Model\ConsignmentAudit;
 use Spartrak\PickupLocation\Model\ConsignmentPolicy;
+use Spartrak\PickupLocation\Model\ConsignmentRequirements;
 use Spartrak\PickupLocation\Model\CustomDepot;
 use Spartrak\PickupLocation\Model\LocationCatalog;
 use Spartrak\PickupLocation\Model\OrderPickupSnapshot;
@@ -104,7 +105,8 @@ class Save extends Action implements HttpPostActionInterface
         private readonly ConsignmentAudit $audit,
         private readonly LoggerInterface $logger,
         private readonly ConsignmentPolicy $policy,
-        private readonly CustomDepot $customDepot
+        private readonly CustomDepot $customDepot,
+        private readonly ConsignmentRequirements $requirements
     ) {
         parent::__construct($context);
     }
@@ -193,11 +195,62 @@ class Save extends Action implements HttpPostActionInterface
                 throw new LocalizedException(__('Please attach a photo of the vehicle.'));
             }
 
+            /**
+             * ===========================================================
+             * ALL OR NOTHING, WHERE THE FIELDS ARE OPTIONAL
+             * ===========================================================
+             * Optional was read as "fill in whatever you like", and the
+             * reported defect is what that produced: a driver's name, phone
+             * and plate recorded with no origin station, on a panel that then
+             * announced "Ready to dispatch". Half a driver is the one state
+             * that means nothing — the customer is shown the whole card or
+             * none of it.
+             *
+             * So an untouched group saves (there is no driver; the parcel
+             * waits at the station) and a complete one saves. In between is
+             * refused, NAMING the fields, exactly as the always-required case
+             * above refuses one field at a time.
+             *
+             * The panel disables its Save button in this state and the script
+             * keeps that current as the dispatcher types — and a disabled
+             * button is a courtesy anyone can post around, which is why the
+             * rule is here too. Model\ConsignmentRequirements is the single
+             * definition both read.
+             */
+            /*
+             * THE DRIVER WAS CLEARED, SO THE PHOTOGRAPH GOES WITH HIM.
+             *
+             * The file input cannot empty itself — "leave empty to keep the
+             * current photo" — so a stored photograph would otherwise outlive
+             * the driver it was taken for: an orphan file, and a consignment
+             * row that `isStarted()` has to pretend not to see. Emptying every
+             * typed field is the dispatcher saying there is no driver, and
+             * this is the rest of that sentence.
+             */
+            $driverCleared = $photo === null
+                && $previousPhoto !== ''
+                && !$this->requirements->isStarted($consignment);
+
+            if ($driverCleared) {
+                $consignment->setVehiclePhoto('');
+            }
+
+            if (!$requiresDriver && $this->requirements->isPartiallyFilled($consignment)) {
+                throw new LocalizedException(__(
+                    'Finish the driver and vehicle details, or clear them all. Still needed: %1.',
+                    $this->requirements->getMissingAsText($consignment)
+                ));
+            }
+
             $this->consignments->save($consignment);
 
-            if ($photo !== null && $previousPhoto !== '' && $previousPhoto !== $consignment->getVehiclePhoto()) {
-                // Only after the row points at the new file, so a failed save
-                // never leaves the order with a path to a deleted image.
+            if (($photo !== null || $driverCleared)
+                && $previousPhoto !== ''
+                && $previousPhoto !== $consignment->getVehiclePhoto()
+            ) {
+                // Only after the row points at the new file (or at nothing),
+                // so a failed save never leaves the order with a path to a
+                // deleted image.
                 $this->photoStorage->deleteQuietly($previousPhoto);
             }
 

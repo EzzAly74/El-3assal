@@ -140,15 +140,32 @@ class ConsignmentPolicy
      *
      * The network's rule OR a driver somebody actually recorded. The second
      * arm is what makes a customer-added depot work: it has no depot record to
-     * ask, so the only honest evidence is the consignment itself — and a
-     * complete one means a real person, a real phone number and a real vehicle
-     * were written down by a dispatcher looking at the order.
+     * ask, so the only honest evidence is the consignment itself — a real
+     * person and a real phone number written down by a dispatcher looking at
+     * the order.
      *
-     * INCOMPLETE IS NOT ENOUGH. A half-filled row is a dispatcher who started
-     * and stopped; promising a driver card off it would print a blank phone
-     * number on the one screen whose whole purpose is that number. The same
-     * `isComplete()` the gate and the panel's checklist read
-     * (Model\ConsignmentRequirements), so the three cannot disagree.
+     * ===========================================================================
+     * WHY NOT `isComplete()` — THE FIVE-FIELD TEST IS THE GATE'S, NOT THIS ONE'S
+     * ===========================================================================
+     * This asked `isComplete()` first, and that was the same mistake one level
+     * down. `isComplete()` demands all five fields because
+     * Model\ConsignmentRequirements says a DRIVER NETWORK's dispatch may not
+     * proceed without them. On a customer-added depot the panel itself offers
+     * those fields as OPTIONAL — `requiresDriver()` is false, so the From
+     * station and the vehicle photo are not asked for — and a dispatcher who
+     * fills in the name, the number and the plate and leaves the rest has done
+     * exactly what the screen told them to.
+     *
+     * Requiring five fields there meant the card stayed hidden on a form the
+     * admin had completed, which is the original defect wearing a different
+     * hat: a rule about what is REQUIRED deciding what is TRUE.
+     *
+     * NAME AND PHONE, BOTH. §5 puts the phone first because it is the only
+     * actionable item on the card — but a number with nobody's name attached
+     * asks the customer to ring a stranger they cannot ask for. Below that
+     * there is no card worth drawing, and `isSelfCollectDepot()` is the honest
+     * answer. Everything else the dispatcher filled in is shown if it is there
+     * and left out if it is not; the template draws no blank rows.
      *
      * Memoised per order: the order page asks this four times in one render.
      * The repository caches the row itself, including "asked, and there is
@@ -169,7 +186,10 @@ class ConsignmentPolicy
     }
 
     /**
-     * Is there a COMPLETE driver and vehicle record on this order?
+     * Is there a driver the customer can actually ring on this order?
+     *
+     * A name and a number. See carriesWithDriver() for why this is NOT
+     * `isComplete()`.
      *
      * @param OrderInterface $order a depot order; callers test the channel first
      */
@@ -189,7 +209,9 @@ class ConsignmentPolicy
 
         $consignment = $this->consignments->getByOrderId($orderId);
 
-        return $this->recorded[$orderId] = $consignment !== null && $consignment->isComplete();
+        return $this->recorded[$orderId] = $consignment !== null
+            && trim($consignment->getDriverName()) !== ''
+            && trim($consignment->getDriverPhone()) !== '';
     }
 
     /**

@@ -172,14 +172,34 @@ $isPickup = $orderView->isPickup($order);
                             ) ?>" dir="ltr"><?= $escaper->escapeHtml($consignment->getDriverPhone()) ?></a>
                         </dd>
                     </div>
-                    <div class="spartrak-consignment__fact">
-                        <dt><?= $escaper->escapeHtml(__('Vehicle plate number')) ?></dt>
-                        <dd><?= $escaper->escapeHtml($consignment->getPlateNumber()) ?></dd>
-                    </div>
-                    <div class="spartrak-consignment__fact">
-                        <dt><?= $escaper->escapeHtml(__('From station')) ?></dt>
-                        <dd><?= $escaper->escapeHtml($consignment->getOriginStation()) ?></dd>
-                    </div>
+                    <!--
+                      ===========================================================
+                      ONLY THE ROWS THAT HAVE SOMETHING IN THEM
+                      ===========================================================
+                      These two printed unconditionally, which was right while
+                      the card only ever appeared on a network that REQUIRES all
+                      five fields. It is not right on a `موقف مخصص`: the
+                      dispatcher's panel marks From station and the vehicle photo
+                      optional there (Block\Adminhtml\Order\View\Consignment::
+                      requiresDriver()), so a perfectly complete form leaves them
+                      empty — and an empty `من الموقف` under a label reads as a
+                      fault in the page rather than as a field nobody needed.
+
+                      The photo below has always been guarded this way. These
+                      now are too.
+                    -->
+                    <?php if (trim($consignment->getPlateNumber()) !== ''): ?>
+                        <div class="spartrak-consignment__fact">
+                            <dt><?= $escaper->escapeHtml(__('Vehicle plate number')) ?></dt>
+                            <dd><?= $escaper->escapeHtml($consignment->getPlateNumber()) ?></dd>
+                        </div>
+                    <?php endif; ?>
+                    <?php if (trim($consignment->getOriginStation()) !== ''): ?>
+                        <div class="spartrak-consignment__fact">
+                            <dt><?= $escaper->escapeHtml(__('From station')) ?></dt>
+                            <dd><?= $escaper->escapeHtml($consignment->getOriginStation()) ?></dd>
+                        </div>
+                    <?php endif; ?>
                     <?php $destination = $consignmentView->getDestinationStation($order); ?>
                     <?php if ($destination !== null): ?>
                         <div class="spartrak-consignment__fact">
@@ -190,11 +210,18 @@ $isPickup = $orderView->isPickup($order);
                 </dl>
             </div>
             <?php if ($vehiclePhotoUrl !== null): ?>
+                <?php
+                // The plate is what makes the alt text useful — "plate " with
+                // nothing after it describes nothing. Without one, the photo
+                // still says what it is.
+                $plate = trim($consignment->getPlateNumber());
+                $photoAlt = $plate !== ''
+                    ? __('The vehicle carrying your order, plate %1', $plate)
+                    : __('The vehicle carrying your order');
+                ?>
                 <img class="spartrak-consignment__photo"
                      src="<?= $escaper->escapeUrl($vehiclePhotoUrl) ?>"
-                     alt="<?= $escaper->escapeHtmlAttr(
-                         __('The vehicle carrying your order, plate %1', $consignment->getPlateNumber())
-                     ) ?>"
+                     alt="<?= $escaper->escapeHtmlAttr($photoAlt) ?>"
                      loading="lazy"
                      decoding="async">
             <?php endif; ?>

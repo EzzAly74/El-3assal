@@ -210,7 +210,72 @@ class Consignment extends AbstractOrder
      */
     public function getMissingFields(): array
     {
-        return $this->requiresDriver() ? $this->requirements->getMissing($this->getConsignment()) : [];
+        return $this->requiresDriver() || $this->isDriverGroupStarted()
+            ? $this->requirements->getMissing($this->getConsignment())
+            : [];
+    }
+
+    /**
+     * Has anybody begun entering the driver and vehicle?
+     *
+     * Only interesting where the fields are OPTIONAL. There, starting the
+     * group is what makes the rest of it required — see
+     * Model\ConsignmentRequirements::isStarted() for the half-filled
+     * consignment this rule exists to refuse.
+     */
+    public function isDriverGroupStarted(): bool
+    {
+        return $this->requirements->isStarted($this->getConsignment());
+    }
+
+    /**
+     * Should the five fields carry an asterisk AS THIS PAGE RENDERS?
+     *
+     * The answer changes while the dispatcher types — on an optional panel the
+     * first character turns the whole group required — so this is only the
+     * INITIAL state. templates/order/consignment.phtml hands the same rule to
+     * its script, which keeps the asterisks and the Save button in step from
+     * there on.
+     */
+    public function isDriverRequiredNow(): bool
+    {
+        return $this->requiresDriver() || $this->isDriverGroupStarted();
+    }
+
+    /**
+     * Is the Save button disabled as this page renders?
+     *
+     * Three reasons, in the order they outrank each other: the money is not
+     * accepted yet (§2 — the fieldset is disabled too), the network requires a
+     * driver and one is not fully recorded, or the group has been started and
+     * not finished.
+     *
+     * A DISABLED BUTTON IS A COURTESY. Controller\Adminhtml\Consignment\Save
+     * refuses the same three states, because anyone can post a form whose
+     * button was disabled — the same reasoning that put the payment rule in
+     * the controller as well as on the fieldset.
+     */
+    public function isSaveBlocked(): bool
+    {
+        if (!$this->isPaymentApproved()) {
+            return true;
+        }
+
+        return $this->requiresDriver()
+            ? !$this->requirements->isSatisfied($this->getConsignment())
+            : $this->requirements->isPartiallyFilled($this->getConsignment());
+    }
+
+    /**
+     * The five fields as input name => label, for the asterisks and the
+     * script — read from Model\ConsignmentRequirements so the form, the
+     * checklist and the dispatch gate cannot name different fields.
+     *
+     * @return array<string, Phrase>
+     */
+    public function getDriverFields(): array
+    {
+        return $this->requirements->getFields();
     }
 
     /**
