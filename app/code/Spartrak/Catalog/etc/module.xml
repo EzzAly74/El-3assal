@@ -5,6 +5,19 @@
             <module name="Magento_Catalog"/>
             <module name="Magento_CatalogSearch"/>
             <!--
+              Magento_Elasticsearch / Magento_OpenSearch: Model\Search\
+              IndexCodesAsWholeTokens implements the former's mapping
+              preprocessor interface and is plugged into the latter's
+              SearchClient (etc/di.xml).
+            -->
+            <module name="Magento_Elasticsearch"/>
+            <module name="Magento_OpenSearch"/>
+            <!--
+              Magento_CatalogUrlRewrite: Setup\Patch\Data\StopSearchingUrlKey
+              depends on that module's UpdateUrlKeySearchable patch.
+            -->
+            <module name="Magento_CatalogUrlRewrite"/>
+            <!--
               Magento_Swatches: ViewModel\BrandNavigation reads the header
               mega-menu's brand logos from the per-option VISUAL SWATCH IMAGES
               an admin uploads against the `brand` attribute, using that
@@ -29,6 +42,13 @@
               module's RequireJS config must merge after the one it extends.
             -->
             <module name="Magento_ProductVideo"/>
+            <!--
+              Spartrak_DataTransfer: the brand/model links are exported and
+              imported with that module's Xlsx Reader/Writer, and
+              Model\BrandModel\ProductRowValidator plugs into its product
+              Importer. That module knows nothing of this one.
+            -->
+            <module name="Spartrak_DataTransfer"/>
             <!--
               ===================================================================
               Spartrak_Homepage IS DELIBERATELY *NOT* SEQUENCED HERE.

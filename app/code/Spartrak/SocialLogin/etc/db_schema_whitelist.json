@@ -1,0 +1,20 @@
+{
+    "spartrak_customer_social_link": {
+        "column": {
+            "link_id": true,
+            "customer_id": true,
+            "provider": true,
+            "subject": true,
+            "email": true,
+            "created_at": true
+        },
+        "index": {
+            "SPARTRAK_CUSTOMER_SOCIAL_LINK_CUSTOMER_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_CUSTOMER_SOCIAL_LINK_PROVIDER_SUBJECT": true,
+            "SPARTRAK_CSTR_SOCIAL_LINK_CSTR_ID_CSTR_ENTT_ENTT_ID": true
+        }
+    }
+}

@@ -9,14 +9,13 @@ namespace Spartrak\PickupLocation\Plugin\Checkout;
 
 use Magento\Checkout\Api\Data\ShippingInformationInterface;
 use Magento\Checkout\Model\ShippingInformationManagement;
-use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Directory\Helper\Data as DirectoryHelper;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Exception\LocalizedException;
-use Magento\Framework\Exception\NoSuchEntityException;
-use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Api\Data\AddressInterface;
 use Magento\Store\Model\ScopeInterface;
+use Spartrak\PickupLocation\Model\CustomDepot;
+use Spartrak\PickupLocation\Model\CustomerContact;
 use Spartrak\PickupLocation\Model\LocationCatalog;
 use Spartrak\PickupLocation\Model\PickupType;
 use Spartrak\PickupLocation\Model\PlaceholderAddress;
@@ -64,19 +63,12 @@ class ApplyPickupLocation
      */
     private const PRESERVED_FIELDS = ['firstname', 'lastname', 'telephone', 'email', 'company'];
 
-    /**
-     * The customer's own phone, which on this storefront is their login
-     * identity rather than an address field — see Spartrak_CustomerAuth's
-     * AddPhoneAttributes patch. Named locally, the way every other consumer of
-     * this attribute in the codebase names it.
-     */
-    private const CUSTOMER_PHONE_ATTRIBUTE = 'phone_number';
-
     public function __construct(
         private readonly LocationCatalog $locationCatalog,
         private readonly ScopeConfigInterface $scopeConfig,
-        private readonly CartRepositoryInterface $cartRepository,
-        private readonly PlaceholderAddress $placeholderAddress
+        private readonly PlaceholderAddress $placeholderAddress,
+        private readonly CustomDepot $customDepot,
+        private readonly CustomerContact $customerContact
     ) {
     }
 
@@ -110,10 +102,26 @@ class ApplyPickupLocation
             return [$cartId, $addressInformation];
         }
 
-        $location = $this->resolveLocation($type, $addressInformation);
+        // A depot the shopper added themselves (Model\CustomDepot) stands in
+        // for a listed one: same location shape, no id to resolve.
+        $custom = $type === PickupType::DEPOT
+            ? $this->customDepot->fromShippingInformation($addressInformation)
+            : null;
+        $location = $custom ?? $this->resolveLocation($type, $addressInformation);
 
-        $this->apply($address, $type, $location);
-        $this->fillContactFromCustomer($address, (int) $cartId);
+        $this->apply($address, $type, $location, $custom !== null);
+        $this->customerContact->fillFromAccount($address, (int) $cartId);
+
+        // A pickup address has no phone field of its own: the number comes
+        // from the account. An account without one (a Google sign-up that
+        // skipped adding it) would otherwise pass this step and fail at
+        // place-order with core's bare `"telephone" is required` — after the
+        // shopper may already have paid by transfer. Said here, plainly.
+        if ($this->isBlank($address->getTelephone())) {
+            throw new LocalizedException(__(
+                'A phone number is needed to collect your order. Add it in your account details, then choose your pickup location again.'
+            ));
+        }
         $this->fillBillingFromPickup($addressInformation, $location, (int) $cartId);
 
         return [$cartId, $addressInformation];
@@ -184,7 +192,7 @@ class ApplyPickupLocation
         }
 
         $this->applyPostalFields($billing, $location);
-        $this->fillContactFromCustomer($billing, $cartId);
+        $this->customerContact->fillFromAccount($billing, $cartId);
     }
 
     /**
@@ -224,14 +232,17 @@ class ApplyPickupLocation
      *
      * @param array<string, mixed> $location
      */
-    private function apply(AddressInterface $address, string $type, array $location): void
+    private function apply(AddressInterface $address, string $type, array $location, bool $isCustom = false): void
     {
         $this->applyPostalFields($address, $location);
 
         $address->setSameAsBilling(0);
 
         $address->setData('spartrak_pickup_type', $type);
-        $address->setData('spartrak_pickup_id', (int) $location['id']);
+        // A shopper-added depot has no record to point at: NULL id, and the
+        // explicit marker instead (see Model\CustomDepot).
+        $address->setData('spartrak_pickup_id', $isCustom ? null : (int) $location['id']);
+        $address->setData(CustomDepot::FLAG, $isCustom ? 1 : 0);
         // Snapshotted for the life of the order - see db_schema.xml.
         $address->setData('spartrak_pickup_name', (string) $location['name']);
         $address->setData('spartrak_pickup_address', (string) $location['address']);
@@ -288,100 +299,6 @@ class ApplyPickupLocation
         $address->setSaveInAddressBook(0);
     }
 
-    /**
-     * Fills the contact half of a pickup address from the signed-in customer.
-     *
-     * ===========================================================================
-     * WHY THIS IS NEEDED, AND WHY IT IS A FALLBACK AND NOT AN OVERWRITE
-     * ===========================================================================
-     * apply() above preserves firstname, lastname, telephone and email off the
-     * incoming address, because a pickup order still needs a person to hand the
-     * parcel to. That works for a shopper who HAS an address: the checkout sent
-     * one of theirs and those fields came with it.
-     *
-     * A shopper with an EMPTY ADDRESS BOOK sends none. Magento builds an empty
-     * quote address for them (Magento_Checkout/js/model/checkout-data-resolver
-     * ::applyShippingAddress, which falls back to new-customer-address carrying
-     * nothing but the store's default country), so every preserved field is
-     * blank — and the branch or depot they picked supplies the geography but not
-     * the person.
-     *
-     * saveAddressInformation() does not notice: it validates only that a country
-     * is set. Place-order does — Magento\Quote\Model\ValidationRules\
-     * ShippingAddressValidationRule runs Quote\Address::validate(), which
-     * requires a first name, a last name and a telephone. So the shopper would
-     * have reached the payment step (the reported expectation) and then been
-     * stopped at the very end with nothing on the pickup screens to explain it.
-     *
-     * The details come from the customer's own account, which is real data they
-     * gave at registration: name from the account, and telephone from
-     * `phone_number` — the attribute that IS their login on this storefront, so
-     * a signed-in shopper always has one. Nothing is fabricated, and nothing is
-     * asked for twice.
-     *
-     * ONLY EMPTY FIELDS ARE FILLED. A shopper who has an address book keeps the
-     * contact details they chose for this order, including a different
-     * telephone; the account is the fallback, never the authority.
-     *
-     * A GUEST gets nothing from this and is unaffected: guest checkout collects
-     * its own name and phone in the address form, and there is no account to
-     * read.
-     */
-    private function fillContactFromCustomer(AddressInterface $address, int $cartId): void
-    {
-        $customer = $this->resolveCustomer($cartId);
-
-        if ($customer === null) {
-            return;
-        }
-
-        if ($this->isBlank($address->getFirstname())) {
-            $address->setFirstname($customer->getFirstname());
-        }
-
-        if ($this->isBlank($address->getLastname())) {
-            $address->setLastname($customer->getLastname());
-        }
-
-        if ($this->isBlank($address->getEmail())) {
-            $address->setEmail($customer->getEmail());
-        }
-
-        if ($this->isBlank($address->getTelephone())) {
-            $phone = $customer->getCustomAttribute(self::CUSTOMER_PHONE_ATTRIBUTE);
-
-            if ($phone !== null && !$this->isBlank((string) $phone->getValue())) {
-                $address->setTelephone((string) $phone->getValue());
-            }
-        }
-    }
-
-    /**
-     * The quote's own customer, or null for a guest.
-     *
-     * Read off the QUOTE rather than the session: this plugin is registered
-     * globally, so it also runs for the REST endpoint, where there is no
-     * frontend session to ask. The repository caches by id, so the load that
-     * saveAddressInformation() is about to do itself is not repeated.
-     */
-    private function resolveCustomer(int $cartId): ?CustomerInterface
-    {
-        try {
-            $quote = $this->cartRepository->getActive($cartId);
-        } catch (NoSuchEntityException) {
-            // The cart is gone or not active. Core's own getActive() is the
-            // very next thing to run and reports it properly; swallowing it
-            // here would only change which message the shopper sees.
-            return null;
-        }
-
-        if (!$quote->getCustomerId()) {
-            return null;
-        }
-
-        return $quote->getCustomer();
-    }
-
     private function isBlank(?string $value): bool
     {
         return trim((string) $value) === '';
@@ -393,6 +310,7 @@ class ApplyPickupLocation
         $address->setData('spartrak_pickup_id', null);
         $address->setData('spartrak_pickup_name', null);
         $address->setData('spartrak_pickup_address', null);
+        $address->setData(CustomDepot::FLAG, 0);
     }
 
     /**

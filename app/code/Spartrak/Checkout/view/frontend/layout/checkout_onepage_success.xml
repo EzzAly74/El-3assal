@@ -7,7 +7,7 @@
   ===========================================================================
   Core sets a "Thank you for your purchase!" page heading above the content and
   puts a Print button beside it. Figma's success frame has neither: the card
-  carries its own heading (`تم الدفع بنجاح!`), and a second one above it would
+  carries its own heading (`تم استلام طلبك!`), and a second one above it would
   say the same thing twice in two different type ramps.
 
   The print button goes with it. Nothing else on this storefront offers to print

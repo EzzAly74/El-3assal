@@ -1,0 +1,92 @@
+<?php
+/**
+ * Catalog > Inventory > Brands & Models.
+ *
+ * Plain admin markup on Magento's own classes (data-grid, admin__fieldset,
+ * action-*): a list of a few dozen brands needs no grid component, and nothing
+ * here needs JavaScript beyond the browser's own file input.
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Spartrak\Catalog\ViewModel\Adminhtml\BrandModelOverview $viewModel
+ */
+
+$viewModel = $block->getData('view_model');
+$brands = $viewModel->getBrands();
+?>
+<section class="admin__page-section">
+    <div class="admin__page-section-title">
+        <strong class="title"><?= $escaper->escapeHtml(__('Excel')) ?></strong>
+    </div>
+    <p>
+        <?= $escaper->escapeHtml(__(
+            'One row per brand and model, with the columns "%1" and "%2" (the options\' admin labels). For every brand the sheet names, its models become exactly the sheet\'s list; brands not in the sheet are left as they are. A model that does not exist yet is added to the Model attribute; a brand must already exist.',
+            $viewModel->getBrandHeader(),
+            $viewModel->getModelHeader()
+        )) ?>
+    </p>
+    <p>
+        <a class="action-secondary" href="<?= $escaper->escapeUrl($viewModel->getExportUrl()) ?>">
+            <?= $escaper->escapeHtml(__('Export to Excel')) ?>
+        </a>
+    </p>
+    <form action="<?= $escaper->escapeUrl($viewModel->getImportUrl()) ?>"
+          method="post"
+          enctype="multipart/form-data"
+          class="admin__fieldset">
+        <input name="form_key" type="hidden" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>">
+        <div class="admin__field">
+            <label class="admin__field-label" for="spartrak-brand-models-file">
+                <span><?= $escaper->escapeHtml(__('Import from Excel (.xlsx)')) ?></span>
+            </label>
+            <div class="admin__field-control">
+                <input id="spartrak-brand-models-file"
+                       name="links_file"
+                       type="file"
+                       accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                       required>
+                <button type="submit" class="action-primary">
+                    <span><?= $escaper->escapeHtml(__('Import')) ?></span>
+                </button>
+            </div>
+        </div>
+    </form>
+</section>
+
+<section class="admin__page-section">
+    <div class="admin__page-section-title">
+        <strong class="title"><?= $escaper->escapeHtml(__('Brands')) ?></strong>
+    </div>
+    <?php if (!$brands): ?>
+        <p><?= $escaper->escapeHtml(__('The Brand attribute has no options yet.')) ?></p>
+    <?php else: ?>
+        <table class="data-grid">
+            <thead>
+                <tr>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Brand')) ?></th>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Models')) ?></th>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Linked')) ?></th>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Action')) ?></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($brands as $brand): ?>
+                    <tr>
+                        <td><?= $escaper->escapeHtml($brand['label']) ?></td>
+                        <td>
+                            <?php if ($brand['models']): ?>
+                                <?= $escaper->escapeHtml(implode(', ', $brand['models'])) ?>
+                            <?php else: ?>
+                                <em><?= $escaper->escapeHtml(__('None — the finder lists every model this brand\'s products carry.')) ?></em>
+                            <?php endif; ?>
+                        </td>
+                        <td><?= (int) count($brand['models']) ?></td>
+                        <td>
+                            <a href="<?= $escaper->escapeUrl($brand['editUrl']) ?>"><?= $escaper->escapeHtml(__('Edit')) ?></a>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    <?php endif; ?>
+</section>

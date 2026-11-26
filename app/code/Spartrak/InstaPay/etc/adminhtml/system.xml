@@ -48,6 +48,51 @@
                     <config_path>payment/spartrak_instapay/merchant_name</config_path>
                 </field>
 
+                <!--
+                  The beneficiary BANK account the transfer lands in, shown on
+                  the transfer page beside the InstaPay number. Optional: a row
+                  left empty is not shown.
+                -->
+                <field id="bank_name" translate="label comment" type="text" sortOrder="42" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Beneficiary bank name</label>
+                    <comment>The bank the transfer is credited to, as the customer should pick it in their app (e.g. بنك مصر). Leave empty to hide.</comment>
+                    <validate>validate-length maximum-length-100</validate>
+                    <config_path>payment/spartrak_instapay/bank_name</config_path>
+                </field>
+
+                <field id="bank_account_number" translate="label comment" type="text" sortOrder="44" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Beneficiary account number</label>
+                    <comment><![CDATA[
+                        <strong>The account number customers transfer to.</strong>
+                        Check it digit by digit — a wrong digit sends real money to a
+                        stranger. Leave empty to hide.
+                    ]]></comment>
+                    <validate>validate-alphanum validate-length maximum-length-34</validate>
+                    <config_path>payment/spartrak_instapay/bank_account_number</config_path>
+                </field>
+
+                <!--
+                  The "how to transfer" illustration the customer opens from
+                  the transfer page (Figma 1544:13079, "اضغط لمشاهده خطوات
+                  التحويل"). Content, so it is uploaded here rather than
+                  shipped in the theme.
+                -->
+                <field id="steps_image" translate="label comment" type="image" sortOrder="46" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Transfer steps illustration</label>
+                    <comment>JPG, JPEG, GIF or PNG. Shown full width in a dialog, so upload it at the size it should be read at. Leave empty to hide the link.</comment>
+                    <backend_model>Magento\Config\Model\Config\Backend\Image</backend_model>
+                    <upload_dir config="system/filesystem/media" scope_info="1">spartrak/instapay</upload_dir>
+                    <base_url type="media" scope_info="1">spartrak/instapay</base_url>
+                    <config_path>payment/spartrak_instapay/steps_image</config_path>
+                </field>
+
+                <field id="steps_image_alt" translate="label comment" type="text" sortOrder="47" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Transfer steps illustration — alt text</label>
+                    <comment>Describe the steps in words for customers using a screen reader.</comment>
+                    <validate>validate-length maximum-length-255</validate>
+                    <config_path>payment/spartrak_instapay/steps_image_alt</config_path>
+                </field>
+
                 <field id="order_status" translate="label comment" type="select" sortOrder="50" showInDefault="1" showInWebsite="1">
                     <label>New order status</label>
                     <comment>Leave this as Pending Payment unless you have a reason not to — it is what keeps an unpaid order out of the customer's order list and out of the confirmation email.</comment>

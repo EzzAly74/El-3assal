@@ -1,0 +1,8 @@
+"Google sign-in was cancelled.","تم إلغاء تسجيل الدخول بواسطة جوجل."
+"Your Google sign-in expired. Please try again.","انتهت صلاحية تسجيل الدخول بواسطة جوجل. من فضلك حاول مرة أخرى."
+"We could not sign you in with Google. Please try again.","تعذر تسجيل دخولك بواسطة جوجل. من فضلك حاول مرة أخرى."
+"Your Google account has no verified email address, so it cannot be used to sign in here.","حساب جوجل الخاص بك ليس له بريد إلكتروني مؤكد، لذلك لا يمكن استخدامه لتسجيل الدخول هنا."
+"Google sign-in failed: %1","فشل تسجيل الدخول بواسطة جوجل: %1"
+"Google sign-in failed: malformed ID token.","فشل تسجيل الدخول بواسطة جوجل: رمز التعريف غير صالح."
+"Google sign-in failed: the ID token %1 check did not pass.","فشل تسجيل الدخول بواسطة جوجل: لم يجتز رمز التعريف فحص %1."
+"The account is locked.","الحساب مقفل."

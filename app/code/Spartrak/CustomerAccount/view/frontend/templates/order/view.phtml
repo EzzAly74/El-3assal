@@ -346,6 +346,57 @@ $isPickup = $orderView->isPickup($order);
                             <?php endif; ?>
                         </div>
                     </div>
+
+                    <?php /*
+                      THE METHOD DOCUMENT — e.g. بوليصة التأمين, attached by the
+                      admin (client request at handoff). Only on شحن and on
+                      station collections without a driver; the view model
+                      returns null everywhere else (MethodDocument::has()).
+                      Optional: with none, this panel is exactly what it was.
+
+                      Figma 1540:13061 (inside the address panel 1540:12869):
+                      the same row as the transfer receipt (573:21511) — same
+                      padding, strip, 20px image glyph and 16px eye, so the same
+                      `spartrak-order-receipt` component — with two
+                      differences the frame draws: the label `مرفقات الشحن`, and
+                      the file name in text/link, because here the NAME is the
+                      link. DOM order follows receipt.phtml for the same RTL
+                      reason.
+
+                      ONE link per document: the name is the focusable,
+                      announced link; the eye is the same destination for the
+                      pointer and is kept out of the tab order and the
+                      accessibility tree so it is not a second, nameless stop.
+
+                      The href is a controller that re-checks ownership; the
+                      file is private (Spartrak_PickupLocation's
+                      MethodDocumentStorage). New tab, and no inline <img>:
+                      nothing is downloaded until the shopper asks for it.
+                    */ ?>
+                    <?php $methodDocument = $orderView->getMethodDocument($order); ?>
+                    <?php if ($methodDocument !== null): ?>
+                        <div class="spartrak-order-receipt">
+                            <p class="spartrak-order-receipt__label">
+                                <?= $escaper->escapeHtml(__('Shipping attachments')) ?>
+                            </p>
+                            <div class="spartrak-order-receipt__file">
+                                <span class="spartrak-order-receipt__kind" aria-hidden="true"></span>
+                                <a class="spartrak-order-receipt__name spartrak-order-receipt__name--link"
+                                   href="<?= $escaper->escapeUrl($methodDocument['url']) ?>"
+                                   target="_blank"
+                                   rel="noopener"
+                                   dir="auto"><?= $escaper->escapeHtml($methodDocument['name']) ?></a>
+                                <a class="spartrak-order-receipt__view"
+                                   href="<?= $escaper->escapeUrl($methodDocument['url']) ?>"
+                                   target="_blank"
+                                   rel="noopener"
+                                   tabindex="-1"
+                                   aria-hidden="true">
+                                    <span class="spartrak-order-receipt__view-icon"></span>
+                                </a>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </section>
             <?php endif; ?>
 

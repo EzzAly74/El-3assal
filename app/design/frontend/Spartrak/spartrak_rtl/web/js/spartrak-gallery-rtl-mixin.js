@@ -89,11 +89,40 @@ define([], function () {
      * Reverses a gallery data array, leaving anything else untouched — the API
      * below is public and its argument is not guaranteed to be an array.
      *
+     * THE GALLERY MUST OPEN ON THE FIRST IMAGE, which after the reversal is
+     * the LAST array entry (the right-hand, inline-start thumbnail).
+     * mage/gallery/gallery opens on the entry flagged `isMain`, falling back
+     * to index 0 when none is (getMainImageIndex). Magento only flags an image
+     * whose file equals the product's base-image path
+     * (Catalog\Block\Product\View\Gallery::isMainImage), so a product with no
+     * base image role, or one pointing at a file outside its gallery, has no
+     * flag at all — and index 0 of the reversed array is the LAST image. That
+     * is the Arabic PDP opening on the left-most thumbnail.
+     *
+     * So when nothing is flagged, the original first image is flagged here,
+     * on a copy, never on the caller's object. That is exactly what LTR does
+     * implicitly (index 0 = first image), made explicit for the reversed
+     * order. When an image IS flagged, the admin's choice stands untouched.
+     *
      * @param {*} data
      * @returns {*}
      */
     function toRtlOrder(data) {
-        return Array.isArray(data) ? data.slice().reverse() : data;
+        if (!Array.isArray(data) || !data.length) {
+            return data;
+        }
+
+        var reversed = data.slice().reverse(),
+            last = reversed.length - 1,
+            hasMain = reversed.some(function (item) {
+                return item && typeof item === 'object' && item.isMain;
+            });
+
+        if (!hasMain && reversed[last] && typeof reversed[last] === 'object') {
+            reversed[last] = Object.assign({}, reversed[last], {isMain: true});
+        }
+
+        return reversed;
     }
 
     return function (Gallery) {

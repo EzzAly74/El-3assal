@@ -84,7 +84,10 @@ class OrderProgress
      * THIS IS THE DELIVERY CHANNEL'S VOCABULARY. See CHANNEL_LABELS below.
      */
     private const LABELS = [
-        self::STEP_AWAITING_APPROVAL => 'Awaiting approval',
+        // `في انتظار التأكيد`, not Figma's `بانتظار الموافقة`: client decision
+        // at handoff, so the station agrees with the order success page, which
+        // now tells the shopper the order is received and under review.
+        self::STEP_AWAITING_APPROVAL => 'Awaiting confirmation',
         self::STEP_PACKED => 'Packed',
         self::STEP_IN_TRANSIT => 'Your shipment is on its way',
         self::STEP_DELIVERED => 'Delivered',
@@ -113,7 +116,7 @@ class OrderProgress
      *
      *   station          delivery                  branch                 depot
      *   ---------------  ------------------------  ---------------------  ---------------------
-     *   0 awaiting       بانتظار الموافقة          بانتظار الموافقة       بانتظار الموافقة
+     *   0 awaiting       في انتظار التأكيد         في انتظار التأكيد      في انتظار التأكيد
      *   1 packed         تم التعبئة                تم التعبئة             تم التعبئة
      *   2 in transit     شحنتك في الطريق اليك      جاهز للاستلام من الفرع  الشحنة مع السائق
      *   3 done           تم التوصيل                تم الاستلام            تم الاستلام
@@ -221,11 +224,26 @@ class OrderProgress
                 // Spartrak\PickupLocation\Model\DeliveryStatus for why the
                 // business needs them to be two statuses even though the
                 // shopper sees one station.
+                // READY_AT_STATION is the self-collect `موقف` form of the same
+                // station — see Spartrak\PickupLocation\Model\ChannelStatusPolicy.
                 DeliveryStatus::OUT_FOR_DELIVERY,
-                DeliveryStatus::READY_FOR_PICKUP => self::STEP_IN_TRANSIT,
+                DeliveryStatus::READY_FOR_PICKUP,
+                DeliveryStatus::READY_AT_STATION => self::STEP_IN_TRANSIT,
                 DeliveryStatus::PACKED => self::STEP_PACKED,
                 default => self::STEP_AWAITING_APPROVAL,
             };
+        }
+
+        /**
+         * Processing is core's `processing` status, step two of the business's
+         * workflow (DeliveryStatus), and an admin can now set it while the
+         * order is still in state `new` — a cash order approved before it is
+         * invoiced. The structural fallback below reads that state as station
+         * zero, so the explicit status is answered here, as the Spartrak ones
+         * are above. Its label is getLabels()'s business.
+         */
+        if ($status === DeliveryStatus::PROCESSING) {
+            return self::STEP_PACKED;
         }
 
         /**
@@ -307,6 +325,17 @@ class OrderProgress
          */
         if ($this->consignmentPolicy->isSelfCollectDepot($order)) {
             $overrides[self::STEP_IN_TRANSIT] = 'Ready for collection';
+        }
+
+        /**
+         * Station one is shared by two workflow steps: Processing and Ready
+         * for Shipment (`spartrak_packed`). Figma's `تم التعبئة` is true of the
+         * second only, so while the order is still Processing the station says
+         * so — the same no-lying rule as the channel labels above. Once it
+         * moves on, the station reads Figma's wording again.
+         */
+        if ($order !== null && (string) $order->getStatus() === DeliveryStatus::PROCESSING) {
+            $overrides[self::STEP_PACKED] = 'Processing';
         }
 
         $labels = [];

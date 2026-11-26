@@ -875,6 +875,182 @@ button.spartrak-checkout-progress__marker {
 }
 
 // ---------------------------------------------------------------------------
+// A DEPOT THE SHOPPER ADDED (Figma 1538:11272, 1538:11811, 1540:12499)
+// ---------------------------------------------------------------------------
+// The row sits 8 below the listed depots, the same 8 the depot rows keep
+// between themselves (78 apart at 70 tall).
+.spartrak-pickup__custom {
+  position: relative;
+  margin-block-start: 8px;
+}
+
+// Room at the inline end for the delete control, which is a sibling of the
+// label (see the template) laid over the row.
+.spartrak-pickup-card--custom {
+  padding-inline-end: 72px;
+}
+
+// The shopper's details are free text of any length; Figma ellipsises them
+// on one line ("…وسوف يقوم كبير الموقف باستلامها منك...").
+.spartrak-pickup-card--custom .spartrak-pickup-card__address {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Figma 1540:12501 — "موقف مخصص": the badge in warning, where a listed
+// depot's operator badge is neutral.
+.spartrak-pickup-card__chip--custom {
+  background: var(--color-bg-warning-subtle);
+  color: var(--color-text-warning);
+}
+
+// Figma 1540:12522 — 34px square: 1px border/default, 4px radius, 4px
+// inset around the 24px trash glyph (the theme's trash-delete.svg, which is
+// this node's own export byte for byte).
+.spartrak-pickup-card__remove {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 20px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 34px;
+  block-size: 34px;
+  padding: 4px;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-4);
+  background: var(--color-bg-surface);
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    .spartrak-icon("trash-delete.svg"; 24px; var(--color-feedback-danger));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+  }
+}
+
+// Figma 1538:11272 — full width, 48 tall, action/secondary, the label in
+// Body/Base Medium and the 20px plus at the reading start.
+//
+// The 1px border is NOT in the frame: there the button is white on the
+// panel's bg/surface-subtle fill, which this list does not reproduce (see
+// .spartrak-pickup__title). White on white would be invisible, so it takes
+// the border every other card in this funnel draws.
+.spartrak-pickup__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 48px;
+  margin-block-start: 16px;
+  padding-inline: 24px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 0;
+  background: var(--color-action-secondary);
+  font-family: inherit;
+  font-size: var(--text-16);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-action-secondary-text);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-bg-field);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+  }
+}
+
+.spartrak-pickup__add-icon {
+  .spartrak-icon("plus-20.svg"; 20px; currentColor);
+}
+
+// The modal's form. Hidden where the template renders it; the shared modal
+// shell (_address-modal.less) moves it into .modal-content on init.
+.spartrak-custom-depot {
+  display: none;
+}
+
+.spartrak-custom-depot-modal {
+  .spartrak-custom-depot {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  // Figma 1538:11958 is 134 wide where the shell's buttons share 163.
+  .spartrak-custom-depot__save {
+    min-width: 134px;
+  }
+}
+
+// Figma 1538:11997 — label 6 above a 48px input.
+.spartrak-custom-depot__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+// Body/Small Medium, with the asterisk in the danger colour.
+.spartrak-custom-depot__label {
+  margin: 0;
+  font-size: var(--text-14);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+}
+
+.spartrak-custom-depot__required {
+  color: var(--color-feedback-danger);
+}
+
+// Figma 1538:11999 — 48 tall, 12 inset, 1px border/default, the input shadow,
+// Body/Base with a text/muted placeholder.
+.spartrak-custom-depot__input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 48px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 0;
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-input);
+  font-family: inherit;
+  font-size: var(--text-16);
+  line-height: 1.5;
+  color: var(--color-text-primary);
+
+  &::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: -1px;
+  }
+}
+
+// Figma 1538:11976 — the details field is 120 tall with a 12 inset.
+.spartrak-custom-depot__textarea {
+  block-size: 120px;
+  padding: 12px;
+  resize: vertical;
+}
+
+// ---------------------------------------------------------------------------
 // Mobile (Figma 687:20856 branch, 687:21319 depot)
 // ---------------------------------------------------------------------------
 @media (max-width: (@breakpoint-desktop - 1px)) {
@@ -898,13 +1074,60 @@ button.spartrak-checkout-progress__marker {
     padding-inline: 12px;
   }
 
-  // The chip drops below the name rather than competing with it for width.
+  // -------------------------------------------------------------------
+  // REPORTED DEFECT: DEPOT ROWS BROKE ONTO TWO LINES, INCONSISTENTLY
+  // -------------------------------------------------------------------
+  // This block used to say `flex-wrap: wrap` on the row and `order: 4` on
+  // the chip, so the chip "drops below the name rather than competing with
+  // it for width". What it actually produced is a list whose rows are
+  // different heights for a reason a shopper cannot see: whether the chip
+  // wraps depends on how long that depot's address happens to be. On the
+  // reported screen موقف السلام kept its chip inline at 70px tall while
+  // موقف عبود and موقف الهرم pushed theirs onto a second line and grew —
+  // three rows, two shapes, and the radio no longer level across them.
+  //
+  // Figma's mobile depot rows (687:21637 / 687:21644 / 687:21651 inside
+  // 687:21319) are each 384x70 — every row the same height, everything on
+  // one line. So the row does NOT wrap, and the chip keeps its place on
+  // the line beside the name.
+  //
+  // WHAT GIVES INSTEAD IS THE ADDRESS. It is the only part of the row
+  // whose length is unbounded — the name is short, and the chip, the glyph
+  // and the radio are fixed-size — so it is the one that takes the
+  // ellipsis. "القاهرة — 3244 الهضبة الوسطى المقطم" ends in one; "القاهرة —
+  // موقف السلام" is unchanged. Every row is then the same height whatever
+  // the merchant typed, which is the property that was missing.
   .spartrak-pickup-card--depot {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
-  .spartrak-pickup-card__chip {
-    order: 4;
+  // The body is the flex item that must be allowed to give. `min-inline-size:
+  // 0` is already on the base rule — without it a flex item refuses to
+  // shrink below its content and the ellipsis below can never trigger — and
+  // this pins the chip and the glyph at their own size so the body is the
+  // only thing that yields.
+  .spartrak-pickup-card--depot .spartrak-pickup-card__body {
+    min-inline-size: 0;
+  }
+
+  .spartrak-pickup-card--depot .spartrak-pickup-card__name,
+  .spartrak-pickup-card--depot .spartrak-pickup-card__address {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // The chip was `order: 4` with `flex-wrap: wrap`, which is what sent it to
+  // a second line. Back on the line, at its drawn position between the body
+  // and the radio (821:16636 / 721:30056), and it does not shrink — a
+  // half-width operator name is worse than a shorter address.
+  .spartrak-pickup-card--depot .spartrak-pickup-card__chip {
+    order: 2;
+    flex: 0 0 auto;
+    // 70px is the desktop chip's drawn width. On a 360px row that is a fifth
+    // of the line spent on a two-word label, so the floor is dropped and the
+    // chip is as wide as its text plus the drawn 10px insets — "الموقف" comes
+    // out near 50. The pill, the type and the padding are unchanged.
     min-inline-size: 0;
   }
 }
@@ -3002,6 +3225,91 @@ button.spartrak-checkout-progress__marker {
   background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
+}
+
+// Figma 1544:13199 — "اضغط لمشاهده خطوات التحويل". A full-width strip over
+// the design's own InstaPay artwork (exported from the frame, a module asset
+// beside the brand mark — see .spartrak-instapay__brand for the path seam),
+// with a 1px divider on top and 16px of padding, the label in white Body/Base
+// Medium, underlined, and the 16px eye at its reading end.
+//
+// The artwork is placed exactly as the frame places it: an image the strip's
+// full width and 1261.71% of its height, pulled up 12.01% — so the strip shows
+// that one band of it. A pseudo-element carries it so those two percentages
+// mean what they mean in Figma (of the strip's box), which background-position
+// percentages would not.
+.spartrak-instapay__steps {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  inline-size: 100%;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  border-block-start: 1px solid var(--color-border-default);
+  border-radius: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--text-16);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-text-inverse);
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-inline: 0;
+    inset-block-start: -12.01%;
+    block-size: 1261.71%;
+    background: url("../Spartrak_InstaPay/images/steps-banner.jpg") no-repeat 0 0 / 100% 100%;
+  }
+
+  // The base theme's generic `button:hover / :focus / :active` (0,1,1)
+  // outranks this class (0,1,0) and turned the label dark grey on a grey
+  // border — most visibly after the steps dialog closes, because focus
+  // returns here. Class + pseudo-class (0,2,0) keeps the banner its own
+  // colours in every state, with no !important.
+  &:hover,
+  &:focus,
+  &:active {
+    border: 0;
+    border-block-start: 1px solid var(--color-border-default);
+    background: transparent;
+    color: var(--color-text-inverse);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+  }
+}
+
+.spartrak-instapay__steps-label {
+  text-decoration: underline;
+  text-underline-position: from-font;
+}
+
+.spartrak-instapay__steps-icon {
+  .spartrak-icon("eye-16.svg"; 16px; currentColor);
+}
+
+// The illustration in the shared dialog: the admin's picture at up to its own
+// width, its box reserved by the aspect-ratio the template writes from the
+// file's real size.
+.spartrak-instapay-steps__image {
+  display: block;
+  inline-size: 100%;
+  margin-inline: auto;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
 }
 
 .spartrak-instapay__facts {

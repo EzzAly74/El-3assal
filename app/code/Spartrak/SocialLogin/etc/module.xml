@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Module/etc/module.xsd">
+    <module name="Spartrak_SocialLogin">
+        <sequence>
+            <module name="Magento_Customer"/>
+            <!-- Signs the customer in through CustomerAuth's own session start,
+                 so a Google sign-in and a phone sign-in are the same event. -->
+            <module name="Spartrak_CustomerAuth"/>
+        </sequence>
+    </module>
+</config>

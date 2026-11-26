@@ -154,10 +154,19 @@ class RelatedRail extends Related
         return count($this->getItems()) > 1;
     }
 
-    /** Part of the contract the shared rail header expects. */
+    /**
+     * Part of the contract the shared rail header expects. The arrows are over
+     * the track, as on the homepage product rails (getRailArrowsHtml()).
+     */
     public function showsCarouselNav(): bool
     {
-        return $this->isCarousel();
+        return false;
+    }
+
+    /** The shared prev/next pair laid over the rail. */
+    public function getRailArrowsHtml(): string
+    {
+        return $this->fetchView($this->getTemplateFile('Spartrak_Homepage::section/rail-arrows.phtml'));
     }
 
     /**

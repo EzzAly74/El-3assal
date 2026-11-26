@@ -8,8 +8,12 @@ declare(strict_types=1);
 namespace Spartrak\InstaPay\ViewModel;
 
 use Magento\Checkout\Model\Session as CheckoutSession;
+use Magento\Framework\App\Filesystem\DirectoryList;
+use Magento\Framework\Filesystem;
+use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Sales\Api\Data\OrderInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use Spartrak\InstaPay\Model\Config;
 use Spartrak\InstaPay\Model\ProofStorage;
 
@@ -29,7 +33,9 @@ class Transfer implements ArgumentInterface
     public function __construct(
         private readonly CheckoutSession $checkoutSession,
         private readonly Config $config,
-        private readonly ProofStorage $proofStorage
+        private readonly ProofStorage $proofStorage,
+        private readonly StoreManagerInterface $storeManager,
+        private readonly Filesystem $filesystem
     ) {
     }
 
@@ -109,6 +115,65 @@ class Transfer implements ArgumentInterface
         return $this->config->getMerchantName($this->getStoreId());
     }
 
+    /**
+     * The beneficiary bank, from Stores > Configuration > Payment Methods >
+     * InstaPay. '' when the admin has not set one: the row is then hidden.
+     */
+    public function getBankName(): string
+    {
+        return $this->config->getBankName($this->getStoreId());
+    }
+
+    public function getBankAccountNumber(): string
+    {
+        return $this->config->getBankAccountNumber($this->getStoreId());
+    }
+
+    /**
+     * The admin's transfer-steps illustration, or null when none is uploaded
+     * (the page then offers no "view the steps" link at all).
+     *
+     * The intrinsic size travels with the URL so the template can reserve the
+     * box (aspect-ratio) before the picture arrives: no layout shift inside
+     * the dialog. Read from the file itself, because the upload field stores a
+     * path and nothing else; one getimagesize() on the one page that needs it.
+     *
+     * @return array{url: string, alt: string, width: int, height: int}|null
+     */
+    public function getStepsImage(): ?array
+    {
+        $storeId = $this->getStoreId();
+        $path = $this->config->getStepsImage($storeId);
+
+        if ($path === '' || str_contains($path, '..')) {
+            return null;
+        }
+
+        $relative = Config::STEPS_IMAGE_DIR . '/' . ltrim($path, '/');
+        $media = $this->filesystem->getDirectoryRead(DirectoryList::MEDIA);
+
+        if (!$media->isFile($relative)) {
+            return null;
+        }
+
+        // Through the media directory's own reader, not a raw path: the same
+        // filesystem abstraction the upload wrote through.
+        $size = getimagesizefromstring($media->readFile($relative));
+
+        if ($size === false || $size[0] <= 0 || $size[1] <= 0) {
+            return null;
+        }
+
+        $baseUrl = $this->storeManager->getStore($storeId)->getBaseUrl(UrlInterface::URL_TYPE_MEDIA);
+
+        return [
+            'url' => $baseUrl . $relative,
+            'alt' => $this->config->getStepsImageAlt($storeId),
+            'width' => (int) $size[0],
+            'height' => (int) $size[1],
+        ];
+    }
+
     public function getOrderNumber(): string
     {
         $order = $this->getOrder();
@@ -117,7 +182,7 @@ class Transfer implements ArgumentInterface
     }
 
     /**
-     * The `accept` attribute for the file input, e.g. `.jpg,.jpeg,.heic`.
+     * The `accept` attribute for the file input, e.g. `.jpg,.jpeg,.png,.heic`.
      *
      * Built from the same list the server enforces, so the picker cannot offer
      * a type the upload will then refuse. It is a convenience, not a control:

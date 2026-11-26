@@ -168,6 +168,13 @@
     }
 }
 
+// A REQUIRED step (spartrak-auth.js _openRequiredStep — checkout for an
+// account with no phone) is left only by completing it: close() already
+// refuses, and a close control that does nothing is not offered at all.
+.spartrak-auth--required .spartrak-auth__close {
+    display: none;
+}
+
 // ---------------------------------------------------------------------------
 // Step layout — Figma's panel-level auto-layout
 // ---------------------------------------------------------------------------
@@ -527,10 +534,11 @@
 // Google. Same chassis as __secondary, but Figma sets the label to REGULAR
 // weight here (the resend button is medium) and adds the 20x20 mark.
 //
-// Rendered per Figma but INERT — no backend, no handler, `disabled`. Social
-// login is not part of the current authentication build (phone + OTP only);
-// the control exists so the layout matches the design without silently
-// dropping a Figma element and without building unrequested OAuth.
+// A <button disabled> while Google sign-in is off, an <a> to
+// /social-auth/google/start once it is configured (Spartrak_SocialLogin). The
+// link states are pinned to the button's look: Porto's global a/a:visited/
+// a:hover rules would otherwise recolour and underline it. No hover fill —
+// Figma draws none, as for __secondary.
 //
 // Icon BEFORE the label in DOM, which puts it at the inline-start: that is
 // Figma's arrangement in both directions (mark on the trailing side of the
@@ -540,6 +548,14 @@
     background: var(--color-bg-field);
     color: var(--color-action-secondary-text, var(--color-text-primary));
     font-weight: 400;
+    text-decoration: none;
+
+    &:visited,
+    &:hover,
+    &:focus {
+        color: var(--color-action-secondary-text, var(--color-text-primary));
+        text-decoration: none;
+    }
 
     img {
         flex: 0 0 auto;

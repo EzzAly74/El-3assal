@@ -1,0 +1,19 @@
+{
+    "spartrak_order_alert": {
+        "column": {
+            "order_id": true,
+            "status": true,
+            "attempts": true,
+            "created_at": true,
+            "sent_at": true,
+            "last_error": true
+        },
+        "index": {
+            "SPARTRAK_ORDER_ALERT_STATUS_ATTEMPTS": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_ORDER_ALERT_ORDER_ID_SALES_ORDER_ENTITY_ID": true
+        }
+    }
+}

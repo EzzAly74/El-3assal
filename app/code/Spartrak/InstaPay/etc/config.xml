@@ -58,6 +58,8 @@
                 -->
                 <merchant_number/>
                 <merchant_name/>
+                <bank_name/>
+                <bank_account_number/>
             </spartrak_instapay>
         </payment>
     </default>

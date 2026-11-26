@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<!--
+  ITEM CODE AND ITEM CODE 2 IN THE HEADER SEARCH (.spartrak-search__input).
+
+  Both the header's suggestions panel (Spartrak_Search) and the results page
+  run core's `quick_search_container`. An `is_searchable` attribute is added
+  to its `search` query by CatalogSearch\Model\Search\RequestGenerator — but
+  as a plain `match`, i.e. whole tokens only. That finds `SFT-13990` from
+  "SFT-13990" or "13990", and finds nothing from "SFT-139" or "1399": a
+  shopper typing a code into a box that suggests as they type gets nothing
+  until the very last digit.
+
+  Core solves exactly this for SKU in `partial_search`, with
+  match_phrase_prefix. Item Code is the same kind of value, so it joins SKU
+  there, and Item Code 2 with it. Merged by match `field`
+  (Framework\Search\Request\Config\FilesystemReader), so core's name and sku
+  matches are untouched.
+
+  Whole codes, not words: etc/di.xml gives both fields core's `sku` analyzer
+  and this match `sku_prefix_search`, exactly as core does for SKU — without
+  it SFT-13991 also matched SFT-13990 on the shared word "sft".
+
+  Ranking: both attributes carry SKU's search_weight
+  (Setup\ProductCodeAttributeInstaller, RankItemCodeLikeSku), which boosts the
+  whole-code match, so the products whose code IS the query come first. A code
+  several products share returns every one of them.
+-->
+<requests xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:noNamespaceSchemaLocation="urn:magento:framework:Search/etc/search_request.xsd">
+    <request query="quick_search_container" index="catalogsearch_fulltext">
+        <queries>
+            <query xsi:type="matchQuery" value="$search_term$" name="partial_search">
+                <match field="item_code" matchCondition="match_phrase_prefix"/>
+                <match field="item_code_2" matchCondition="match_phrase_prefix"/>
+            </query>
+        </queries>
+    </request>
+</requests>

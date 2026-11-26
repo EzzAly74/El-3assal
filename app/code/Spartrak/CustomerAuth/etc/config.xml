@@ -1,6 +1,21 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
     <default>
+        <customer>
+            <password>
+                <!--
+                  ONE character class, i.e. no uppercase/lowercase/symbol rule.
+                  Client decision at handoff: the 3-class core default was real
+                  friction for this store's shoppers (farmers, mechanics,
+                  workshops) on signup and password reset. Minimum length is
+                  left at core's value. Enforcement stays in
+                  AccountManagement, so every surface (signup, reset, account
+                  edit) follows this one setting; Setup\Patch\Data\
+                  RelaxPasswordCharacterClasses applies it to existing installs.
+                -->
+                <required_character_classes_number>1</required_character_classes_number>
+            </password>
+        </customer>
         <spartrak_auth>
             <otp>
                 <!--

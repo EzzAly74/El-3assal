@@ -54,6 +54,23 @@ define([
 
             payload.addressInformation['extension_attributes']['spartrak_pickup_type'] =
                 deliveryMode.selectedMode();
+
+            if (deliveryMode.isCustomDepotSelected()) {
+                // The shopper's own depot: no id exists for it, so the
+                // server is sent what they typed instead (see
+                // ApplyPickupLocation::customDepot()).
+                var custom = deliveryMode.customDepot();
+
+                payload.addressInformation['extension_attributes']['spartrak_custom_depot_name'] =
+                    custom.name;
+                payload.addressInformation['extension_attributes']['spartrak_custom_depot_details'] =
+                    custom.details;
+                payload.addressInformation['extension_attributes']['spartrak_custom_depot_region_id'] =
+                    Number(custom.regionId);
+
+                return payload;
+            }
+
             payload.addressInformation['extension_attributes']['spartrak_pickup_id'] =
                 locationId;
 

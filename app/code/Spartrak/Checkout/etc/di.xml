@@ -28,4 +28,15 @@
                 sortOrder="20"/>
     </type>
 
+    <!--
+      Core's quote → order address converter drops every fieldset field that
+      has no setter on OrderAddressInterface — this store's pickup snapshot
+      (depot name and details) and additional_phone among them. GLOBAL: orders
+      are placed over webapi_rest, and created in the admin too.
+    -->
+    <type name="Magento\Quote\Model\Quote\Address\ToOrderAddress">
+        <plugin name="spartrak_checkout_carry_fieldset_to_order_address"
+                type="Spartrak\Checkout\Plugin\Quote\CarryFieldsetToOrderAddress"/>
+    </type>
+
 </config>

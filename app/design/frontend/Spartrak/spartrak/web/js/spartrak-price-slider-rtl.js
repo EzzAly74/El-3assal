@@ -198,7 +198,7 @@ define(['jquery'], function ($) {
              * _animateOff — so it was pure per-frame overhead on the drag path.
              */
             _refreshValue: function () {
-                var min, max, span, that, lastPercent;
+                var min, max, span, that, lastPercent, animate, method;
 
                 if (!this.spartrakMirrored()) {
                     return this._super();
@@ -211,15 +211,49 @@ define(['jquery'], function ($) {
                 span = max - min;
                 that = this;
 
+                /*
+                 * ANIMATION IS HONOURED HERE EXACTLY AS CORE HONOURS IT, and it
+                 * has to be: mpLayer sets `animate` so that a tap on the bare
+                 * track GLIDES the handle instead of teleporting it, and on the
+                 * Arabic store every repaint comes through this override rather
+                 * than through core's. Writing straight to .css() here would
+                 * have left that fix working on the English store only.
+                 *
+                 * `_animateOff` is what keeps a DRAG cheap. Core sets it at the
+                 * end of _mouseCapture and clears it in _mouseStop, so the
+                 * single repaint from a track tap animates while every frame of
+                 * a drag does not.
+                 */
+                animate = !this._animateOff ? this.options.animate : false;
+                method = animate ? 'animate' : 'css';
+
                 this.handles.each(function (i) {
                     var percent = span ? ((that.values(i) - min) / span) * 100 : 0;
 
-                    $(this).css({ left: '', right: percent + '%' });
+                    /*
+                     * `.stop( 1, 1 )` was dropped from this override when the
+                     * widget could never animate; now that it can, it is back,
+                     * for the reason core carries it. It finishes and clears any
+                     * in-flight animation before the next target is set, so a
+                     * second tap — or a drag begun while a tap is still gliding
+                     * — replaces the motion instead of queueing behind it.
+                     *
+                     * Cheap on the drag path: the queue is empty there, because
+                     * `animate` above is false for every one of those frames.
+                     */
+                    $(this).stop(1, 1)[method]({ left: '', right: percent + '%' }, animate);
 
                     if (i === 0) {
-                        that.range.css({ left: '', right: percent + '%' });
+                        that.range.stop(1, 1)[method]({ left: '', right: percent + '%' }, animate);
                     } else {
-                        that.range.css({ width: (percent - lastPercent) + '%' });
+                        // `queue: false` so the width runs ALONGSIDE the offset
+                        // above rather than after it — core does the same, and
+                        // without it the fill would resize only once the
+                        // handle had finished moving.
+                        that.range[method](
+                            { width: (percent - lastPercent) + '%' },
+                            { queue: false, duration: animate }
+                        );
                     }
 
                     lastPercent = percent;

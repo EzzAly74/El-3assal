@@ -1,0 +1,27 @@
+<?php
+/**
+ * Spartrak — prev/next arrows laid over a rail (Figma 1538:11246 / 1538:11222 /
+ * 1538:11206 / 1538:11238): one on each inline edge, centred on the track.
+ *
+ * Rendered with fetchView() against the rail's own block, INSIDE the rail's
+ * `.spartrak-rail-frame` and inside the element that initialises
+ * spartrakHomeCarousel, which finds the buttons by their data hooks and
+ * disables them at either end. Shared by the homepage rails, the PDP related
+ * rail and the category page rail; placement is in _rail-arrows.less.
+ *
+ * Placed BEFORE the track in the DOM so keyboard users reach the controls
+ * before the cards they move, as they did when the arrows were in the header.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ */
+?>
+<div class="spartrak-home-section__nav spartrak-rail-arrows">
+    <button type="button"
+            class="spartrak-home-section__nav-button spartrak-home-section__nav-button--prev"
+            data-carousel-prev
+            aria-label="<?= $block->escapeHtmlAttr(__('Previous')) ?>"></button>
+    <button type="button"
+            class="spartrak-home-section__nav-button spartrak-home-section__nav-button--next"
+            data-carousel-next
+            aria-label="<?= $block->escapeHtmlAttr(__('Next')) ?>"></button>
+</div>

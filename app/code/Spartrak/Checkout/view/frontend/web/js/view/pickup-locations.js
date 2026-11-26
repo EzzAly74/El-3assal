@@ -45,15 +45,20 @@
  * traps table.
  */
 define([
+  "jquery",
   "uiComponent",
   "ko",
+  "mage/translate",
   "Magento_Checkout/js/model/shipping-service",
   "Magento_Checkout/js/action/select-shipping-method",
   "Magento_Checkout/js/checkout-data",
   "Spartrak_Checkout/js/model/delivery-mode",
+  "Magento_Ui/js/modal/modal",
 ], function (
+  $,
   Component,
   ko,
+  $t,
   shippingService,
   selectShippingMethodAction,
   checkoutData,
@@ -178,7 +183,151 @@ define([
         owner: this,
       });
 
+      this._initCustomDepot();
+
       return this;
+    },
+
+    /**
+     * ===================================================================
+     * "اضف موقف" — A DEPOT THAT IS NOT IN THE LIST
+     * ===================================================================
+     * Figma 1538:11272 (the button), 1538:11811 (the modal), 1540:12499
+     * (the resulting row). The shopper names a depot the store does not
+     * list; it becomes this order's pickup point and reaches the admin as
+     * an order note. It is never added to the depot list — see
+     * model/delivery-mode.js and the server side it names.
+     *
+     * One at a time, as drawn: once added, the row replaces the button,
+     * and the row's own delete brings the button back.
+     *
+     * The governorate select is not in the frame. Magento requires a
+     * governorate on every Egyptian address (general/region/state_required)
+     * and refuses the order without one; it was added to the modal as an
+     * agreed deviation, in the frame's own field style.
+     */
+    _initCustomDepot: function () {
+      this.customDepot = deliveryMode.customDepot;
+      this.regions = (config.depot && config.depot.regions) || [];
+      this.customDepotId = deliveryMode.CUSTOM_DEPOT_ID;
+
+      this.draftName = ko.observable("");
+      this.draftDetails = ko.observable("");
+      this.draftRegionId = ko.observable("");
+
+      // Figma's modal has no error state, so the primary action is held
+      // back until the form is complete — the disabled treatment the
+      // shared modal shell already defines.
+      this.canSaveDraft = ko.computed(function () {
+        return (
+          this.draftName().trim() !== "" &&
+          this.draftDetails().trim() !== "" &&
+          String(this.draftRegionId() || "") !== ""
+        );
+      }, this);
+
+      this.canSaveDraft.subscribe(function (canSave) {
+        if (this.modalElement) {
+          $(this.modalElement)
+            .closest(".modal-inner-wrap")
+            .find(".spartrak-custom-depot__save")
+            .prop("disabled", !canSave);
+        }
+      }, this);
+    },
+
+    /**
+     * Turns the template's hidden form into the shared checkout modal
+     * (the `spartrak-address-modal` shell — same frame family as
+     * 1538:11811: 800 wide, 24 inset, bold 18 title, 32px close).
+     * Magento_Ui's modal is already on this page for the address form,
+     * so this costs no new download.
+     *
+     * @param {HTMLElement} element
+     */
+    initCustomDepotModal: function (element) {
+      var self = this;
+
+      this.modalElement = element;
+
+      $(element).modal({
+        type: "popup",
+        responsive: true,
+        modalClass: "spartrak-address-modal spartrak-custom-depot-modal",
+        title: $t("Add a new depot"),
+        buttons: [
+          {
+            // Reading-start first: in RTL the primary sits at the right,
+            // as the frame draws it.
+            text: $t("Add"),
+            class: "action-save-address spartrak-custom-depot__save",
+            click: function () {
+              self.saveCustomDepot();
+            },
+          },
+          {
+            text: $t("Dismiss"),
+            class: "action-hide-popup",
+            click: function () {
+              this.closeModal();
+            },
+          },
+        ],
+        opened: function () {
+          $(element)
+            .closest(".modal-inner-wrap")
+            .find(".spartrak-custom-depot__save")
+            .prop("disabled", !self.canSaveDraft());
+        },
+      });
+    },
+
+    openCustomDepot: function () {
+      var current = this.customDepot();
+
+      this.draftName(current ? current.name : "");
+      this.draftDetails(current ? current.details : "");
+      this.draftRegionId(current ? String(current.regionId) : "");
+
+      if (this.modalElement) {
+        $(this.modalElement).modal("openModal");
+      }
+
+      return false;
+    },
+
+    saveCustomDepot: function () {
+      if (!this.canSaveDraft()) {
+        return;
+      }
+
+      var regionId = String(this.draftRegionId()),
+        region = this.regions.filter(function (candidate) {
+          return String(candidate.id) === regionId;
+        })[0];
+
+      this.customDepot({
+        name: this.draftName().trim(),
+        details: this.draftDetails().trim(),
+        regionId: Number(regionId),
+        region: region ? region.name : "",
+      });
+
+      // The new row is the shopper's choice — Figma 1540:12040 shows it
+      // selected the moment it appears.
+      this.selectedLocationId(this.customDepotId);
+
+      $(this.modalElement).modal("closeModal");
+    },
+
+    removeCustomDepot: function () {
+      if (deliveryMode.isCustomDepotSelected()) {
+        deliveryMode.selectedLocation(null);
+      }
+
+      this.customDepot(null);
+
+      return false;
     },
 
     /**

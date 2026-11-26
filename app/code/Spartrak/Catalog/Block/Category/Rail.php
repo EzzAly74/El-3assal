@@ -157,6 +157,15 @@ class Rail extends Template implements IdentityInterface
     }
 
     /**
+     * The homepage rails' prev/next pair, laid over this track. fetchView()
+     * renders it against this block, so it costs no extra block.
+     */
+    public function getRailArrowsHtml(): string
+    {
+        return $this->fetchView($this->getTemplateFile('Spartrak_Homepage::section/rail-arrows.phtml'));
+    }
+
+    /**
      * @return string[]
      */
     public function getIdentities(): array

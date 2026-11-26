@@ -181,12 +181,19 @@ if (!$canWrite) {
                 <div class="spartrak-review-dialog__field">
                     <label class="spartrak-review-dialog__label" for="spartrak-review-detail">
                         <?= $escaper->escapeHtml(__('Your comment on the product')) ?>
+                        <?= $escaper->escapeHtml(__('(optional)')) ?>
                     </label>
+                    <?php /*
+                      OPTIONAL. A star on its own is a complete review — the
+                      star radios above stay `required`, the comment does not.
+                      Core's own "Please enter a review" rule is relaxed for
+                      exactly that case, server-side, by
+                      Spartrak\Review\Plugin\Review\AllowRatingOnlyReview.
+                    */ ?>
                     <textarea class="spartrak-review-dialog__input"
                               id="spartrak-review-detail"
                               name="detail"
                               rows="3"
-                              required
                               aria-describedby="spartrak-review-detail-error"></textarea>
                     <?php /*
                       The design's own error slot — the "Hint Error" frame in

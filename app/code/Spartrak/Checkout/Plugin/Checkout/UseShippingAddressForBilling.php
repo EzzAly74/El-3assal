@@ -150,11 +150,29 @@ class UseShippingAddressForBilling
             ->setSaveInAddressBook(false);
 
         /**
-         * Carried across because Spartrak_CustomerAddress adds
-         * `additional_phone` here - see its
-         * Plugin\AllowAdditionalPhoneOnQuoteAddress. Any other module's
-         * extension attribute rides along for free rather than being dropped.
+         * CUSTOM attributes, which is where `additional_phone` actually
+         * travels: Spartrak_CustomerAddress registers it on the quote address's
+         * custom attribute list (Plugin\AllowAdditionalPhoneOnQuoteAddress), not
+         * as an extension attribute.
+         *
+         * REPORTED DEFECT: the admin order page showed no additional number
+         * under Billing Address. Only the extension attributes were copied, so
+         * every billing address was saved without it.
+         *
+         * ONE AT A TIME, through setCustomAttribute(). NOT
+         * `setCustomAttributes($shipping->getCustomAttributes())`: core's pair
+         * is asymmetric. The getter returns a LIST of AttributeValue objects;
+         * the setter treats any list (it checks for index 0) as the REST
+         * layer's array-of-arrays and passes each entry to a closure typed
+         * `array` — a TypeError that took the whole shipping-information call
+         * down with a 500 the first time it shipped
+         * (AbstractExtensibleModel::flattenCustomAttributesArrayToMap()).
          */
+        foreach ($shipping->getCustomAttributes() ?? [] as $attribute) {
+            $billing->setCustomAttribute($attribute->getAttributeCode(), $attribute->getValue());
+        }
+
+        // Extension attributes from any other module ride along too.
         $extension = $shipping->getExtensionAttributes();
 
         if ($extension !== null) {

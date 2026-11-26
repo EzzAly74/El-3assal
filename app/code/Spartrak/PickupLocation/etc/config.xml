@@ -85,5 +85,32 @@
                 <specificerrmsg>هذه الخدمة غير متاحة حاليا. برجاء اختيار طريقة أخرى.</specificerrmsg>
             </spartrak_depot>
         </carriers>
+        <!--
+          "New Order Status" for the offline methods: Pending Approval, the
+          first step of the business's order workflow (Model\DeliveryStatus).
+          Core ships `pending` for each, and Order\Payment::place() stamps the
+          METHOD's value rather than the state default, so making Pending
+          Approval the default of `new` alone would not reach these orders.
+          Still a default: Sales > Payment Methods > New Order Status overrides
+          it. Requires Magento_OfflinePayments / Magento_Payment in
+          etc/module.xml's <sequence> so this file merges after theirs.
+        -->
+        <payment>
+            <cashondelivery>
+                <order_status>spartrak_awaiting_approval</order_status>
+            </cashondelivery>
+            <checkmo>
+                <order_status>spartrak_awaiting_approval</order_status>
+            </checkmo>
+            <banktransfer>
+                <order_status>spartrak_awaiting_approval</order_status>
+            </banktransfer>
+            <purchaseorder>
+                <order_status>spartrak_awaiting_approval</order_status>
+            </purchaseorder>
+            <free>
+                <order_status>spartrak_awaiting_approval</order_status>
+            </free>
+        </payment>
     </default>
 </config>

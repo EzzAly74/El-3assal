@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!--
+  `phone_number` IN THE CUSTOMER GRID.
+
+  The attribute is flagged for the grid (is_used_in_grid), but it is STATIC,
+  and Magento\Customer\Model\Indexer\AttributeProvider::merge() silently drops
+  a static attribute that indexer.xml does not declare. customer_grid_flat
+  therefore never had the column, while the listing still drew it: the
+  "Phone Number" column was empty for every customer, the grid's keyword
+  search could not find anyone by phone, and filtering or sorting on it was
+  an SQL error ("Unknown column") — which also broke every mass action,
+  delete included, because mass actions re-apply the grid's filters.
+
+  Declared here on the core `customer` fieldset, merged by field name, the
+  same way core declares `email`. `searchable` puts it in the grid's fulltext
+  index, so the keyword box finds a customer by their number.
+
+  Needs a full reindex of customer_grid to add the column
+  (Setup\Patch\Data\RepairPhoneAttributesForAdmin invalidates it).
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Indexer/etc/indexer.xsd">
+    <indexer id="customer_grid">
+        <fieldset name="customer" source="Magento\Customer\Model\Indexer\Source"
+                  provider="Magento\Customer\Model\Indexer\AttributeProvider">
+            <field name="phone_number" xsi:type="searchable" dataType="varchar"/>
+        </fieldset>
+    </indexer>
+</config>

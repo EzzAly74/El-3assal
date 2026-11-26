@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Magento\ImportExport\Model\Import">
+        <plugin name="spartrak_datatransfer_reindex_imported_products"
+                type="Spartrak\DataTransfer\Plugin\ImportExport\ReindexImportedProducts"/>
+    </type>
+    <!--
+      The product-id indexers an import leaves stale, in dependency order:
+      rule prices before product prices; catalogsearch_fulltext runs as a
+      dependent of catalog_product_price (indexer.xml), and on its own only
+      when price is on schedule. Stock is MSI's: saving the source items
+      reindexes them already.
+    -->
+    <!--
+      The admin session is only read when a batch path is built, never by the
+      daily purge cron — a proxy keeps cron from instantiating it at all.
+    -->
+    <type name="Spartrak\DataTransfer\Model\Photo\UploadBatch">
+        <arguments>
+            <argument name="authSession" xsi:type="object">Magento\Backend\Model\Auth\Session\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Spartrak\DataTransfer\Model\Import\ImportedProductReindexer">
+        <arguments>
+            <argument name="indexerIds" xsi:type="array">
+                <item name="catalogrule_product" xsi:type="string">catalogrule_product</item>
+                <item name="catalog_product_attribute" xsi:type="string">catalog_product_attribute</item>
+                <item name="catalog_product_category" xsi:type="string">catalog_product_category</item>
+                <item name="catalog_product_price" xsi:type="string">catalog_product_price</item>
+                <item name="catalogsearch_fulltext" xsi:type="string">catalogsearch_fulltext</item>
+                <item name="catalog_product_flat" xsi:type="string">catalog_product_flat</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+      Sheet rules beyond Magento's own validation. This module's own: a cell
+      for an attribute outside the row's attribute set, which Magento's import
+      would silently drop (Model\Product\AttributeSetGuard). Other modules add
+      theirs to the same array (Spartrak_Catalog: the brand/model pair).
+    -->
+    <type name="Spartrak\DataTransfer\Model\Product\Importer">
+        <arguments>
+            <argument name="rowValidators" xsi:type="array">
+                <item name="spartrak_attribute_set_guard" xsi:type="object">Spartrak\DataTransfer\Model\Product\AttributeSetGuard</item>
+            </argument>
+        </arguments>
+    </type>
+</config>

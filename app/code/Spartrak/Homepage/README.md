@@ -47,6 +47,8 @@ along with the migration path — the frontend only ever asks
 | `595:15115` | الأكثر مبيعا | `product_carousel` | live products from the chosen category |
 | `595:14586` | عروض مميزه | `product_carousel` | live products from the chosen category |
 | `595:14821` | شاهد المنتج، وأحكم بنفسك | `product_video_carousel` | live products + their Magento gallery video |
+| `695:46254` | تصفح جميع الماركات | `brand_carousel` | the `brand` attribute's options + their visual swatch logos |
+| `695:46254` (same component) | تصفح حسب المصنع | `manufacturer_carousel` | the `manufacturer` attribute's options + their visual swatch logos |
 
 A section that resolves to nothing renders **nothing** — no heading, no empty
 rail. So a freshly installed store shows a clean page, and each section appears
@@ -107,6 +109,36 @@ good banner plus one empty row still renders as a static banner.
   *before any JS loads*; the widget only teaches the arrows to call `scrollBy()`.
 - **The video is a facade.** No third-party iframe is requested until a shopper
   presses play.
+- **The part finder ships one level.** Its order (business spec, 2026-11-24) is
+  Brand → Model → Part Type → Part Subassembly → Part Name. Brand and Part Type
+  are server-rendered. Model comes from `Controller\Ajax\ModelOptions`: the
+  brand's **linked** models (Spartrak_Catalog's brand → model links, Catalog >
+  Inventory > Brands & Models) that also have an enabled, visible product of
+  that brand in Magento's `catalog_product_index_eav`
+  (`Model\ResourceModel\CascadeModelIndex`) — one primary-key read plus one
+  indexed query. A brand with no links at all falls back to the models its
+  products carry. Model is never inlined (thousands of options) and is only
+  requested once Brand is chosen. Once Brand / Model are chosen, every category
+  level comes from `Controller\Ajax\CascadeOptions` narrowed to categories that
+  hold such a product (`Model\ResourceModel\CascadeCategoryIndex`, one query per
+  level), so no combination leads to an empty page. Changing a field clears the
+  fields after it. The same finder drives the category page's quick-search
+  dialog (`Spartrak_Catalog::category/quick-search.phtml`).
+
+## The manufacturer strip
+
+`manufacturer_carousel` is the brand strip pointed at Magento's built-in
+`manufacturer` attribute (a Visual Swatch select): same block logic
+(`Block\Section\ManufacturerCarousel` extends `BrandCarousel`), same template,
+same carousel widget. Its data source is
+`Spartrak\Catalog\ViewModel\ManufacturerNavigation`, a DI virtual type of
+`BrandNavigation` with `attributeCode = manufacturer` — options in the admin's
+order, each option's swatch image as the logo, each tile linking to that
+manufacturer's filter, cached per store under its own key. Setup patch
+`AddManufacturerSection` adds the row (`home_manufacturers`, sort 16, after the
+brand strip); heading, order and visibility are dashboard-editable like any
+section. Upload each manufacturer's logo as its swatch image in Stores >
+Attributes > Product > manufacturer; until then the tile shows the initial.
 
 ## Frontend files (theme)
 

@@ -54,12 +54,13 @@ class ProductPromoCarousel extends ProductCarousel
      */
 
     /**
-     * Figma 595:15333 keeps the prev/next buttons in the rail's own header on
-     * this layout too, so the shared section header still carries them.
+     * Figma 1538:11238 moved this layout's prev/next out of the rail header
+     * (595:15333 is now the title alone) and over the track — see
+     * product-promo-carousel.phtml.
      */
     public function showsCarouselNav(): bool
     {
-        return $this->isCarousel();
+        return false;
     }
 
     /*

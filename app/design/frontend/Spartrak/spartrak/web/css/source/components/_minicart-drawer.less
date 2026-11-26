@@ -617,13 +617,53 @@
 // popup styling on some of them; wrapping it keeps the design exact and keeps
 // the popup the platform's own, which is the accessible, familiar one on a
 // phone.
+// ===========================================================================
+// REPORTED DEFECT: THE DROPDOWN ONLY OPENED WHEN THE DIGIT ITSELF WAS HIT
+// ===========================================================================
+// "I have to click on the number to show the dropdown — make it as in cart
+// page."
+//
+// The two controls looked identical and were built the other way round. On the
+// CART PAGE the <select> IS the drawn box: `.spartrak-cart-line__qty-select`
+// carries the 83x48, the border, the shadow and the padding, and the chevron
+// is an `::after` on the wrapper with `pointer-events: none`. Every pixel a
+// shopper can see is the control (components/_cart.less).
+//
+// HERE the wrapper was the box — it held the border, the shadow and a
+// `padding: 8px 24px` — and the <select> inside it was `width: 2ch` with no
+// padding at all. So of a box roughly 72px wide, about 16px opened the
+// dropdown; the 24px of padding on each side and the chevron beside it are not
+// the select and swallowed the tap. On a phone that is a control that mostly
+// does not respond.
+//
+// It is fixed the cart page's way: the padding moves off the wrapper and onto
+// the <select>, which then spans the whole interior, and the chevron is taken
+// out of flow so it can sit over the select instead of beside it. The wrapper
+// keeps the border, the background, the shadow and BOTH focus rules — the
+// `:focus-within` halo and the `:has(:focus-visible)` ring below still apply
+// to exactly the box a shopper reads as the control.
+//
+// THE RENDERED BOX IS UNCHANGED, which is the point — this is a hit-area fix,
+// not a redesign. Before, reading in from the start edge:
+//     24 (wrapper pad) | 2ch value | 8 gap | 16 chevron | 24 (wrapper pad)
+// after:
+//     select spans the box with `padding-inline: 24px 48px`, and 48 = 24 + 16
+//     + 8, the chevron's old slot to the pixel. The value is centred in what
+//     is left, which puts its centre at 24 + 1ch from the start edge — where
+//     it already was.
 .spartrak-minicart-line__qty {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
   flex: 0 0 auto;
-  padding: 8px 24px;
+  // STATED, NOT OMITTED. Simply deleting the old `padding: 8px 24px` left
+  // this element's mobile override — `padding-inline: 12px`, further down
+  // this file — as the last word, and 24px of untappable box came straight
+  // back on a phone (measured: a 116px box around a 90px select). That
+  // override now narrows the SELECT's padding instead. Zero here says the
+  // wrapper has no padding at any width, so the box that is drawn and the
+  // box that responds to a tap cannot drift apart again.
+  padding: 0;
   border: 1px solid var(--color-border-default);
   background-color: var(--color-bg-surface);
   box-shadow: var(--shadow-input);
@@ -653,13 +693,20 @@
   -webkit-appearance: none;
   -moz-appearance: none;
 
-  // Wide enough for two digits without reserving room for a scrollbar the
-  // way `auto` would; `ch` follows the font, so it holds if the type scale
-  // changes.
-  width: 2ch;
-  // The chevron is a sibling, not a background on this element, so the
-  // select needs no room for it — the flex gap above provides it.
-  padding: 0;
+  // THE WHOLE BOX IS THE CONTROL. `2ch` plus the wrapper's own padding is
+  // what made only the digit clickable — see the note on the wrapper above.
+  // The 2ch is still here, as the VALUE slot: wide enough for two digits
+  // without reserving room for a scrollbar the way `auto` would, and `ch`
+  // follows the font so it holds if the type scale changes. What is new is
+  // that the padding belongs to the select now, so the box it paints and the
+  // box that responds to a tap are the same box.
+  box-sizing: content-box;
+  inline-size: 2ch;
+  // 24 at the reading start, as the wrapper had. 48 at the reading end is
+  // that same 24 plus the chevron's 16 and the 8 that separated them — the
+  // chevron is absolutely positioned into exactly that slot below.
+  padding-block: 8px;
+  padding-inline: 24px 48px;
   border: 0;
   background: none;
   box-shadow: none;
@@ -729,9 +776,17 @@
   }
 }
 
+// Out of flow and over the select, so the select can span the box underneath
+// it. `pointer-events: none` is what lets a tap on the chevron fall through to
+// the control — the same arrangement `.spartrak-cart-line__qty::after` uses on
+// the cart page. 24px from the reading end is where the flex layout put it.
 .spartrak-minicart-line__qty-chevron {
-  .spartrak-icon("chevron-down-16.svg"; 16px; var(--color-text-primary));
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 24px;
+  transform: translateY(-50%);
   pointer-events: none;
+  .spartrak-icon("chevron-down-16.svg"; 16px; var(--color-text-primary));
 }
 
 .spartrak-minicart-line__options {
@@ -1113,9 +1168,17 @@ body.spartrak-minicart-open {
   }
 
   // The 24px inline padding is what makes this box wide; at this width the
-  // price and the control would otherwise collide.
-  .spartrak-minicart-line__qty {
-    padding-inline: 12px;
+  // price and the control would otherwise collide. It is narrowed on the
+  // <select>, not on the wrapper, for the reason recorded where the desktop
+  // value is set: padding on the wrapper is box a shopper can see and tap
+  // that is not the control. The chevron's slot narrows with it —
+  // 12 + 16 + 8 = 36.
+  .spartrak-minicart-line__qty-select {
+    padding-inline: 12px 36px;
+  }
+
+  .spartrak-minicart-line__qty-chevron {
+    inset-inline-end: 12px;
   }
 }
 

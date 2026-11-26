@@ -7,6 +7,7 @@
 
   Magento_Catalog                    - product gallery upload controller and
                                        the CategoryImageUpload virtualType.
+  Magento_CatalogImportExport        - the product import's own image Uploader.
   Magento_Cms                        - Wysiwyg\Images\Storage, the allow-list
                                        behind the description editor's media
                                        browser (extensions AND mime types).
@@ -21,6 +22,7 @@
     <module name="Spartrak_MediaWebp">
         <sequence>
             <module name="Magento_Catalog"/>
+            <module name="Magento_CatalogImportExport"/>
             <module name="Magento_Cms"/>
             <module name="Magento_MediaStorage"/>
             <module name="Magento_MediaGalleryIntegration"/>

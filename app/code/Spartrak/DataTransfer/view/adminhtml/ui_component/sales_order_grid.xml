@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!--
+  Sales > Orders > Export: the "Excel XML" option is REPLACED (same option
+  name, so the merge overrides it) by a real .xlsx with one row per ordered
+  item and the order, customer, fulfilment and payment details beside it —
+  see Model\Order\Exporter. CSV stays core's.
+-->
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <listingToolbar name="listing_top">
+        <exportButton name="export_button">
+            <settings>
+                <options>
+                    <option name="xml" xsi:type="array">
+                        <item name="value" xsi:type="string">xlsx</item>
+                        <item name="label" xsi:type="string" translate="true">Excel (order details)</item>
+                        <item name="url" xsi:type="string">spartrak_datatransfer/order/export</item>
+                    </option>
+                </options>
+            </settings>
+        </exportButton>
+    </listingToolbar>
+</listing>

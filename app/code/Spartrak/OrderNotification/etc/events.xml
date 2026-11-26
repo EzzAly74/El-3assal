@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!--
+  sales_model_service_quote_submit_success fires once the order is saved and
+  committed — for the storefront checkout and for an order created in the
+  admin alike (both go through QuoteManagement::submit). Global area for that
+  reason. The observer only INSERTs one queue row.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <event name="sales_model_service_quote_submit_success">
+        <observer name="spartrak_order_notification_queue_alert"
+                  instance="Spartrak\OrderNotification\Observer\QueueOrderAlert"/>
+    </event>
+</config>

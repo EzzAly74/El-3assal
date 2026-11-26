@@ -13,6 +13,7 @@ use Magento\Framework\DataObject\IdentityInterface;
 use Magento\Framework\View\Element\Template;
 use Magento\Framework\View\Element\Template\Context;
 use Spartrak\Homepage\Block\Section\AbstractSection;
+use Spartrak\Homepage\Model\Banner;
 use Spartrak\Homepage\Model\Section;
 use Spartrak\Homepage\Model\SectionList;
 use Spartrak\Homepage\Model\SectionRenderers;
@@ -221,10 +222,17 @@ class Sections extends Template implements IdentityInterface
     }
 
     /**
+     * Every rendered section's tags, plus the two bare list tags — always,
+     * even when no section is enabled, so enabling the first one or adding a
+     * banner still drops this page and this block (see Section::getIdentities).
+     *
      * @return string[]
      */
     public function getIdentities(): array
     {
-        return $this->sectionList->getIdentities();
+        return array_values(array_unique(array_merge(
+            [Section::CACHE_TAG, Banner::CACHE_TAG],
+            $this->sectionList->getIdentities()
+        )));
     }
 }

@@ -1,0 +1,25 @@
+<?php
+/**
+ * Spartrak — the shopper's order note, as a row in the admin order view's
+ * "Order & Account Information" table.
+ *
+ * Rendered as a child of core's `order_info` block, which prints it inside
+ * `<table class="admin__table-secondary order-information-table">`. So this
+ * file emits a `<tr>` and nothing else — a wrapper element here would be
+ * invalid inside a table body and browsers would hoist it out of the table.
+ *
+ * The block returns '' when the order carries no note, so this template is
+ * only ever reached with something to show.
+ *
+ * `nl2br` over the ESCAPED string, never the raw one: escapeHtml() first
+ * turns any markup the shopper typed into text, and nl2br then adds the only
+ * tags in the output. Doing it the other way round would let a note contain
+ * live HTML.
+ *
+ * @var \Spartrak\Checkout\Block\Adminhtml\Order\View\CustomerNote $block
+ */
+?>
+<tr>
+    <th><?= $block->escapeHtml(__('Customer Comment')) ?></th>
+    <td><?= nl2br($block->escapeHtml((string) $block->getCustomerNote())) ?></td>
+</tr>

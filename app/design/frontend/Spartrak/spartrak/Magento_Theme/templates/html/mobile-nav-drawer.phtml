@@ -171,12 +171,22 @@ foreach ($l1Nodes as $l1) {
                 </section>
             <?php endif; ?>
 
-            <section class="spartrak-mobile-drawer__group" data-group="offers">
-                <a class="spartrak-mobile-drawer__row" href="<?= $block->escapeUrl($block->getUrl('offers')) ?>">
-                    <span class="spartrak-mobile-drawer__row-label"><?= $block->escapeHtml(__('Offers')) ?></span>
-                    <span class="spartrak-mobile-drawer__row-chevron" aria-hidden="true"></span>
-                </a>
-            </section>
+            <?php /*
+              REMOVED: a hardcoded "Offers" row.
+
+              It was `getUrl('offers')` — a route this installation does not
+              define and no module registers, so the row rendered a chevron
+              that took a shopper to a 404. It was also the only entry in this
+              drawer not derived from Magento data: the categories above come
+              from the topmenu tree and the brands from the brand attribute,
+              while this one was a label and a route written into the template.
+              CLAUDE.md sections 5 and 9 rule out both halves of that.
+
+              It is deleted rather than commented out or pointed at a real URL.
+              If the merchant wants an offers destination in the drawer it is a
+              category (or a CMS page) in the tree, which this template already
+              renders without a line of change.
+            */ ?>
         </div>
 
         <?php

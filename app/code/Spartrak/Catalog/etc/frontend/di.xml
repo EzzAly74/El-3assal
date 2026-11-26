@@ -28,4 +28,30 @@
         <plugin name="spartrak_separate_xhr_page_cache_entries"
                 type="Spartrak\Catalog\Plugin\PageCache\SeparateXhrCacheEntries"/>
     </type>
+
+    <!--
+      THE PDP GALLERY IS SERVED AS WebP.
+
+      Measured on /ar/sp-9069.html: one 650x650 product PNG is 519 KB and
+      688 ms — 69% of that page's entire image weight, and the element the
+      shopper is waiting on. Magento already resized it; what it will not do
+      is re-encode it, because Gd2's format map has no WebP on 2.4.8.
+
+      Frontend-only, and scoped to the one block method that feeds the
+      Fotorama widget — deliberately NOT the shared product-image URL layer,
+      which also feeds order emails and PDFs where WebP is not safe. The
+      plugin never changes an image's dimensions and falls back to the
+      original URL on every failure path; its header has the full reasoning.
+    -->
+    <type name="Magento\Catalog\Block\Product\View\Gallery">
+        <plugin name="spartrak_webp_gallery_images"
+                type="Spartrak\Catalog\Plugin\Product\WebpGalleryImages"/>
+        <!--
+          The main (base) image first, so the gallery opens at its beginning:
+          right on the Arabic store, left on the English one. Core orders the
+          strip by position but opens on the base image wherever it sits.
+        -->
+        <plugin name="spartrak_main_image_first_in_gallery"
+                type="Spartrak\Catalog\Plugin\Product\MainImageFirstInGallery"/>
+    </type>
 </config>

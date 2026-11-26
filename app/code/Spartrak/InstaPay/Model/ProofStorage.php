@@ -59,6 +59,10 @@ class ProofStorage
      * their banking app on an iPhone is the single most likely way this feature
      * is used - so refusing it would break the common case.
      *
+     * PNG is added on top of Figma's list: it is what Android and desktop
+     * screenshots are saved as, so a receipt captured with the screenshot key
+     * rather than the camera is a PNG, and refusing it was reported as a bug.
+     *
      * PDF is NOT accepted. A PDF can carry script and is a well-trodden route
      * to stored XSS when something later renders it inline; a receipt is an
      * image, and keeping the list to images keeps the attack surface to image
@@ -67,6 +71,7 @@ class ProofStorage
     private const ALLOWED = [
         'jpg'  => ['image/jpeg'],
         'jpeg' => ['image/jpeg'],
+        'png'  => ['image/png'],
         'heic' => ['image/heic', 'image/heif'],
     ];
 
@@ -90,6 +95,20 @@ class ProofStorage
     public function getAllowedExtensions(): array
     {
         return array_keys(self::ALLOWED);
+    }
+
+    /**
+     * The Content-Type to serve a stored proof with, from its stored extension.
+     *
+     * The stored extension is derived from the file's bytes (resolveExtension()),
+     * so this is the one place that maps it back; both proof controllers ask
+     * here rather than each keeping its own copy of the list.
+     */
+    public function getMimeType(string $storedPath): string
+    {
+        $extension = strtolower(pathinfo($storedPath, PATHINFO_EXTENSION));
+
+        return self::ALLOWED[$extension][0] ?? 'application/octet-stream';
     }
 
     /**
@@ -187,9 +206,9 @@ class ProofStorage
      * Decide the extension from what the file IS, not what it is called.
      *
      * The browser-supplied name and Content-Type are both trivially forged, so
-     * the type is taken from the bytes. getimagesize() covers JPEG; HEIC is
-     * newer than getimagesize() and is identified by its ISO-BMFF brand instead,
-     * which is a fixed marker at a known offset.
+     * the type is taken from the bytes. getimagesize() covers JPEG and PNG; HEIC
+     * is newer than getimagesize() and is identified by its ISO-BMFF brand
+     * instead, which is a fixed marker at a known offset.
      *
      * @param array<string, mixed> $file
      * @throws LocalizedException
@@ -200,8 +219,14 @@ class ProofStorage
 
         $info = @getimagesize($path);
 
-        if (is_array($info) && ($info['mime'] ?? '') === 'image/jpeg') {
+        $mime = is_array($info) ? $info['mime'] : '';
+
+        if ($mime === 'image/jpeg') {
             return 'jpg';
+        }
+
+        if ($mime === 'image/png') {
+            return 'png';
         }
 
         if ($this->looksLikeHeic($path)) {

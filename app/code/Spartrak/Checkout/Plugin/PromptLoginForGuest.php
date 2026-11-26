@@ -12,6 +12,7 @@ use Magento\Checkout\Helper\Data as CheckoutHelper;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\Controller\Result\RedirectFactory;
 use Magento\Framework\Controller\ResultInterface;
+use Magento\Framework\UrlInterface;
 use Spartrak\CustomerAuth\ViewModel\PostLoginDestinations;
 
 /**
@@ -93,12 +94,13 @@ class PromptLoginForGuest
      * `login` is the widget's first step. `checkout` is a key in
      * PostLoginDestinations, NOT a path — see the class header.
      */
-    private const AUTH_FRAGMENT = 'auth=login&next=' . PostLoginDestinations::CHECKOUT;
+    private const AUTH_FRAGMENT = '#auth=login&next=' . PostLoginDestinations::CHECKOUT;
 
     public function __construct(
         private readonly CustomerSession $customerSession,
         private readonly CheckoutHelper $checkoutHelper,
-        private readonly RedirectFactory $redirectFactory
+        private readonly RedirectFactory $redirectFactory,
+        private readonly UrlInterface $url
     ) {
     }
 
@@ -116,8 +118,11 @@ class PromptLoginForGuest
         // Deliberately NO message. The modal is the message, and a toast behind
         // it would say the same thing twice — once as an error the shopper
         // cannot act on.
+        // Appended, not passed as `_fragment`: Magento's URL builder
+        // percent-encodes that (`#auth%3Dlogin%26next%3D...`), which the
+        // widget's `#auth=` reader never matches — the modal never opened.
         return $this->redirectFactory->create()
-            ->setPath('checkout/cart', ['_fragment' => self::AUTH_FRAGMENT]);
+            ->setUrl($this->url->getUrl('checkout/cart', ['_secure' => true]) . self::AUTH_FRAGMENT);
     }
 
     /**

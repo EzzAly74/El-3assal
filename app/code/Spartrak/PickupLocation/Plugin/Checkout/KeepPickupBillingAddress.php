@@ -12,6 +12,8 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Api\Data\AddressInterface;
 use Magento\Quote\Api\Data\PaymentInterface;
+use Spartrak\PickupLocation\Model\CustomerContact;
+use Spartrak\PickupLocation\Model\PickupType;
 use Spartrak\PickupLocation\Model\PlaceholderAddress;
 
 /**
@@ -89,7 +91,8 @@ class KeepPickupBillingAddress
 {
     public function __construct(
         private readonly CartRepositoryInterface $cartRepository,
-        private readonly PlaceholderAddress $placeholderAddress
+        private readonly PlaceholderAddress $placeholderAddress,
+        private readonly CustomerContact $customerContact
     ) {
     }
 
@@ -133,11 +136,22 @@ class KeepPickupBillingAddress
      */
     private function keepBetterAddress(int $cartId, ?AddressInterface $billingAddress): ?AddressInterface
     {
-        if ($billingAddress === null || !$this->placeholderAddress->isPlaceholder($billingAddress)) {
+        if ($billingAddress === null || !$this->isPickupQuote($cartId)) {
             return $billingAddress;
         }
 
-        return $this->isPickupQuote($cartId) ? null : $billingAddress;
+        if ($this->placeholderAddress->isPlaceholder($billingAddress)) {
+            return null;
+        }
+
+        // A real address the browser chose is kept — but the contact half it
+        // may lack (a Google account's address has no telephone) is filled
+        // from the account, exactly as the shipping step fills the pickup
+        // address, so BillingAddressValidationRule does not refuse the order
+        // at the very last step.
+        $this->customerContact->fillFromAccount($billingAddress, $cartId);
+
+        return $billingAddress;
     }
 
     /**
@@ -161,6 +175,12 @@ class KeepPickupBillingAddress
 
         $shippingAddress = $quote->getShippingAddress();
 
-        return $shippingAddress !== null && (int) $shippingAddress->getData('spartrak_pickup_id') > 0;
+        // The pickup TYPE, not a positive id: a depot the shopper added
+        // themselves (Model\CustomDepot) is a pickup with no id at all, and
+        // must keep its billing address exactly as a listed one does.
+        // ApplyPickupLocation clears the type for a delivery, so it is set
+        // only while the shipping address really is a pickup point.
+        return $shippingAddress !== null
+            && PickupType::isValid((string) $shippingAddress->getData('spartrak_pickup_type'));
     }
 }

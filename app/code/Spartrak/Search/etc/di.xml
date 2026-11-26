@@ -69,4 +69,12 @@
             <argument name="collectionFactory" xsi:type="object">elasticsearchFulltextSearchCollectionFactory</argument>
         </arguments>
     </type>
+    <!--
+      Global, not frontend: the search index is written from cron (mview),
+      the admin (reindex on save) and the CLI — never from the storefront.
+    -->
+    <type name="Magento\Elasticsearch\Model\Indexer\IndexerHandler">
+        <plugin name="spartrak_search_expire_suggestions"
+                type="Spartrak\Search\Plugin\Indexer\ExpireSuggestionsOnIndexWrite"/>
+    </type>
 </config>

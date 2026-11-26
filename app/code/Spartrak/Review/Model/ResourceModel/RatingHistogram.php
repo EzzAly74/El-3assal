@@ -175,10 +175,19 @@ class RatingHistogram
                     'store.review_id = review.review_id',
                     []
                 )
+                // "Somebody wrote something": a star-only review (see
+                // Plugin\Review\AllowRatingOnlyReview) is stored with an empty
+                // `detail` and counts under تقييمات only, never here.
+                ->join(
+                    ['detail' => $this->resource->getTableName('review_detail')],
+                    'detail.review_id = review.review_id',
+                    []
+                )
                 ->columns(['reviews' => new \Zend_Db_Expr('COUNT(*)')])
                 ->where('review.entity_pk_value = ?', $productId)
                 ->where('review.status_id = ?', Review::STATUS_APPROVED)
-                ->where('store.store_id = ?', $storeId);
+                ->where('store.store_id = ?', $storeId)
+                ->where("TRIM(detail.detail) <> ''");
 
             return (int) $connection->fetchOne($select);
         } catch (\Exception $e) {

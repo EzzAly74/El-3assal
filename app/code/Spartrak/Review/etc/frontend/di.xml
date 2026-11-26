@@ -24,6 +24,15 @@
                 type="Spartrak\Review\Plugin\Review\SupplyFieldsFigmaDoesNotCollect"
                 sortOrder="10"/>
     </type>
+    <!--
+      Star-only reviews: a rating with no comment is a complete review on the
+      storefront. Frontend only, so admin moderation keeps core's rules.
+    -->
+    <type name="Magento\Review\Model\Review">
+        <plugin name="spartrak_review_allow_rating_only"
+                type="Spartrak\Review\Plugin\Review\AllowRatingOnlyReview"
+                sortOrder="10"/>
+    </type>
     <type name="Magento\Review\Model\ResourceModel\Review">
         <plugin name="spartrak_review_publish_to_every_store_view"
                 type="Spartrak\Review\Plugin\Review\PublishReviewToEveryStoreView"

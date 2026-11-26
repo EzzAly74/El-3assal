@@ -175,6 +175,21 @@ class Hero extends CategoryView
         return $this->getImageResolver()->resolve($this->getCurrentCategory(), HeroAttributes::ATTR_IMAGE_MOBILE);
     }
 
+    /**
+     * The band's <picture>, as WebP renditions with a srcset — see
+     * ViewModel\CategoryImage::picture(). Null when no artwork is set.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getPicture(): ?array
+    {
+        return $this->getImageResolver()->picture(
+            $this->getCurrentCategory(),
+            HeroAttributes::ATTR_IMAGE,
+            HeroAttributes::ATTR_IMAGE_MOBILE
+        );
+    }
+
     public function hasImage(): bool
     {
         return $this->getDesktopImageUrl() !== '' || $this->getMobileImageUrl() !== '';

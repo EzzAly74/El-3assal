@@ -606,16 +606,76 @@
 // `width: 100%` on an absolutely positioned element resolves against its
 // containing block's PADDING box — the card's — so this is exactly the card's
 // interior width, matching `inset-inline-start: 0` from the base rule.
+//
+// SUPERSEDED (2026-10-07) by Figma 817:22303, which draws the category panel
+// as a 532px card under its own item, sized to its six-tile rows — the
+// full-card width left ~850px of empty panel beside every group. The hover
+// bridge still reaches: the panel's inline start is now placed under the
+// hovered item by spartrak-mega-nav.js (note 5), via
+// `--spartrak-flyout-offset`, clamped inside the card. With no JS it opens at
+// the card's inline start, the previous behaviour.
 .spartrak-mega-nav__flyout--category {
-  width: 100%;
+  inset-inline-start: var(--spartrak-flyout-offset, 0);
+  box-sizing: border-box;
+  // Figma: 532 wide, so the 492px content row holds six 64px tiles at 16px.
+  width: ~"min(532px, 100%)";
   min-width: 0;
   max-width: none;
   height: auto;
   max-height: 540px;
   overflow-y: auto;
+  // Figma's 1px border/default. Drawn inset rather than as a `border`
+  // because the block-start border is already the transparent hover bridge
+  // (base rule) — an inset shadow sits on the padding edge, exactly where
+  // Figma's inside stroke is, without disturbing it.
+  box-shadow: inset 0 0 0 1px var(--color-border-default);
 
   // The bridge, `top` and `background-clip` that used to be restated here are
   // in the base rule now — both panels share the same geometry. See it.
+
+  .spartrak-mega-nav__flyout-content {
+    padding: 20px;
+  }
+
+  // Figma: header and tiles 24px apart.
+  .spartrak-mega-nav__flyout-group-header {
+    margin-block-end: 24px;
+  }
+
+  // Heading/H5 for both: bold 16 — the title in text/primary, the link in
+  // action/primary.
+  .spartrak-mega-nav__flyout-view-all {
+    font-size: var(--text-16);
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .spartrak-mega-nav__flyout-tiles {
+    gap: 20px 16px;
+  }
+
+  // "Card Category": a 64px circle on bg/surface with a 1px border/default,
+  // holding the 58px round artwork. The 2px padding + content-box clip is
+  // what makes the artwork its own 58px circle inside the ring, rather than
+  // a square cut by the 62px inner edge.
+  .spartrak-mega-nav__flyout-tile-image {
+    box-sizing: border-box;
+    padding: 2px;
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-pill);
+    background-color: var(--color-bg-surface);
+    background-origin: content-box;
+    background-clip: content-box;
+    background-size: cover;
+  }
+
+  // Body/Small, one line, ellipsised — Figma's "ماسي فيرج..." truncation.
+  .spartrak-mega-nav__flyout-tile-label {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
 }
 
 // Node 704:26443 "Categoreis". RTL child order (see topmenu.phtml) puts this
@@ -680,8 +740,16 @@
 //
 // The logos themselves are admin-uploaded swatch images, not theme assets —
 // see Spartrak\Catalog\ViewModel\BrandNavigation for why and how.
+// THE TWO PANES SPLIT THE PANEL EQUALLY — Figma 704:26367 is 848px holding
+// the brand pane (704:26408) and the sub-category pane (704:26368) at 424px
+// each. `flex: 1 1 0`, not `1 1 auto`: with an `auto` basis each pane starts
+// from its max-content width, and the brand grid's is every logo on one line
+// (~2000px), so it took almost the whole panel and crushed the sub-category
+// pane into a sliver with a horizontal scrollbar. A zero basis shares the
+// width evenly whatever the content: 424 + 424 at the design width, and still
+// half each when the panel clamps narrower.
 .spartrak-mega-nav__flyout-brands {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   height: 100%;
   overflow-y: auto;
@@ -729,13 +797,22 @@
   background: var(--color-bg-surface);
   overflow: hidden;
 
-  img {
+  // The mark itself. A background rather than an <img>, so it is not
+  // downloaded until the panel is actually opened — the template carries the
+  // measurement that forced the change (~75 KB of swatch fetched on every
+  // page for a closed dropdown) and why `loading="lazy"` did not prevent it.
+  //
+  // Brand marks are wildly different aspect ratios (a wordmark vs a roundel),
+  // so they are fitted rather than cropped — never stretched. `contain` is
+  // the background-sizing equivalent of the `object-fit: contain` this
+  // replaces, so the marks render identically.
+  .spartrak-mega-nav__brand-logo {
     display: block;
     width: 58px;
     height: 58px;
-    // Brand marks are wildly different aspect ratios (a wordmark vs a
-    // roundel), so they are fitted rather than cropped — never stretched.
-    object-fit: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
   }
 }
 
@@ -768,8 +845,9 @@
   overflow: hidden;
 }
 
+// Equal partner of the brand pane — see the note above it.
 .spartrak-mega-nav__flyout-content {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   height: 100%;
   overflow-y: auto;
@@ -833,16 +911,42 @@
   text-decoration: none;
 }
 
-// Node 705:31238 "Image Contrainer". Figma's own fallback fill for this box
-// IS bg/field — there is no category image wired into this component set
-// (Product Image is confirmed separately not wired into Card - Product
-// either, per figma-map.md), so every tile in the source frame already shows
-// this plate. Not a placeholder invented here.
+// Node 705:31238 "Image Contrainer" — the 64x64 plate, and the category
+// photograph drawn into it.
+//
+// THE PLATE IS NOT A PLACEHOLDER, IT IS THE DESIGN. bg/field is Figma's own
+// fill for this box, and 704:26367 renders each category's artwork ON it, not
+// instead of it — the parts are shot on a light sweep and the plate is what
+// they sit on. So the plate stays whether or not there is an image, which is
+// also what keeps the tile grid from reflowing between a category that has
+// artwork and one that does not.
+//
+// A category with no image set renders this element EMPTY, exactly as it did
+// before artwork existed. That is a state the design draws, not a gap.
 .spartrak-mega-nav__flyout-tile-image {
   flex: 0 0 auto;
   width: 64px;
   height: 64px;
   background: var(--color-bg-field);
+}
+
+// THE ARTWORK ARRIVES AS A BACKGROUND, set inline per tile by the template —
+// see the long note there for why a background and not an `<img loading=
+// "lazy">` (measured: lazy images in this closed panel ARE fetched; a
+// background provably is not until the element generates a box).
+//
+// `contain`, not `cover`: these are parts photographed whole, and cropping
+// one to fill a square is how a crankshaft becomes an unidentifiable grey
+// bar. The bg/field plate fills whatever the aspect ratio leaves over, which
+// is exactly how 704:26367 composes them.
+//
+// Declared here rather than inline so the template carries only the URL —
+// the one part of this that is content. Sizing, repeat and position are
+// presentation and belong to the theme (CLAUDE.md section 7).
+.spartrak-mega-nav__flyout-tile-image {
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
 }
 
 .spartrak-mega-nav__flyout-tile-label {

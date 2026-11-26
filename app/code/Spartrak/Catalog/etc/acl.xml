@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!--
+  Catalog > Inventory > Brands & Models: who may change which models belong to
+  which brand. Its own leaf beside Products and Categories, because the links
+  drive the storefront finder and gate product saves — a privilege worth
+  granting on purpose. The parent chain restates core's exactly.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Acl/etc/acl.xsd">
+    <acl>
+        <resources>
+            <resource id="Magento_Backend::admin">
+                <resource id="Magento_Catalog::catalog">
+                    <resource id="Magento_Catalog::catalog_inventory">
+                        <resource id="Spartrak_Catalog::brand_models" title="Brands &amp; Models" translate="title" sortOrder="30"/>
+                    </resource>
+                </resource>
+            </resource>
+        </resources>
+    </acl>
+</config>

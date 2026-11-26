@@ -92,6 +92,24 @@ $inputId = 'spartrak-instapay-proof';
         <!-- Figma 586:7751 - the InstaPay brand mark in a 100px ring. -->
         <span class="spartrak-instapay__brand" aria-hidden="true"></span>
 
+        <?php $stepsImage = $transfer->getStepsImage(); ?>
+        <?php if ($stepsImage !== null) : ?>
+            <?php /*
+              Figma 1544:13199 — "اضغط لمشاهده خطوات التحويل": the strip that
+              opens the admin's transfer-steps illustration. A real <button>
+              (it opens a dialog, it goes nowhere), wired to the theme's one
+              shared dialog by `data-spartrak-dialog-open`.
+            */ ?>
+            <button type="button"
+                    class="spartrak-instapay__steps"
+                    data-spartrak-dialog-open="instapay-steps">
+                <span class="spartrak-instapay__steps-label">
+                    <?= $escaper->escapeHtml(__('Click to view the transfer steps')) ?>
+                </span>
+                <span class="spartrak-instapay__steps-icon" aria-hidden="true"></span>
+            </button>
+        <?php endif; ?>
+
         <dl class="spartrak-instapay__facts">
             <div class="spartrak-instapay__fact">
                 <dt class="spartrak-instapay__fact-label">
@@ -108,6 +126,29 @@ $inputId = 'spartrak-instapay-proof';
                     </dt>
                     <dd class="spartrak-instapay__fact-value">
                         <?= $escaper->escapeHtml($transfer->getMerchantName()) ?>
+                    </dd>
+                </div>
+            <?php endif; ?>
+            <?php /* The beneficiary bank account (admin: Payment Methods >
+                     InstaPay). Same row as the two above; each hides itself
+                     when the admin left it empty. */ ?>
+            <?php if ($transfer->getBankName() !== '') : ?>
+                <div class="spartrak-instapay__fact">
+                    <dt class="spartrak-instapay__fact-label">
+                        <?= $escaper->escapeHtml(__('Bank')) ?>
+                    </dt>
+                    <dd class="spartrak-instapay__fact-value">
+                        <?= $escaper->escapeHtml($transfer->getBankName()) ?>
+                    </dd>
+                </div>
+            <?php endif; ?>
+            <?php if ($transfer->getBankAccountNumber() !== '') : ?>
+                <div class="spartrak-instapay__fact">
+                    <dt class="spartrak-instapay__fact-label">
+                        <?= $escaper->escapeHtml(__('Account number')) ?>
+                    </dt>
+                    <dd class="spartrak-instapay__fact-value" dir="ltr">
+                        <?= $escaper->escapeHtml($transfer->getBankAccountNumber()) ?>
                     </dd>
                 </div>
             <?php endif; ?>
@@ -288,6 +329,42 @@ $inputId = 'spartrak-instapay-proof';
             ) ?>
         </p>
     </form>
+
+    <?php if ($stepsImage !== null) : ?>
+        <?php /*
+          The transfer-steps illustration, in the theme's shared dialog
+          (js/spartrak-dialog.js — native <dialog>, Escape, focus return).
+
+          A CSS background with role="img", not an <img>: a background is only
+          fetched when its element generates a box, so the picture costs nothing
+          until the shopper opens the dialog (the same measured finding as the
+          mega-menu tiles — a lazy <img> inside a closed panel can still be
+          requested). role="img" + aria-label keeps it a real, named image for
+          assistive tech. The admin's own width/height become the aspect-ratio,
+          so the box is reserved before the picture paints.
+        */ ?>
+        <dialog class="spartrak-dialog spartrak-instapay-steps"
+                aria-labelledby="spartrak-instapay-steps-title"
+                data-mage-init='<?= $escaper->escapeHtmlAttr(json_encode(['spartrakDialog' => ['id' => 'instapay-steps']])) ?>'>
+            <div class="spartrak-dialog__panel">
+                <div class="spartrak-dialog__header">
+                    <h2 class="spartrak-dialog__title" id="spartrak-instapay-steps-title">
+                        <?= $escaper->escapeHtml(__('Transfer steps')) ?>
+                    </h2>
+                    <button type="button"
+                            class="spartrak-dialog__close"
+                            data-spartrak-dialog-close
+                            aria-label="<?= $escaper->escapeHtmlAttr(__('Close')) ?>"></button>
+                </div>
+                <span class="spartrak-instapay-steps__image"
+                      role="img"
+                      aria-label="<?= $escaper->escapeHtmlAttr(
+                          $stepsImage['alt'] !== '' ? $stepsImage['alt'] : __('Transfer steps')
+                      ) ?>"
+                      style="background-image:url(&#039;<?= $escaper->escapeHtmlAttr($stepsImage['url']) ?>&#039;);aspect-ratio:<?= (int) $stepsImage['width'] ?>/<?= (int) $stepsImage['height'] ?>;max-inline-size:<?= (int) $stepsImage['width'] ?>px"></span>
+            </div>
+        </dialog>
+    <?php endif; ?>
 </div>
 
 <script type="text/x-magento-init">

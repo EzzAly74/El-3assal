@@ -103,10 +103,13 @@
   color: var(--color-text-muted);
 }
 
-// Figma 595:15940 / 595:15941 — two rows of two, gap 12 both ways.
-// A two-column GRID rather than two flex rows: it collapses to one column on a
-// phone with a single line, and a field that is absent (no brands configured,
-// say) does not leave a hole in its row.
+// Figma 595:15940 / 595:15941 / 1571:11221 — two rows of two, then the fifth
+// field alone on the inline-start side; gap 12 both ways.
+// A two-column GRID rather than flex rows: auto-placement puts the fifth field
+// in the first column — the inline-start side, which is the right in Arabic —
+// exactly where Figma draws it, it collapses to one column on a phone with a
+// single line, and a field that is absent (no brands configured, say) does not
+// leave a hole in its row.
 .spartrak-home-finder__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -119,15 +122,10 @@
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-
-  &[hidden] {
-    display: none;
-  }
 }
 
-// Figma 595:15922 — 14px medium with a danger-red required asterisk. The
-// asterisk is GENERATED, not typed into the label text, so it never ends up
-// inside a translation string or read aloud as part of the field name.
+// Figma 595:15922 — 14px medium. Figma also draws a red required asterisk;
+// it is deliberately not rendered, because no field in the finder is required.
 .spartrak-home-finder__label {
   font-size: var(--text-14);
   font-weight: 500;
@@ -241,7 +239,7 @@
     max-width: ~"calc(100% - (@{home-gutter-mobile} * 2))";
   }
 
-  // Four dropdowns side by side do not fit a phone; one column, same gap.
+  // Two dropdowns side by side do not fit a phone; one column, same gap.
   .spartrak-home-finder__grid {
     grid-template-columns: minmax(0, 1fr);
   }

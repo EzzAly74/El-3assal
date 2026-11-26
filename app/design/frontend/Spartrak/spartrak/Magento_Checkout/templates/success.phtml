@@ -55,10 +55,13 @@ $items = $success->getItems();
 
             <div class="spartrak-success__intro">
                 <h1 class="spartrak-success__title">
-                    <?= $escaper->escapeHtml(__('Payment successful!')) ?>
+                    <?php /* Not "payment successful": the order still awaits the
+                       store's confirmation (client decision at handoff), and
+                       says so in the same words as the order list. */ ?>
+                    <?= $escaper->escapeHtml(__('Your order has been received!')) ?>
                 </h1>
                 <p class="spartrak-success__lead">
-                    <?= $escaper->escapeHtml(__('Thank you for your purchase. Your order has been placed successfully.')) ?>
+                    <?= $escaper->escapeHtml(__('Thank you for your purchase. Your order is under review, and its status will be updated on the My Orders page.')) ?>
                 </p>
 
                 <?php if ($success->getOrderNumber() !== '') : ?>

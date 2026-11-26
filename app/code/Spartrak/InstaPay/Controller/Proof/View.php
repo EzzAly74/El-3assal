@@ -129,9 +129,9 @@ class View implements HttpGetActionInterface
         }
 
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        // ProofStorage only ever stores these two, and the extension it stores
-        // is derived from the file's own bytes rather than its name.
-        $type = $extension === 'heic' ? 'image/heic' : 'image/jpeg';
+        // The extension ProofStorage stores is derived from the file's own
+        // bytes rather than its name, so it is safe to serve the type by it.
+        $type = $this->proofStorage->getMimeType($path);
 
         $result->setHeader('Content-Type', $type, true);
         $result->setHeader('X-Content-Type-Options', 'nosniff', true);

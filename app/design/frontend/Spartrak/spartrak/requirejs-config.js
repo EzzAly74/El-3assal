@@ -49,6 +49,10 @@ var config = {
       // components/_loader.less already styles does the rest.
       spartrakNavPending: "js/spartrak-nav-pending",
       spartrakMinicartDefer: "js/spartrak-minicart-defer",
+      // Reveals the options past the eighth in a long filter group. The
+      // button ships `hidden` and this un-hides it, so with the script
+      // absent the full list simply stays visible — see the file.
+      spartrakFilterMore: "js/spartrak-filter-more",
             // The price histogram's in-range highlight, live while a slider
       // handle is dragged. The server still paints the committed range;
       // this only takes over for the duration of the gesture.
@@ -82,6 +86,85 @@ var config = {
    * Both extend core in place. Neither replaces a core module, and neither
    * adds a request — a mixin is merged into the same bundle as its target.
    */
+  /*
+   * THE MISSING SHIM — this is what made the price slider handle undraggable
+   * on a touch screen, while desktop stayed perfect.
+   *
+   * Mageplaza_Core/requirejs-config.js gives `touchPunch` a `paths` entry but,
+   * alone among the libraries in that file, NO `shim` entry. jQuery UI Touch
+   * Punch is a plain non-AMD script whose first statement reads
+   *
+   *     var b = $.ui.mouse.prototype
+   *
+   * and `$.ui.mouse` only exists once `jquery-ui-modules/mouse` — an AMD
+   * module, loaded on demand — has run. Unshimmed, RequireJS may execute
+   * touchPunch before that, where `$.ui` is undefined, the statement throws,
+   * and the touch handlers are never bound. `mpLayer: ['touchPunch']` then
+   * resolves against a module that failed.
+   *
+   * Desktop never notices, because the slider is driven by native mouse
+   * events there and needs no patch at all. The library exists solely to
+   * translate touch into those events, so its failure is visible only where
+   * touch is the only input.
+   *
+   * That is also the reported asymmetry on the phone: a TAP still worked,
+   * because a tap yields a native click that needs no patch, while a DRAG
+   * needs the touchstart/touchmove handlers this file never bound.
+   *
+   * It is why `touch-action: none` on the handle was necessary but not
+   * sufficient: that stops the browser claiming the gesture, but something
+   * must still turn it into the mouse events the slider listens for.
+   *
+   * Placed in the THEME rather than in Mageplaza_Core, which is third-party
+   * code CLAUDE.md puts off limits. RequireJS merges `shim` down the theme
+   * chain, so this completes their config rather than replacing it.
+   *
+   * ------------------------------------------------------------------
+   * AND THE DEPENDENCY IS THE MONOLITH, NOT THE SPLIT MODULE. THAT IS
+   * THE SECOND HALF, AND WITHOUT IT THE SHIM FIXES NOTHING VISIBLE.
+   * ------------------------------------------------------------------
+   * Everything above is true and the shim is still required. But it named
+   * `jquery-ui-modules/mouse` until 2026-09-21, and that only moved the
+   * failure from "the patch throws" to "the patch is thrown away" — both
+   * produce the identical desktop-works / mobile-doesn't symptom, which is
+   * exactly why the first fix looked like it had done nothing.
+   *
+   * Porto's Mageplaza_LayeredNavigation/web/js/view/layer.js declares
+   * `jquery/jquery-ui` — the 529 KB MONOLITHIC jQuery UI build — among its
+   * own `define` dependencies, and that build re-declares both widgets
+   * from scratch:
+   *
+   *     $.widget( "ui.mouse", { ... } );
+   *     $.widget( "ui.slider", $.ui.mouse, { ... } );
+   *
+   * RequireJS loads a shim's `deps` BEFORE it even fetches the shimmed
+   * script, so the old order was structurally guaranteed to fail:
+   *
+   *   1. Mageplaza's own `mpLayer: ['touchPunch']` shim -> touchPunch
+   *   2. this shim -> the SPLIT mouse module defines $.ui.mouse, and
+   *      touch-punch patches its _mouseInit
+   *   3. only NOW is layer.js fetched, and its `jquery/jquery-ui` dep runs
+   *      the monolith, replacing $.ui.mouse AND $.ui.slider, unpatched
+   *   4. .slider() binds mousedown only. No touchstart/touchmove/touchend.
+   *
+   * Naming the monolith here inverts steps 2 and 3: it is loaded and
+   * executed as a dependency OF touch-punch, so touch-punch patches the
+   * prototype that actually survives, and layer.js's own reference then
+   * resolves to the already-executed module (an AMD module executes once).
+   *
+   * Patching AFTER `ui.slider` is defined is still correct: the widget
+   * factory sets `constructor.prototype = $.widget.extend( new base(), … )`,
+   * so slider reaches `_mouseInit` through the prototype chain at CALL
+   * time, and slider's own prototype never defines it.
+   *
+   * THIS COSTS NO BYTES. touchPunch has exactly one consumer in the whole
+   * codebase (that `mpLayer` shim), and mpLayer loads only on the PLP —
+   * where layer.js pulls the monolith regardless. The change only makes it
+   * load a little earlier.
+   */
+  shim: {
+    touchPunch: ["jquery", "jquery/jquery-ui"],
+  },
   config: {
     mixins: {
       "Magento_Checkout/js/view/cart-item-renderer": {

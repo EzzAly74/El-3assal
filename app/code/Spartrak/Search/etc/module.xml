@@ -12,6 +12,12 @@
             <module name="Magento_CatalogSearch"/>
             <module name="Magento_Catalog"/>
             <!--
+              Magento_Elasticsearch owns IndexerHandler, which
+              Plugin\Indexer\ExpireSuggestionsOnIndexWrite plugs into
+              (Magento_OpenSearch uses that same handler).
+            -->
+            <module name="Magento_Elasticsearch"/>
+            <!--
               Magento_Theme owns Html\Block\Breadcrumbs, which this module
               plugs into to drop the "Search results for" crumb — see
               Plugin/Block/Html/RemoveSearchCrumb.php.

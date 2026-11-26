@@ -120,7 +120,16 @@ class CategoryUrl implements ArgumentInterface
             return ['url' => $original, 'srcset' => '', 'width' => null, 'height' => null];
         }
 
-        $resized = $this->resizer->responsive($original, $widths, $defaultWidth);
+        /*
+         * CUT OUT (the `true`). Every caller of this method asks for a
+         * CATEGORY image, and the only one today is the split promo panel —
+         * Figma 595:15472, a transparent product shot that deliberately
+         * overhangs the panel's edge onto the white section behind it. With an
+         * opaque studio sweep baked in, that overhang paints a grey rectangle
+         * on the white, which is the hard edge in the promo section. See
+         * Model\Image\MatteRemover.
+         */
+        $resized = $this->resizer->responsive($original, $widths, $defaultWidth, true);
 
         return $resized ?? ['url' => $original, 'srcset' => '', 'width' => null, 'height' => null];
     }

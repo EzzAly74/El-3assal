@@ -1,0 +1,112 @@
+<?php
+/**
+ * Copyright © ElAssal for Trading & Supply. All rights reserved.
+ */
+
+declare(strict_types=1);
+
+namespace Spartrak\Catalog\Test\Unit\Model\BrandModel;
+
+use Magento\Framework\Exception\LocalizedException;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Spartrak\Catalog\Model\BrandModel\Links;
+use Spartrak\Catalog\Model\BrandModel\OptionLabels;
+use Spartrak\Catalog\Model\ResourceModel\BrandModelLink;
+
+/**
+ * @covers \Spartrak\Catalog\Model\BrandModel\Links
+ */
+class LinksTest extends TestCase
+{
+    private const BRAND_ATTRIBUTE = 83;
+
+    private const MODEL_ATTRIBUTE = 42;
+
+    private BrandModelLink&MockObject $resource;
+
+    private Links $links;
+
+    protected function setUp(): void
+    {
+        $this->resource = $this->createMock(BrandModelLink::class);
+
+        $labels = $this->createMock(OptionLabels::class);
+        $labels->method('attributeId')->willReturnMap([
+            ['brand', self::BRAND_ATTRIBUTE],
+            ['model', self::MODEL_ATTRIBUTE],
+        ]);
+
+        $this->links = new Links($this->resource, $labels);
+    }
+
+    public function testAModelLinkedToBrandsOnlyPairsWithThoseBrands(): void
+    {
+        // "80" is linked to Fiat (1), Russia (2) and Zetor (3).
+        $this->resource->method('getBrandIdsForModels')->willReturn([80 => [1, 2, 3]]);
+
+        self::assertTrue($this->links->isAllowed(2, 80));
+        self::assertFalse($this->links->isAllowed(9, 80));
+    }
+
+    public function testAnUnlinkedModelIsUnconstrained(): void
+    {
+        $this->resource->method('getBrandIdsForModels')->willReturn([]);
+
+        self::assertTrue($this->links->isAllowed(9, 77));
+    }
+
+    public function testAMissingBrandOrModelHasNoPairToCheck(): void
+    {
+        $this->resource->expects(self::never())->method('getBrandIdsForModels');
+
+        self::assertTrue($this->links->isAllowed(0, 80));
+        self::assertTrue($this->links->isAllowed(5, 0));
+    }
+
+    public function testPreloadingReadsManyModelsInOneQuery(): void
+    {
+        $this->resource->expects(self::once())
+            ->method('getBrandIdsForModels')
+            ->with([80, 81])
+            ->willReturn([80 => [1]]);
+
+        $this->links->preloadModels([80, 81, 80]);
+
+        self::assertSame([1], $this->links->getBrandIds(80));
+        self::assertSame([], $this->links->getBrandIds(81));
+    }
+
+    public function testReplaceWritesCleanIdsWhenEveryIdBelongsToItsAttribute(): void
+    {
+        $this->resource->method('filterOptionIds')->willReturnMap([
+            [self::BRAND_ATTRIBUTE, [1], [1]],
+            [self::MODEL_ATTRIBUTE, [80, 81], [80, 81]],
+        ]);
+        $this->resource->expects(self::once())->method('replace')->with([1 => [80, 81]]);
+
+        $this->links->replace([1 => ['80', 81, 80, 0]]);
+    }
+
+    public function testAnIdOfTheWrongAttributeRejectsTheWholeCall(): void
+    {
+        $this->resource->method('filterOptionIds')->willReturnMap([
+            [self::BRAND_ATTRIBUTE, [1], [1]],
+            // 99 is not a `model` option.
+            [self::MODEL_ATTRIBUTE, [80, 99], [80]],
+        ]);
+        $this->resource->expects(self::never())->method('replace');
+
+        $this->expectException(LocalizedException::class);
+        $this->links->replace([1 => [80, 99]]);
+    }
+
+    public function testAnUnknownBrandRejectsTheWholeCall(): void
+    {
+        $this->resource->method('filterOptionIds')->willReturn([]);
+        $this->resource->expects(self::never())->method('replace');
+
+        $this->expectException(LocalizedException::class);
+        $this->links->replace([7 => [80]]);
+    }
+}

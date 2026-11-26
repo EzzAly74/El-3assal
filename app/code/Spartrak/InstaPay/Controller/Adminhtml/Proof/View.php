@@ -86,7 +86,7 @@ class View extends Action implements HttpGetActionInterface
         }
 
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        $type = $extension === 'heic' ? 'image/heic' : 'image/jpeg';
+        $type = $this->proofStorage->getMimeType($path);
 
         $result->setHeader('Content-Type', $type, true);
         $result->setHeader('X-Content-Type-Options', 'nosniff', true);

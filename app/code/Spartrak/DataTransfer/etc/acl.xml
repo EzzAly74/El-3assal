@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!--
+  Two privileges, each beside the screen it belongs to. The parent chains are
+  restated EXACTLY as core declares them (see Spartrak_InstaPay's acl.xml for
+  the outage a mismatched chain causes); only the leaves are ours.
+
+    Magento_Catalog::products > Spartrak_DataTransfer::product_excel
+        export products to Excel, and import an edited sheet back
+    Magento_Sales::sales_order > Magento_Sales::actions > Spartrak_DataTransfer::order_excel
+        the order grid's detailed Excel export (customer phone and address
+        data — a privilege of its own, not implied by viewing the grid)
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Acl/etc/acl.xsd">
+    <acl>
+        <resources>
+            <resource id="Magento_Backend::admin">
+                <resource id="Magento_Catalog::catalog">
+                    <resource id="Magento_Catalog::catalog_inventory">
+                        <resource id="Magento_Catalog::products">
+                            <resource id="Spartrak_DataTransfer::product_excel" title="Export / import products with Excel" translate="title" sortOrder="90"/>
+                        </resource>
+                    </resource>
+                </resource>
+                <resource id="Magento_Sales::sales">
+                    <resource id="Magento_Sales::sales_operation">
+                        <resource id="Magento_Sales::sales_order">
+                            <resource id="Magento_Sales::actions">
+                                <resource id="Spartrak_DataTransfer::order_excel" title="Export order details to Excel" translate="title" sortOrder="95"/>
+                            </resource>
+                        </resource>
+                    </resource>
+                </resource>
+            </resource>
+        </resources>
+    </acl>
+</config>

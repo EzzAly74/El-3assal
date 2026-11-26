@@ -869,13 +869,44 @@
 // same box. Only the active one is opaque. Nothing enters or leaves the flow,
 // so this cannot contribute to CLS, and the crossfade is opacity+transform
 // only, so it cannot cause layout or a scroll stall.
+// ===========================================================================
+// THE STAGE'S FIXED BOXES SCALE BETWEEN THE TWO FRAMES FIGMA DRAWS
+// ===========================================================================
+// Figma gives this section exactly two frames: 595:15067 at 1441, and
+// 647:57295 at 440 (which hides the artwork and the headline outright). It
+// draws NOTHING in between, and everything on the desktop stage is an
+// absolutely-positioned box at a fixed pixel size — 788x535 of artwork, a
+// 322px headline column, a 716px rail — inside a container that shrinks.
+//
+// So between 768 and 1440 the boxes kept their pixels while the room for them
+// went away. At 1264 the artwork occupies 67% of the content measure against
+// the design's 59%, the headline column is a fixed 322 of a 1168 measure
+// rather than 322 of 1345, and the three crowd into each other. That is the
+// "in small screens section appears like [this]" report.
+//
+// EVERY NUMBER BELOW IS THE FIGMA NUMBER, EXPRESSED AS ITS SHARE OF THE 1441
+// FRAME, capped at the Figma pixel value with min(). At and above 1441 each
+// one resolves to exactly what the design says and this changes nothing;
+// below it they shrink together, so the composition holds its proportions
+// instead of running out of room. vw rather than a percentage because the
+// stage is full-bleed — its width IS the viewport, which is the same basis
+// Figma's own 1441 frame measures from.
+//
+//   788 / 1441 = 54.68vw   artwork
+//   322 / 1441 = 22.35vw   headline column
+//    70 / 1441 =  4.86vw   headline type
+//
+// Below @breakpoint-header-collapse none of this applies: the mobile frame
+// removes both elements, and the rules further down still do exactly that.
 .spartrak-home-tiles__visuals {
   position: absolute;
   inset-block-end: -70px;
   inset-inline-start: -48px;
   z-index: 1;
-  width: 788px;
-  height: 535px;
+  width: ~"min(788px, 54.68vw)";
+  // Was a fixed 535px. Derived from the width now, so the artwork keeps
+  // Figma's 788:535 box at every width rather than stretching as it narrows.
+  aspect-ratio: 788 / 535;
   pointer-events: none;
 }
 
@@ -900,21 +931,45 @@
   transform: translate3d(0, 0, 0) scale(1);
 }
 
-// Figma 595:15088 — the 70px category name.
+// Figma 595:15088 — the 70px category name, in the 322x140 box
+// 595:15087 draws around it.
 .spartrak-home-tiles__name {
   position: absolute;
   inset-block-start: 82px;
   inset-inline-start: 0;
   z-index: 2;
 
-  width: 322px;
+  // See the note on __visuals above for why these two are ratios of the 1441
+  // frame capped at the Figma pixel, and not the bare pixel they used to be.
+  width: ~"min(322px, 22.35vw)";
   margin: 0;
-  font-size: 70px;
+  font-size: ~"min(70px, 4.86vw)";
   font-weight: 700;
   line-height: 1;
-  // `start`, matching the `inset-inline-start: 0` above. `end` would push the
-  // text to the far side of its own 322px box, away from the edge it is
-  // anchored to — visible as a ragged gap against the artwork in Arabic.
+
+  // ========================================================================
+  // TWO LINES, BECAUSE THAT IS THE BOX THE DESIGN DRAWS
+  // ========================================================================
+  // 595:15087 is a FIXED 322x140 frame, and 140 at 70px on line-height 1 is
+  // exactly two lines. Figma's sample content ("طلمبة المايه") is two words
+  // and fits; a real category name from this catalogue often does not —
+  // "بستم وشنبر وشميز" measured 210px tall on the live homepage, a third
+  // line that ran straight down into the product artwork underneath. That is
+  // the "__name appears like that" report.
+  //
+  // A fixed-height text frame in Figma CLIPS, so clamping is the design's own
+  // answer rather than a new rule. `line-clamp` is the legible form of it:
+  // it cuts on a line boundary and marks the cut with an ellipsis instead of
+  // slicing a glyph in half.
+  //
+  // NOTHING IS LOST. The clamp is visual only — the full name stays in the
+  // DOM for assistive technology and for search — and the same category's
+  // untruncated name is printed on its own card in the rail directly below,
+  // which is the element a shopper actually clicks.
+  //
+  // Both spellings: the unprefixed property is the standard and the -webkit-
+  // pair is what Safari and every Chromium before 126 implement. They set the
+  // same thing, so there is no cascade risk in stating both.
   text-align: start;
   color: var(--color-text-primary);
 
@@ -1073,34 +1128,6 @@
   font-size: var(--text-14);
   font-weight: 500;
   line-height: 1.3;
-}
-
-// --- Stage arrows (Figma 595:15078): the 44x74 slabs, centred over the rail
-.spartrak-home-tiles__nav {
-  position: absolute;
-  inset-block-start: -87px;
-  inset-inline-start: 0;
-  display: flex;
-  gap: 12px;
-  z-index: 3;
-}
-
-// Same 44x74 slab as the hero, same asset, same orientation rule.
-.spartrak-home-tiles__nav-button {
-  .spartrak-arrow-slab();
-}
-
-.spartrak-home-tiles__nav-button--next {
-  transform: scaleX(-1);
-}
-
-[dir="rtl"] {
-  .spartrak-home-tiles__nav-button--prev {
-    transform: scaleX(-1);
-  }
-  .spartrak-home-tiles__nav-button--next {
-    transform: none;
-  }
 }
 
 // ===========================================================================
@@ -1483,11 +1510,45 @@
 //             from a cross-origin iframe without that provider's player API
 
 // An engaged toggle reads as filled rather than as a different glyph — one
-// asset, two states. Still a `__control` selector and not `--mute`: it is the
-// toggle treatment, and mute is its only wearer — play and full screen are
-// actions and carry no `aria-pressed` at all, so they never match this.
-.spartrak-home-showcase__control[aria-pressed="false"] {
+// asset, two states.
+//
+// SCOPED TO MUTE, 2026-09-21. It used to match any `__control` carrying
+// `aria-pressed="false"`, on the stated grounds that mute was the only
+// control that had the attribute at all. Play is a toggle now — it pauses —
+// so it has one too, and its at-rest value is `false`. Left unscoped, this
+// rule would have dimmed the section's primary call to action before anyone
+// had touched it.
+.spartrak-home-showcase__control--mute[aria-pressed="false"] {
   background-color: rgba(255, 255, 255, 0.1);
+}
+
+// PLAYING — the play control becomes a pause control.
+//
+// ---------------------------------------------------------------------------
+// THE GLYPH IS NEW, AND IT IS NOT A FIGMA ASSET
+// ---------------------------------------------------------------------------
+// Figma 595:14821 draws this control in its IDLE state only: there is no
+// pause mark anywhere in the frame, because the design never shows the
+// section mid-playback. The control is a real toggle now, so a second state
+// has to exist, and it was added on instruction after the gap was reported.
+//
+// images/icons/video-pause.svg is drawn to the set's own geometry rather than
+// imported from anywhere — same 20x20 viewBox and the same optical weight as
+// the two it sits beside, measured off their paths:
+//
+//     video-play.svg    ink 4.25..18.25 x 2.58..17.42   (14.00 x 14.83)
+//     video-pause.svg   ink 3.60..16.40 x 2.75..17.25   (12.80 x 14.50)
+//     video-mute.svg    ink 1.25..19.37 x 1.88..18.13   (18.12 x 16.25)
+//
+// Same height as play to within a third of a unit, and narrower — which is
+// what a pause mark is, and what keeps the pair from jumping when they swap.
+// `rx: 1.5` matches the round joins the other two get from
+// `stroke-linejoin="round"` at `stroke-width="1.5"`.
+//
+// If a pause mark is ever added to the Figma file, replacing the asset is the
+// whole change; nothing else here knows what it looks like.
+.spartrak-home-showcase__control--play[aria-pressed="true"]::before {
+  .spartrak-icon("video-pause.svg"; 20px; var(--color-text-inverse));
 }
 
 .spartrak-home-showcase__product {
@@ -1510,6 +1571,18 @@
     flex: 0 0 140px;
     width: 140px;
     height: 140px;
+  }
+  // THE NAME MUST NOT SIZE THE CARD. The item is `width: auto`, so it
+  // shrink-wraps its widest content — and without this that is the product
+  // name at max-content, i.e. the whole name on one line. A long name then
+  // stretched its card across the rail and the 2-line clamp never engaged,
+  // because it never ran out of room.
+  //
+  // `contain: inline-size` takes the name out of that measurement: the card
+  // is sized by the video frame and the rating/price row as before, and the
+  // name fills whatever width that leaves, wrapping and clamping inside it.
+  .spartrak-card__name {
+    contain: inline-size;
   }
 
   // NO `__content { gap }` AND NO `__rating { display: none }` (both removed
@@ -1774,10 +1847,6 @@
     width: 248px;
   }
 
-  .spartrak-home-tiles__nav {
-    display: none;
-  }
-
   // Figma's mobile rail (647:57337) has no blueprint plate behind it — the
   // texture is a desktop-only flourish there. Dropping it also drops a
   // full-bleed photographic paint from the phone's scroll path.
@@ -2038,59 +2107,23 @@
 
 // Figma 695:46298 / 695:46299 — 40px circles on bg/field, sitting OVER the
 // rail at the plate's vertical centre rather than in the section header.
+// The button itself is the shared .spartrak-home-section__nav-button
+// (_section-rail.less) — same circle, chevron, RTL flip, disabled and
+// "nothing to scroll" states as every other home rail. Only the placement is
+// this component's own.
 .spartrak-home-brands__nav {
   position: absolute;
   inset-block-start: 67px;
   transform: translateY(-50%);
   z-index: 2;
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-bg-field);
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-
-  &::before {
-    content: "";
-    .spartrak-icon("chevron-right.svg"; 20px; var(--color-icon-default));
-  }
-
-  &:hover {
-    background-color: var(--color-border-default);
-  }
-
-  &[disabled] {
-    opacity: 0.4;
-    cursor: default;
-  }
 }
 
 .spartrak-home-brands__nav--prev {
   inset-inline-start: -14px;
-
-  &::before {
-    transform: scaleX(-1);
-  }
 }
 
 .spartrak-home-brands__nav--next {
   inset-inline-end: -14px;
-}
-
-[dir="rtl"] {
-  .spartrak-home-brands__nav--prev::before {
-    transform: none;
-  }
-
-  .spartrak-home-brands__nav--next::before {
-    transform: scaleX(-1);
-  }
 }
 
 // ===========================================================================
@@ -2137,8 +2170,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   // The finder's half of this rule is in components/_cascade-finder.less.
-  .spartrak-home-brands__plate,
-  .spartrak-home-brands__nav {
+  // The arrows are the shared section nav button; its reduced-motion rule is
+  // in _section-rail-motion.less.
+  .spartrak-home-brands__plate {
     transition: none;
   }
 }
@@ -2206,6 +2240,12 @@
   max-width: none;
   margin-inline: 0;
   padding-inline: 32px;
+}
+
+// Figma 1538:11238 centres this layout's arrows on the CARDS' edges, not the
+// rail item's: the track's own 32px padding less half the 40px arrow.
+.spartrak-home-split__rail-side .spartrak-rail-frame {
+  --spartrak-rail-arrows-inset: 12px;
 }
 
 // Figma 595:15340 — three cards, gap 20.

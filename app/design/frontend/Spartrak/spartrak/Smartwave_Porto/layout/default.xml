@@ -1,12 +1,30 @@
 <?xml version="1.0"?>
 <!--
-  Spartrak Phase 4 — restores Porto's full Smartwave_Porto/layout/default.xml
-  wiring (theme-layout overrides replace by identical path, not merge — a
-  child theme file at this same path fully replaces Porto's own file rather
-  than combining with it, the same rule that applies to .phtml templates).
-  Spartrak's additions from the prior version of this file are preserved
-  below, layered directly into Porto's original block declarations instead
-  of assuming they already exist elsewhere.
+  Spartrak Phase 4 — carries Porto's full Smartwave_Porto/layout/default.xml
+  wiring plus Spartrak's own additions, layered directly into Porto's
+  original block declarations.
+
+  THIS FILE MERGES WITH PORTO'S. IT DOES NOT REPLACE IT.
+  ==========================================================================
+  An earlier version of this header claimed the opposite — "theme-layout
+  overrides replace by identical path, not merge ... the same rule that
+  applies to .phtml templates" — and that is wrong. Templates override by
+  path; layout XML does not. In Magento 2 a theme layout file at the plain
+  path <theme>/<Module>/layout/<name>.xml is an EXTENDING file: it is merged
+  with the same-named files from every module and every ancestor theme.
+  Replacing an ancestor theme's layout file outright needs the override
+  directory instead:
+
+      <theme>/<Module>/layout/override/theme/Smartwave/porto/default.xml
+
+  The practical consequence, and the reason this note exists: a block cannot
+  be removed from this file BY LEAVING IT OUT. Porto's declaration merges
+  back in regardless, so an omission is silently a no-op. Removing an
+  ancestor's block takes an explicit remove="true" — which is exactly what
+  the bottom of this file does, and why `porto_sidebar_sticky` now has one.
+
+  Duplicating Porto's own declarations here is therefore harmless (same
+  block name = merged, not doubled), but it is not what makes them work.
 -->
 <page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
     <body>
@@ -14,8 +32,54 @@
             <block class="Smartwave\Porto\Block\Template" name="porto_custom_head" template="html/head.phtml" before="-"/>
         </referenceContainer>
         <referenceContainer name="after.body.start">
+            <!--
+              Porto's `porto_sidebar_sticky` REMOVED 2026-09-21.
+
+              It rendered html/sidebar_sticky.phtml, an inline <script> running
+              jquery.sticky.min.js (`themeSticky`) over
+              `.sidebar.sidebar-main .sidebar-content` above 992px. That widget
+              wraps the content in a `.pin-wrapper` div and writes an inline
+              `height` onto that wrapper, sized to the content.
+
+              That inline height is what put the tall blank column back beside
+              the product grid: components/_plp.less section 2 caps the sidebar
+              to the viewport precisely so the page ends with the last product,
+              and a wrapper measured to the full filter list defeats the cap.
+              An inline style outranks a stylesheet, so it could not be
+              answered from CSS without `!important` (CLAUDE.md section 9).
+
+              The same script also set `position: fixed` on the content, which
+              lifted the filters out of their own scroll container.
+
+              DELETING THE DECLARATION HERE DID NOT REMOVE THE BLOCK, and the
+              reasoning that said it would was wrong. It read: "deleted rather
+              than remove="true"-d because this file replaces Porto's
+              default.xml wholesale, so the declaration was ours to make and
+              ours to drop." This file MERGES with Porto's (see the header),
+              so Porto's own declaration merged straight back in and the
+              script kept rendering — `.pin-wrapper` with an inline
+              height: 3295.23px, `.sidebar-content` at position: absolute, and
+              the tall blank column beside the grid that components/_plp.less
+              was then rewritten twice to fight from CSS.
+
+              The removal is now an explicit remove="true" at the foot of this
+              file, which is the only thing that actually takes an ancestor's
+              block out. Kept out of the `porto_settings/general/sidebar_sticky`
+              admin flag's hands too, so re-enabling that flag cannot put the
+              blank column back.
+
+              This does NOT unload jquery.sticky.min.js — Smartwave_Megamenu's
+              sidebar_menu.phtml and Porto's own custom_block.phtml each call
+              `themeSticky` from their own inline scripts, and both keep
+              working. Only this one call, which targeted the PLP sidebar, is
+              gone. Dropping it also drops a scroll handler that read offsets
+              on every frame, on every page with a left sidebar.
+
+              The PLP sidebar is now a plain, unpinned column that is capped to
+              the viewport and scrolls internally — see components/_plp.less
+              section 2.
+            -->
             <block class="Magento\Newsletter\Block\Subscribe" name="porto_newsletter_popup" template="subscribe_popup.phtml" before="-"/>
-            <block class="Smartwave\Porto\Block\Template" name="porto_sidebar_sticky" template="html/sidebar_sticky.phtml" after="-"/>
         </referenceContainer>
 
         <referenceContainer name="page.wrapper">
@@ -111,6 +175,25 @@
               <block class="Magento\Theme\Block\Html\Topmenu" name="spartrak.primary_nav" template="Magento_Theme::html/topmenu.phtml" ttl="3600">
                   <arguments>
                       <argument name="brand_navigation" xsi:type="object">Spartrak\Catalog\ViewModel\BrandNavigation</argument>
+                      <!--
+                        category_thumbnails (2026-09-21): the 64x64 artwork on
+                        every mega-panel tile, Figma 705:31238.
+
+                        Reported as "category images in megamenu not rendered"
+                        — and they never were: the template drew Figma's empty
+                        bg/field plate for every tile, because reaching a
+                        category image from a menu node meant loading the
+                        category, once per tile, in a block that renders on
+                        every page.
+
+                        The view model removes the N+1 rather than the
+                        feature: ONE collection over the whole tree selecting
+                        a single attribute, then a memoised 64/128 WebP pair
+                        per node from Spartrak_Homepage's Resizer. Combined
+                        with this block's own ttl, that is one query per hour
+                        per store.
+                      -->
+                      <argument name="category_thumbnails" xsi:type="object">Spartrak\Catalog\ViewModel\CategoryThumbnails</argument>
                   </arguments>
               </block>
               <block class="Magento\Wishlist\Block\Link" name="spartrak.header.wishlist" template="Magento_Theme::html/wishlist-link.phtml"/>
@@ -243,7 +326,18 @@
           "المساعدة والدعم" row (account-chip.phtml), so keeping it would have
           duplicated the link rather than preserved it.
         -->
-         <referenceBlock name="porto_newsletter_popup" remove="true"/>
+        <!--
+          THE LINE THAT ACTUALLY UNWIRES PORTO'S STICKY SIDEBAR.
+          Porto declares `porto_sidebar_sticky` in
+          Smartwave/porto/Smartwave_Porto/layout/default.xml; because this
+          file merges with that one rather than replacing it, omitting the
+          declaration achieved nothing and only remove="true" does. See the
+          long note in after.body.start for what the script was doing to the
+          category page. Removing the BLOCK, not the template, so nothing
+          depends on html/sidebar_sticky.phtml staying empty or absent.
+        -->
+        <referenceBlock name="porto_sidebar_sticky" remove="true"/>
+        <referenceBlock name="porto_newsletter_popup" remove="true"/>
         <referenceBlock name="footer.newsletter" remove="true"/>
     </body>
 </page>

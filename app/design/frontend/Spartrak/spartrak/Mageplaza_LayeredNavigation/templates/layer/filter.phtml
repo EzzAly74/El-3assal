@@ -224,7 +224,27 @@ $appliedKey = trim($appliedRange);
     <div id="ln_slider_container_<?= $block->escapeHtmlAttr($attributeCode) ?>" class="ln_slider_container">
         <?= /* @noEscape */ $histogramHtml ?>
 
-        <div id="ln_slider_<?= $block->escapeHtmlAttr($attributeCode) ?>"></div>
+        <?php /*
+          THE TRUE CATALOGUE BOUNDS, CARRIED TO THE SLIDER ITSELF.
+
+          Mageplaza sizes the slider from its OWN bounds
+          (Model/Layer/Filter/Price::getSliderConfig), and those come off a
+          collection it caps at 1000 rows — on this catalogue that advertised
+          534–19,984 for a range that really runs 501–19,990, so the handles
+          could not reach the cheapest or the dearest products at all.
+
+          These two are PriceHistogram's, which are aggregated over the whole
+          price-unfiltered set, so they are the real numbers. The mplayer mixin
+          reads them in initSlider and widens the widget's min/max to match —
+          it never narrows, so if Mageplaza is ever fixed upstream the wider of
+          the two still wins. Emitted only when the histogram could compute
+          them; zero means "unknown" and the mixin leaves the slider alone.
+        */ ?>
+        <div id="ln_slider_<?= $block->escapeHtmlAttr($attributeCode) ?>"
+            <?php if ($catalogMin > 0 && $catalogMax > $catalogMin) : ?>
+             data-catalog-min="<?= $block->escapeHtmlAttr((string) $catalogMin) ?>"
+             data-catalog-max="<?= $block->escapeHtmlAttr((string) $catalogMax) ?>"
+            <?php endif; ?>></div>
         <div id="ln_slider_text_<?= $block->escapeHtmlAttr($attributeCode) ?>"></div>
 
         <?php
@@ -402,7 +422,7 @@ $appliedKey = trim($appliedRange);
  * not focusable, so a hidden empty row is inert for keyboard and screen
  * reader alike, with no `tabindex` juggling.
  */
-$emptyRange = ['label' => '', 'from' => '', 'to' => ''];
+$emptyRange = ['label' => '', 'from' => '', 'to' => '', 'count' => null];
 $priceRanges = $isSlider ? [$emptyRange, $emptyRange, $emptyRange] : [];
 
 if ($isSlider && $refLow !== null && $refHigh !== null) {
@@ -422,21 +442,36 @@ if ($isSlider && $refLow !== null && $refHigh !== null) {
      * way they are; that module is handed the same two values so both
      * sides produce byte-identical URLs.
      */
+    /*
+     * Figma 569:14205 puts a count pill on each row. Nothing in Magento can
+     * supply it — these three bands are the shopper's own typed bounds, not
+     * generated filter items — so the histogram block counts them, against the
+     * set with the PRICE condition lifted so the numbers survive one of the
+     * rows being chosen. See PriceHistogram::getRangeCounts().
+     *
+     * [] whenever it cannot answer (no histogram block, Mageplaza swapped out,
+     * set too large). Each row then simply renders without a pill.
+     */
+    $rangeCounts = $histogram !== null ? $histogram->getRangeCounts($low, $high) : [];
+
     $priceRanges = [
         [
             'label' => __('Under %1', $money($low)),
             'from' => (string) $priceFloor,
             'to' => (string) $low,
+            'count' => $rangeCounts['under'] ?? null,
         ],
         [
             'label' => $money($low) . ' - ' . $money($high),
             'from' => (string) $low,
             'to' => (string) $high,
+            'count' => $rangeCounts['between'] ?? null,
         ],
         [
             'label' => __('%1 and above', $money($high)),
             'from' => (string) $high,
             'to' => (string) $priceCeil,
+            'count' => $rangeCounts['above'] ?? null,
         ],
     ];
 }
@@ -467,8 +502,24 @@ $rangeUrl = static function (
     return '?' . http_build_query($params);
 };
 
-// Nothing to show until the shopper has given us two bounds to work from.
-$rangesHidden = $refLow === null || $refHigh === null;
+/*
+ * Nothing to show until the shopper has given us two bounds to work from AND
+ * has actually committed a price filter.
+ *
+ * THE SECOND HALF IS NOT REDUNDANT. `$refLow`/`$refHigh` come from
+ * `sp_pmin`/`sp_pmax`, which are not Magento filters: they survive every
+ * navigation, Clear All cannot remove them, and Magento copies them onto every
+ * link it builds. Gating on them alone meant that one touch of the price
+ * control left these rows on screen permanently, on every subsequent page,
+ * with bounds the shopper could no longer clear.
+ *
+ * The block owns the question rather than this template re-parsing `price=`
+ * here (CLAUDE.md section 8) — see PriceHistogram::hasAppliedPriceFilter().
+ */
+$rangesHidden = $refLow === null
+    || $refHigh === null
+    || $histogram === null
+    || !$histogram->hasAppliedPriceFilter();
 ?>
 <?php if ($priceRanges !== []) : ?>
     <ol class="items spartrak-price-ranges" data-spartrak-nav-loader data-price-ranges <?= $rangesHidden ? 'hidden' : '' ?>>
@@ -497,6 +548,22 @@ $rangesHidden = $refLow === null || $refHigh === null;
                     <?= $isChosen ? 'aria-current="true"' : '' ?>>
                     <span class="spartrak-price-range__radio" aria-hidden="true"></span>
                     <span class="spartrak-price-range__label" data-range-label><?= $block->escapeHtml($range['label']) ?></span>
+                    <?php /*
+                      The count pill (Figma 569:14205). ALWAYS RENDERED, even
+                      with nothing in it: js/spartrak-price-range.js empties it
+                      the moment the shopper edits a field, because the labels
+                      rewrite live and a server-rendered number cannot follow
+                      them — a stale count beside a fresh label is worse than
+                      no count. It needs an element to empty, and one that is
+                      already in the row rather than one it has to build.
+
+                      `.count` is Mageplaza's own class name, reused so the
+                      pill these rows draw is the same object as the one on
+                      every other filter row (styled once in _plp.less).
+                    */ ?>
+                    <span class="count" data-range-count><?= $range['count'] !== null
+                        ? $block->escapeHtml(number_format((int) $range['count']))
+                        : '' ?></span>
                 </a>
             </li>
         <?php endforeach; ?>
@@ -511,13 +578,64 @@ $rangesHidden = $refLow === null || $refHigh === null;
  */
 ?>
 <?php if (!$isSlider && $filterItems !== []) : ?>
+    <?php
+    /*
+     * ===================================================================
+     * LONG OPTION LISTS COLLAPSE TO THE FIRST FEW
+     * ===================================================================
+     * With the catalogue's current attributes a single group can carry
+     * dozens of values, and a sidebar of those out-measures the product
+     * grid on its own. Everything past the cut-off is rendered but hidden,
+     * behind a عرض المزيد toggle.
+     *
+     * RENDERED, NOT OMITTED. The rows stay in the DOM so the group still
+     * works with JavaScript off (the toggle is simply never shown, and
+     * _plp.less reveals the overflow rows in that case), so a crawler still
+     * sees every filter URL, and so the toggle costs no request.
+     *
+     * AUTO-EXPAND ON AN ACTIVE FILTER. A selection sitting past the cut-off
+     * would otherwise be applied and invisible — the shopper sees a filtered
+     * grid with no indication why. Decided here rather than in script so it
+     * is right in the first paint.
+     */
+    $overflowAfter = 8;
+
+    // Counted separately from the foreach key, because zero-count options are
+    // skipped below and must not consume a slot.
+    $visibleIndex = 0;
+    $overflowCount = 0;
+    $hasChosenInOverflow = false;
+
+    foreach ($filterItems as $spartrakItem) {
+        if ((int) $spartrakItem->getCount() < 1) {
+            continue;
+        }
+
+        if ($visibleIndex >= $overflowAfter) {
+            $overflowCount++;
+
+            if ($filterModel->isSelected($spartrakItem)) {
+                $hasChosenInOverflow = true;
+            }
+        }
+
+        $visibleIndex++;
+    }
+
+    $hasOverflow = $overflowCount > 0;
+    // An active selection below the fold forces the whole group open.
+    $startExpanded = $hasChosenInOverflow;
+    $visibleIndex = 0;
+    ?>
     <?php /*
       `data-spartrak-nav-loader` on the LIST, not on each link: every filter
       option inside it reloads the page with the grid refined, which is exactly
       what the project loader is for. Opt-in — js/spartrak-nav-pending.js
       records why the default is off and which other templates apply it.
     */ ?>
-    <ol class="items" data-spartrak-nav-loader>
+    <ol class="items<?= $hasOverflow ? ' spartrak-filter-list' : '' ?><?= $startExpanded ? ' spartrak-filter-list--expanded' : '' ?>"
+        data-spartrak-nav-loader
+        <?= $hasOverflow ? 'data-filter-list' : '' ?>>
         <?php foreach ($filterItems as $filterItem) : ?>
             <?php
             /*
@@ -531,8 +649,10 @@ $rangesHidden = $refLow === null || $refHigh === null;
             }
 
             $isChosen = (bool) $filterModel->isSelected($filterItem);
+            $isOverflow = $hasOverflow && $visibleIndex >= $overflowAfter;
+            $visibleIndex++;
             ?>
-            <li class="item">
+            <li class="item<?= $isOverflow ? ' spartrak-filter-list__overflow' : '' ?>">
                 <a class="spartrak-price-range<?= $isChosen ? ' spartrak-price-range--chosen' : '' ?>"
                    href="<?= $block->escapeUrl($filterModel->getItemUrl($filterItem)) ?>"
                     <?= $isChosen ? 'aria-current="true"' : '' ?>>
@@ -548,4 +668,34 @@ $rangesHidden = $refLow === null || $refHigh === null;
             </li>
         <?php endforeach; ?>
     </ol>
+    <?php if ($hasOverflow) : ?>
+        <?php /*
+          A real <button>, not a link: it changes nothing about the page's
+          address and has no destination, so an <a href="#"> would be a
+          navigation announced to a screen reader that never navigates.
+
+          `hidden` by default and unhidden by the module. That is the
+          no-JavaScript contract in one attribute: with the script absent the
+          button never appears AND the overflow rows stay visible (there is a
+          matching rule in _plp.less), so the group degrades to the plain full
+          list it is today rather than to a dead control beside a truncated one.
+
+          `aria-expanded` is the state; the label text is swapped alongside it
+          so the control reads correctly both visually and aloud.
+        */ ?>
+        <button type="button"
+                class="spartrak-filter-more"
+                data-mage-init='{"spartrakFilterMore":{}}'
+                data-label-more="<?= $block->escapeHtmlAttr(__('Show more')) ?>"
+                data-label-less="<?= $block->escapeHtmlAttr(__('Show less')) ?>"
+                aria-expanded="<?= $startExpanded ? 'true' : 'false' ?>"
+                hidden>
+            <span class="spartrak-filter-more__label"><?= $block->escapeHtml(
+                $startExpanded ? __('Show less') : __('Show more')
+            ) ?></span>
+            <span class="spartrak-filter-more__count"><?= $block->escapeHtml(
+                number_format($overflowCount)
+            ) ?></span>
+        </button>
+    <?php endif; ?>
 <?php endif; ?>

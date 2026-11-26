@@ -1,0 +1,19 @@
+{
+    "name": "spartrak/module-social-login",
+    "description": "Sign in with Google for the Spartrak storefront: OpenID Connect authorization-code flow (PKCE, state, nonce) over Magento's own HTTP client, linking Google identities to Magento customers. No third-party library.",
+    "type": "magento2-module",
+    "license": "proprietary",
+    "require": {
+        "php": "~8.2.0||~8.3.0||~8.4.0",
+        "magento/framework": "*",
+        "magento/module-customer": "*"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "Spartrak\\SocialLogin\\": ""
+        }
+    }
+}

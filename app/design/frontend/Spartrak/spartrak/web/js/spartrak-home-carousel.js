@@ -630,6 +630,18 @@ define([
       var offset = Math.abs(el.scrollLeft);
       var ratio = maxScroll > 0 ? Math.min(offset / maxScroll, 1) : 0;
 
+      // Nothing to scroll: every slide already fits, so the arrows have
+      // nowhere to go. CSS removes them under this attribute
+      // (_section-rail.less). Re-read on every update so a resize that makes
+      // the rail overflow again brings them back. Toggled only on change,
+      // so a scroll does not rewrite the DOM every frame.
+      var isStatic = maxScroll <= 1;
+
+      if (isStatic !== this.isStatic) {
+        this.isStatic = isStatic;
+        this.element[0].toggleAttribute("data-carousel-static", isStatic);
+      }
+
       this._setDisabled(this.prev, offset <= 1);
       this._setDisabled(this.next, offset >= maxScroll - 1);
 

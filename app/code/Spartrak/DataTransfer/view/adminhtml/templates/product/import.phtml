@@ -1,0 +1,126 @@
+<?php
+/**
+ * Catalog > Inventory > Excel Product Import — the sheet, the photos, or both.
+ *
+ * The page is the admin's own markup (fieldset / admin__field / data-grid)
+ * so it inherits the admin theme and its RTL handling; the few layout rules
+ * it adds are in web/css/source/_module.less, in logical properties. The
+ * script (web/js/product-import.js) uploads each file on its own, asks the
+ * server for a preview, and only then enables Apply — a plain form POST.
+ * Nothing it shows is built from HTML strings: every name and message is
+ * set as text.
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Spartrak\DataTransfer\ViewModel\ProductImport $viewModel
+ */
+$viewModel = $block->getData('view_model');
+?>
+<div class="spartrak-import" data-role="spartrak-import">
+    <fieldset class="fieldset admin__fieldset">
+        <legend class="admin__legend legend">
+            <span><?= $escaper->escapeHtml(__('Update products from an Excel sheet, photos, or both')) ?></span>
+        </legend>
+
+        <div class="message message-notice">
+            <p><strong><?= $escaper->escapeHtml(__('The sheet')) ?></strong></p>
+            <ol>
+                <li><?= $escaper->escapeHtml(__(
+                    'Export the products to edit: Catalog > Products, select them (or Select All), then Actions > Export to Excel. Filter the grid to a store view first to edit that store\'s own texts, such as the Arabic names.'
+                )) ?></li>
+                <li><?= $escaper->escapeHtml(__(
+                    'Edit the sheet in Excel. Keep the SKU column and the header row. Arabic text and Arabic digits are both fine.'
+                )) ?></li>
+                <li><?= $escaper->escapeHtml(__(
+                    'An empty cell leaves the stored value unchanged. To clear a value, type %1.',
+                    \Spartrak\DataTransfer\Model\Product\Importer::EMPTY_VALUE
+                )) ?></li>
+            </ol>
+            <p><strong><?= $escaper->escapeHtml(__('The photos')) ?></strong></p>
+            <ul>
+                <?php foreach ($viewModel->photoRules() as $rule) : ?>
+                    <li><?= $escaper->escapeHtml($rule) ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <p><?= $escaper->escapeHtml(__(
+                'Nothing is saved until you press Apply. Before that, every row and every photo is checked, and you see exactly what will change.'
+            )) ?></p>
+        </div>
+
+        <div class="spartrak-import__drop" data-role="drop">
+            <p class="spartrak-import__drop-title">
+                <?= $escaper->escapeHtml(__('Drop the Excel sheet and the photos here — files, a whole folder, or one ZIP of them.')) ?>
+            </p>
+            <div class="spartrak-import__pickers">
+                <?php /* Each input precedes its label so the label can show the input's focus. */ ?>
+                <input type="file"
+                       id="spartrak-import-files"
+                       class="spartrak-import__input"
+                       data-role="files"
+                       multiple
+                       accept=".zip,.xlsx,.jpg,.jpeg,.png,.webp,application/zip,image/jpeg,image/png,image/webp,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+                <label class="action-default" for="spartrak-import-files">
+                    <?= $escaper->escapeHtml(__('Choose files')) ?>
+                </label>
+                <input type="file"
+                       id="spartrak-import-folder"
+                       class="spartrak-import__input"
+                       data-role="folder"
+                       webkitdirectory
+                       multiple/>
+                <label class="action-default" for="spartrak-import-folder">
+                    <?= $escaper->escapeHtml(__('Choose a folder')) ?>
+                </label>
+            </div>
+        </div>
+
+        <p class="spartrak-import__status" data-role="status" role="status" aria-live="polite"></p>
+        <progress class="spartrak-import__progress" data-role="progress" max="1" value="0" hidden></progress>
+
+        <ul class="spartrak-import__problems" data-role="problems" aria-label="<?= $escaper->escapeHtmlAttr(__('Files that were not accepted')) ?>"></ul>
+
+        <details class="spartrak-import__photos" data-role="photos" hidden>
+            <summary data-role="photos-summary"></summary>
+            <ul class="spartrak-import__photo-list" data-role="photo-list"></ul>
+        </details>
+
+        <div class="spartrak-import__actions">
+            <button type="button" class="action-default" data-role="check" disabled>
+                <span><?= $escaper->escapeHtml(__('Check')) ?></span>
+            </button>
+            <form method="post"
+                  action="<?= $escaper->escapeUrl($viewModel->applyUrl()) ?>"
+                  data-role="apply-form">
+                <?= $block->getBlockHtml('formkey') ?>
+                <input type="hidden" name="batch" value="<?= $escaper->escapeHtmlAttr($viewModel->batchId()) ?>"/>
+                <button type="submit" class="action-default primary" data-role="apply" disabled>
+                    <span><?= $escaper->escapeHtml(__('Apply')) ?></span>
+                </button>
+            </form>
+        </div>
+    </fieldset>
+
+    <section class="spartrak-import__preview" data-role="preview" hidden
+             aria-label="<?= $escaper->escapeHtmlAttr(__('What will change')) ?>">
+        <p class="spartrak-import__summary" data-role="summary"></p>
+        <ul class="spartrak-import__errors message message-error" data-role="errors" hidden></ul>
+        <table class="data-grid spartrak-import__changes" data-role="changes" hidden>
+            <thead>
+                <tr>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Where')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('SKU')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('What changes')) ?></th>
+                </tr>
+            </thead>
+            <tbody data-role="change-rows"></tbody>
+        </table>
+        <button type="button" class="action-default" data-role="more" hidden></button>
+    </section>
+</div>
+<script type="text/x-magento-init">
+    {
+        "[data-role=spartrak-import]": {
+            "Spartrak_DataTransfer/js/product-import": <?= /* @noEscape */ $viewModel->scriptConfig() ?>
+        }
+    }
+</script>

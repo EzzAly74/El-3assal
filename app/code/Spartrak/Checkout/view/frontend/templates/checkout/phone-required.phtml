@@ -1,0 +1,20 @@
+<?php
+/**
+ * Copyright © ElAssal for Trading & Supply. All rights reserved.
+ *
+ * Signals the login modal (web/js/spartrak-auth.js) to open its phone step as
+ * a REQUIRED step on the checkout page itself: no close button, no Escape, no
+ * scrim dismissal — the customer saves a verified phone, then the page
+ * reloads into checkout. Nothing is rendered when the account has a phone.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ */
+
+/** @var \Spartrak\Checkout\ViewModel\PhoneRequirement $phoneRequirement */
+$phoneRequirement = $block->getData('phone_requirement');
+
+if (!$phoneRequirement->isRequired()) {
+    return;
+}
+?>
+<div hidden data-auth-require="phone-add"></div>

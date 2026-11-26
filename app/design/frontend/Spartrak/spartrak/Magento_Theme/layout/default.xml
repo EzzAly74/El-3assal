@@ -252,6 +252,7 @@
                 <arguments>
                     <argument name="auth_config" xsi:type="object">Spartrak\CustomerAuth\ViewModel\AuthConfig</argument>
                     <argument name="post_login_destinations" xsi:type="object">Spartrak\CustomerAuth\ViewModel\PostLoginDestinations</argument>
+                    <argument name="google_sign_in" xsi:type="object">Spartrak\SocialLogin\ViewModel\GoogleSignIn</argument>
                 </arguments>
             </block>
         </referenceContainer>

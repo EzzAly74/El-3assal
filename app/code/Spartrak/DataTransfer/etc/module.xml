@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Module/etc/module.xsd">
+    <module name="Spartrak_DataTransfer">
+        <sequence>
+            <!-- The product grid's mass actions and the order grid's export
+                 button are extended here; both listings must merge first. -->
+            <module name="Magento_Catalog"/>
+            <module name="Magento_Sales"/>
+            <module name="Magento_Ui"/>
+            <!-- The import runs through Magento's own engine. -->
+            <module name="Magento_ImportExport"/>
+            <module name="Magento_CatalogImportExport"/>
+            <module name="Magento_CatalogInventory"/>
+            <!-- Imported products are reindexed through Magento's indexers. -->
+            <module name="Magento_Indexer"/>
+            <!-- Photos: the upload resize limit (Backend), the uploader
+                 (MediaStorage) and the storefront image sizes (Theme). -->
+            <module name="Magento_Backend"/>
+            <module name="Magento_MediaStorage"/>
+            <module name="Magento_Theme"/>
+            <!-- The order sheet reads the pickup snapshot columns this module adds. -->
+            <module name="Spartrak_PickupLocation"/>
+        </sequence>
+    </module>
+</config>

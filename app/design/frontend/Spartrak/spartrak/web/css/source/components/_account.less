@@ -538,6 +538,54 @@
       // to span — a gap here would break the hairline between tabs.
       gap: 0;
       overflow-x: auto;
+      // ---------------------------------------------------------------
+      // REPORTED DEFECT: THE WHOLE PAGE SCROLLED SIDEWAYS ON A PHONE
+      // ---------------------------------------------------------------
+      // This one declaration is the fix, and it is not about positioning
+      // anything.
+      //
+      // An absolutely positioned element is clipped by an ancestor's
+      // `overflow` ONLY if that ancestor is between it and its containing
+      // block. Its containing block is the nearest POSITIONED ancestor —
+      // and on mobile there was none: this list is static, so is
+      // `.spartrak-account-nav`, so is Porto's `div.sidebar-content`, and
+      // so is everything up to the initial containing block. So an
+      // absolutely positioned descendant of this scroller was laid out
+      // against the VIEWPORT and escaped the scroller's clip entirely.
+      //
+      // There is exactly such a descendant, and it arrived with the
+      // wishlist count: `.spartrak-visually-hidden` inside
+      // `__badge` — "منتج في قائمة رغباتك", the word a screen reader
+      // hears after the number (see account/link.phtml). The wishlist tab
+      // is the fourth of five, ~200px past the end of a 247px strip, so
+      // that 1px box sat at x = -162 with nothing to clip it. Measured on
+      // /ar/wishlist/ at a 277px viewport:
+      //
+      //     documentElement.clientWidth  277
+      //     documentElement.scrollWidth  439   <- 277 + 162
+      //
+      // 162px of horizontal page scroll, i.e. the header, the breadcrumb
+      // and every card shifted off the screen edge. Hiding this list
+      // alone returned scrollWidth to 277, which is what identified it.
+      //
+      // Making the scroller its own containing block puts those boxes
+      // back inside it, where its `overflow-x` clips them. Nothing moves:
+      // the helper sets no offsets, so each box stays at its static
+      // position — it is simply measured from here now. Preferred over
+      // `overflow-x: clip` on an ancestor (which would silently swallow a
+      // future overflow that ought to be visible) and over changing the
+      // a11y helper, which is correct and used in thirty other places.
+      position: relative;
+      // A horizontal swipe that runs past the last tab must not turn into
+      // the browser's back gesture. Inline axis only — vertical page
+      // scrolling over the strip is untouched.
+      overscroll-behavior-inline: contain;
+      // Where `scrollIntoView` parks the current tab (account/navigation
+      // .phtml). 20px is the tab's own inner padding, so the tab lands
+      // one padding step in and the neighbouring tab shows a 20px sliver —
+      // which is also what tells the shopper the strip scrolls, and is
+      // how Figma draws it (689:20756 clips its left-most tab mid-label).
+      scroll-padding-inline: 20px;
       // A visible scrollbar under four tabs reads as a defect. The strip
       // still scrolls by touch and by keyboard.
       scrollbar-width: none;
@@ -1738,6 +1786,35 @@
     color: var(--color-text-primary);
     text-align: start;
 
+    // -------------------------------------------------------------------
+    // TWO LINES ON A PHONE
+    // -------------------------------------------------------------------
+    // This catalogue's names run long — "مروحة بركنز 56 سم 1006 10 ريشة 4
+    // مسمار Akyel تركي" is typical — and at 18px in a phone-width card that
+    // is five or six lines, which pushes the price and the row's controls
+    // down far enough that a list of orders stops being scannable.
+    //
+    // `-webkit-line-clamp` and not a fixed `max-block-size`: the clamp ends
+    // on a real line box and adds the ellipsis, so a two-line name and a
+    // one-line name both end where a line ends. A height cap would slice
+    // the third line in half and show its top edge.
+    //
+    // The prefixed property and `-webkit-box` are not legacy here — they
+    // are the standard's own syntax for this feature in every shipping
+    // engine; the unprefixed `line-clamp` is not yet universal, so the
+    // prefixed pair stays until it is.
+    //
+    // DESKTOP IS UNCLAMPED, deliberately. The rail-and-card layout gives
+    // the name a wide column where the full string fits in one or two
+    // lines on its own, and truncating there would hide text for no gain.
+    @media (max-width: @breakpoint-header-collapse) {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
     // The wishlist row links the name to the product; the order row does
     // not. The link inherits the node's type EXACTLY — Figma draws one
     // name treatment (821:17034), so the only difference between the two
@@ -2704,6 +2781,11 @@
 // the ORDER PAGE's payment card, and this is the stylesheet that page loads.
 // The module owns the data and the markup; the theme owns the presentation
 // (CLAUDE.md section 7).
+//
+// SECOND CONSUMER: `مرفقات الشحن` in the shipping panel, Figma 1540:13061 —
+// the admin's optional method document (Spartrak_PickupLocation's
+// MethodDocument). Same row, same metrics, same two icons; the one difference
+// the frame draws is the name in text/link, see `__name--link` below.
 .spartrak-order-receipt {
   display: flex;
   flex-direction: column;
@@ -2761,6 +2843,25 @@
   line-height: 1.3;
   color: var(--color-text-primary);
   text-align: start;
+}
+
+// 1540:13071 — the name AS the link (Label/Base on text/link). Every state
+// pinned, because an <a> here would otherwise pick up Porto's link hover and
+// visited colours and underline, none of which the frame draws.
+.spartrak-order-receipt__name--link {
+  &,
+  &:hover,
+  &:focus,
+  &:active,
+  &:visited {
+    color: var(--color-text-link);
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+  }
 }
 
 // 721:35248 — the eye, and the only control in the row. A real link, so it is

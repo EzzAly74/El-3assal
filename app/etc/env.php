@@ -6,10 +6,30 @@ return [
         ],
         'frontend' => [
             'default' => [
-                'id_prefix' => 'c7e_'
+                'id_prefix' => 'c7e_',
+                'backend' => 'Magento\\Framework\\Cache\\Backend\\Redis',
+                'backend_options' => [
+                    'server' => '/var/run/redis-multi-a41aed59.redis/redis.sock',
+                    'database' => '3',
+                    'port' => '0',
+                    'password' => '',
+                    'compress_data' => '1',
+                    'compression_lib' => '',
+                    'use_lua' => '0',
+                    'use_lua_on_gc' => '1'
+                ]
             ],
             'page_cache' => [
-                'id_prefix' => 'c7e_'
+                'id_prefix' => 'c7e_',
+                'backend' => 'Magento\\Framework\\Cache\\Backend\\Redis',
+                'backend_options' => [
+                    'server' => '/var/run/redis-multi-a41aed59.redis/redis.sock',
+                    'database' => '4',
+                    'port' => '0',
+                    'password' => '',
+                    'compress_data' => '1',
+                    'compression_lib' => ''
+                ]
             ]
         ],
         'allow_parallel_generation' => false

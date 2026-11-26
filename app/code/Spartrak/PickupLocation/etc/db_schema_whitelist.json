@@ -71,7 +71,13 @@
             "spartrak_pickup_type": true,
             "spartrak_pickup_id": true,
             "spartrak_pickup_name": true,
-            "spartrak_pickup_address": true
+            "spartrak_pickup_address": true,
+            "spartrak_pickup_custom": true
+        }
+    },
+    "sales_order": {
+        "column": {
+            "spartrak_method_document": true
         }
     },
     "sales_order_address": {
@@ -79,7 +85,8 @@
             "spartrak_pickup_type": true,
             "spartrak_pickup_id": true,
             "spartrak_pickup_name": true,
-            "spartrak_pickup_address": true
+            "spartrak_pickup_address": true,
+            "spartrak_pickup_custom": true
         }
     },
     "spartrak_pickup_consignment": {

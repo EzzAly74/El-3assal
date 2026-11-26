@@ -27,6 +27,78 @@
                    name="spartrak.nav_loader"
                    template="Magento_Theme::html/nav-loader.phtml"/>
         </referenceContainer>
+        <!--
+          ===================================================================
+          THE MOBILE FILTER DRAWER'S CHROME — Figma 864:20389
+          ===================================================================
+          The same two blocks the category page mounts in
+          Mageplaza_LayeredNavigation/layout/catalog_category_view_type_layered
+          .xml, for the same reason and in the same positions. See that file
+          for why the chrome is a pair of siblings inside `sidebar.main`
+          rather than a drawer template of its own.
+
+          THEY WERE MISSING HERE, AND THE CSS WAS NOT. `_plp.less` already
+          styles `.spartrak-filter-drawer__head/__foot` under BOTH body
+          classes (`.catalog-category-view, .catalogsearch-result-index`), so
+          the drawer was designed for this route from the start — only the
+          markup never got mounted on it. Below the collapse breakpoint that
+          left the search page's filter drawer with no title, no close button
+          and no "اعرض النتائج", i.e. a panel a shopper could open and then
+          only dismiss by guessing at the backdrop.
+
+          The category page declares them on the `_type_layered` handle
+          because that is the handle its sidebar arrives on. Search has no
+          such handle — Magento_LayeredNavigation mounts `catalogsearch
+          .leftnav` on this handle unconditionally — so they belong here.
+        -->
+        <referenceContainer name="sidebar.main">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.filter.drawer.head"
+                   before="-"
+                   template="Spartrak_Catalog::layer/drawer-head.phtml"/>
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.filter.drawer.foot"
+                   after="-"
+                   template="Spartrak_Catalog::layer/drawer-foot.phtml"/>
+        </referenceContainer>
+
+        <!--
+          ===================================================================
+          "DID YOU MEAN" — REMOVED
+          ===================================================================
+          Magento_AdvancedSearch's own catalogsearch_result_index.xml puts
+          `search_suggestions` (Magento\AdvancedSearch\Block\Suggestions) in an
+          `additional` container after the toolbar. It renders raw core markup —
+
+              <dl class="block"><dt class="title">Did you mean</dt>
+                  <dd class="item"><a href="…">سيمي</a></dd> …
+
+          — a `<dl class="block">` with a `.title` that this theme has no rule
+          for, so it inherits whatever Porto's `.block`/`.title` happen to be
+          and lands between the toolbar and the product grid as an unstyled
+          strip. It is also a SECOND spelling-suggestion surface: the header's
+          own search box already offers suggestions as the shopper types
+          (components/_search-suggest.less), from the same data.
+
+          `remove="true"` on the block rather than `display: none` on the
+          markup: the block is not rendered at all, so its collection never
+          runs. That is one fewer query on a page whose TTFB matters
+          (CLAUDE.md sections 4 and 13) instead of hiding work already done.
+
+          ===================================================================
+          "RELATED SEARCH TERMS" — REMOVED TOO
+          ===================================================================
+          `search_recommendations` (Magento\AdvancedSearch\Block\Recommendations)
+          renders the same raw `<dl class="block"><dt class="title">` strip in
+          the same spot — reported separately, and it is out for the same two
+          reasons: unstyled core markup with no Figma counterpart, and its
+          links are past shoppers' raw queries (typos like `ماسي فيرجسونjkg`
+          included) published on the results page. Removed, not hidden, so
+          its query against catalogsearch_recommendations never runs.
+        -->
+        <referenceBlock name="search_suggestions" remove="true"/>
+        <referenceBlock name="search_recommendations" remove="true"/>
+
         <referenceBlock name="catalog_view_config" remove="true"/>
         <referenceBlock name="sale.reorder.sidebar" remove="true"/>
     </body>

@@ -22,6 +22,7 @@
  * and quietly ignore every sortOrder in customer_account.xml.
  *
  * @var \Magento\Customer\Block\Account\Navigation $block
+ * @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer
  */
 $links = $block->getLinks();
 ?>
@@ -31,4 +32,97 @@ $links = $block->getLinks();
             <?= /* @noEscape */ $block->renderLink($link) ?>
         <?php endforeach; ?>
     </ul>
+    <?php
+    /*
+      ===================================================================
+      THE CURRENT TAB, BROUGHT INTO VIEW
+      ===================================================================
+      On mobile this list is a horizontally scrolling tab strip and the
+      five tabs are ~590px wide inside ~250px of screen, so a scroller
+      that starts at its natural origin shows the first two and hides the
+      rest. Three of the five destinations — عناويني, مفضلاتي and تسجيل
+      الخروج — therefore opened with their OWN tab completely outside the
+      scrollport: measured on /ar/wishlist/ at a 277px viewport, the tab
+      carrying aria-current sat at -199..-62 of a 0..247 strip. The
+      shopper arrives on a page whose navigation shows no sign of where
+      they are, and the underline that is the entire current-state
+      affordance is unreachable without a deliberate sideways swipe.
+
+      There is no declarative way to open a scroll container at a
+      particular child: `scroll-padding` says where it lands and
+      `scroll-snap` says how it settles, but neither performs the initial
+      scroll. This is the one thing on this page CSS genuinely cannot do,
+      so it is the one line of script — no module, no dependency, no
+      extra request, and it is deleted the day CSS grows the feature.
+
+      `inline: 'nearest'` scrolls only far enough to reveal the tab and
+      does nothing when it is already visible, which is every desktop
+      render and the حسابي and طلباتي tabs on mobile. `block: 'nearest'`
+      is what keeps this from also scrolling the PAGE vertically — the
+      strip is on screen at load, so the vertical axis is already
+      satisfied and untouched. Both respect the `scroll-padding-inline`
+      the stylesheet sets, and both get RTL right, which is the reason
+      this is scrollIntoView rather than arithmetic on `scrollLeft`
+      (whose sign and origin in RTL still differ between engines).
+
+      Emitted through SecureHtmlRenderer rather than as a literal
+      <script>: that is the platform's own mechanism for an inline script
+      under CSP, and it is already how this theme emits the minicart's
+      boot config.
+
+      WHY IT RUNS TWICE. Thmanyah Sans is declared `font-display: swap`
+      (foundations/_fonts.less), so the first paint measures the tabs in
+      a fallback face and re-measures them when the real one arrives. A
+      scroll offset computed before that swap is stale the moment it
+      happens — on a cold visit the tab drifts back out of view, which is
+      the one load this fix exists for. So the first call runs inline, at
+      parse time, so the strip is already correct at first paint and
+      there is no visible jump; the second re-runs on `fonts.ready` and
+      corrects the drift. When the face is cached the second call
+      measures the same numbers and scrolls nowhere.
+
+      ===================================================================
+      WHY THIS IS CONCATENATED SINGLE-QUOTED STRINGS AND NOT A NOWDOC
+      ===================================================================
+      It WAS a nowdoc, and that took the production storefront down with
+      `ParseError: syntax error, unexpected token "<<"` — reported at
+      line 1 of the copy under var/view_preprocessed, which is the tell.
+
+      In production Magento does not execute this file; it executes a
+      minified copy (View\Template\Html\Minifier), and minification
+      collapses the template onto one line. A heredoc cannot survive
+      that: its closing identifier has to be alone on a line. The
+      minifier knows, and stashes heredocs behind a placeholder before it
+      starts — but the pattern it stashes them with is
+
+          /<<<([A-z]+).*?\1;/ims
+
+      which matches `<<<JS` and does NOT match `<<<'JS'`. A NOWDOC — the
+      quoted form — is invisible to that regex, so it alone is left in
+      the text to be flattened. The quoting that makes a nowdoc the safer
+      choice in ordinary PHP is exactly what breaks it here.
+
+      Writing `<<<JS` would be stashed and would work, but it would also
+      leave a fatal error one apostrophe away, in a file whose failure
+      mode is a white screen on every account page and which cannot be
+      reproduced in developer mode. So the construct is not used at all.
+
+      Concatenated single-quoted PHP strings holding double-quoted JS
+      need no escaping in either language, survive being collapsed onto
+      one line because every statement is terminated, and contain no `//`
+      comment for the minifier's comment pass to eat to end-of-line.
+    */
+    $scrollCurrentTabIntoView =
+        '(function () {'
+        . '    var list = document.querySelector(".spartrak-account-nav__list");'
+        . '    var current = list && list.querySelector("[aria-current=\'page\']");'
+        . '    if (!current) { return; }'
+        . '    function reveal() {'
+        . '        current.scrollIntoView({ block: "nearest", inline: "nearest" });'
+        . '    }'
+        . '    reveal();'
+        . '    if (document.fonts) { document.fonts.ready.then(reveal); }'
+        . '})();';
+    ?>
+    <?= /* @noEscape */ $secureRenderer->renderTag('script', [], $scrollCurrentTabIntoView, false) ?>
 <?php endif; ?>

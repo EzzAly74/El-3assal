@@ -1,0 +1,16 @@
+{
+    "spartrak_brand_model": {
+        "column": {
+            "brand_option_id": true,
+            "model_option_id": true
+        },
+        "index": {
+            "SPARTRAK_BRAND_MODEL_MODEL_OPTION_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_BRAND_MODEL_BRAND_OPT_ID_EAV_ATTR_OPT_OPT_ID": true,
+            "SPARTRAK_BRAND_MODEL_MODEL_OPT_ID_EAV_ATTR_OPT_OPT_ID": true
+        }
+    }
+}

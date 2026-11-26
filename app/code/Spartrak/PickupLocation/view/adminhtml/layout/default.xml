@@ -1,0 +1,61 @@
+<?xml version="1.0"?>
+<!--
+  ===========================================================================
+  A COLLECTION ORDER MUST NOT SHOW A "SHIPPING ADDRESS"
+  ===========================================================================
+  Reported: "in Address Information section, shipping address render the
+  information of depot!!"
+
+  A shopper who chooses `استلام من الفرع` or `استلام من الموقف` never types an
+  address - Figma's branch (554:13119) and depot (554:13750) frames have no
+  address form at all - so Plugin\Checkout\ApplyPickupLocation synthesises the
+  shipping address from the station they picked. That has to happen: Magento
+  validates a shipping address before it will accept a shipping method, and
+  the shipment record is addressed with it.
+
+  NOTHING ABOUT THAT CHANGES HERE. The address is still written, still
+  correct, and still what a shipment is raised against. What changes is that
+  a transport station is no longer PRINTED under the heading "Shipping
+  Address", where it reads as somewhere a courier delivers to, next to a real
+  billing address. The collection point has its own section on the order page
+  (see this module's sales_order_view.xml) and that is where it belongs.
+
+  The exact rule - including the case where the billing address was filled in
+  from the station too, and the whole section goes - is in
+  ViewModel\OrderAddressVisibility. The template is core's own with two
+  conditions added; its header says why a copy is the smallest change
+  available on this screen.
+
+  ===========================================================================
+  WHY `default` AND NOT FIVE COPIES OF THE SAME FOUR LINES
+  ===========================================================================
+  `order_info` is declared, with core's info.phtml, on FIVE admin handles:
+
+      sales_order_view              sales_order_invoice_new
+      sales_order_invoice_view      sales_order_creditmemo_new
+      sales_order_creditmemo_view
+
+  and the defect is identical on all of them - worse on the invoice and credit
+  memo, which are printed and sent. Declaring it once on `default` covers
+  every one, and covers any future screen core adds the block to.
+
+  `referenceBlock` naming an element that is not on the current handle is a
+  no-op in Magento's layout merger - it is how core's own default.xml files
+  address blocks that only some pages have - so on the other ~200 admin
+  screens this costs one ignored merge entry, cached with the rest of the
+  layout.
+
+  FRONTEND IS UNAFFECTED: this is view/adminhtml. The shopper's own order page
+  renders the destination through ViewModel\OrderPickup and always did.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceBlock name="order_info" template="Spartrak_PickupLocation::order/view/info.phtml">
+            <arguments>
+                <argument name="address_visibility" xsi:type="object">
+                    Spartrak\PickupLocation\ViewModel\OrderAddressVisibility
+                </argument>
+            </arguments>
+        </referenceBlock>
+    </body>
+</page>

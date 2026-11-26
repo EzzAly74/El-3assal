@@ -28,7 +28,8 @@ use Magento\Search\Model\QueryFactory;
  * WHY, AND WHY IT IS NOT A BROKEN LINK
  * ===========================================================================
  * The brand destination names the brand TWICE. Spartrak_Catalog's
- * ViewModel\BrandNavigation::buildFilterUrl() builds, in one statement:
+ * Model\AttributeFilterUrl::build() builds, in one statement (for the
+ * finder's Model destination too):
  *
  *     q      => the brand LABEL      ("فورد")
  *     brand  => the brand OPTION ID  (18)
@@ -58,7 +59,7 @@ use Magento\Search\Model\QueryFactory;
  * ===========================================================================
  * Hide a filter item whose label IS the search term. That is not a heuristic
  * that happens to catch brand pages: on these URLs the two strings come from
- * the same line of buildFilterUrl(), so the equality is structural. And where
+ * the same line of AttributeFilterUrl::build(), so the equality is structural. And where
  * it fires on any other route into the same URL — a shopper who typed "فورد"
  * and then ticked فورد in the sidebar — the page is byte-identical, so it had
  * better behave identically; treating one differently from the other would be
@@ -102,7 +103,7 @@ use Magento\Search\Model\QueryFactory;
  * THE REAL FIX, WHEN IT COMES
  * ===========================================================================
  * All of this descends from brand browsing living on the search route.
- * BrandNavigation::buildFilterUrl() already says so: "Uses catalogsearch/result
+ * AttributeFilterUrl already says so: "Uses catalogsearch/result
  * because no dedicated brand landing route exists yet". A brand landing page
  * would carry the brand as its identity — its own h1, its own canonical, the
  * exact attribute filter and no term at all — and this plugin would then have

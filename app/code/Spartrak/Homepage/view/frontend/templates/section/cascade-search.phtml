@@ -8,12 +8,34 @@
  *                         pt 12 / px 16 / pb 32, gap 12
  *   header     595:15845  gap 6; title Price/Large 24px bold 1.3;
  *                         subtitle Body/Small 14px regular 1.5 text/muted
- *   rows       595:15940 / 595:15941   two rows of two, gap 12
+ *   rows       595:15940 / 595:15941 / 1571:11221
+ *                         two rows of two, then the fifth field alone on the
+ *                         inline-start side; gap 12 both ways
  *   field      595:15921  column, gap 6
- *   label      595:15922  14px medium + a danger-red asterisk
+ *   label      595:15922  14px medium
  *   input      595:15923  h48, 1px border/default, shadow/input,
  *                         padding-inline 16/12, gap 8, 16px chevron
  *   CTA        595:15851  action/primary, radius 12, py 16, 20px arrow
+ *
+ * ===========================================================================
+ * ORDER AND LABELS ARE THE BUSINESS'S; FIGMA'S STILL SAY THE OLD ONES
+ * ===========================================================================
+ * Order and wording are the merchant's spec (2026-11-24, replacing the
+ * 2026-11-02 order): Brand, Model, Part Type, Part Subassembly, Part Name.
+ * Figma 595:15843 draws the same five slots in the same grid (re-checked
+ * 2026-11-24), but its label text is still an older set and every label
+ * carries a red asterisk. Both are deliberately not followed: no field is
+ * required, so a "required" marker would be false.
+ *
+ * BRAND IS ALWAYS OPEN, Model opens once Brand is chosen, Part Type is always
+ * open, and Subassembly and Part Name open as a chain. Once Brand / Model are
+ * chosen every category level is narrowed to categories that hold such a
+ * product. This markup ships the initial state — Brand and Part Type enabled —
+ * and js/spartrak-cascade-search opens the rest.
+ *
+ * ALL FIVE FIELDS ARE ALWAYS DRAWN, as Figma draws them. Disabled, never
+ * `hidden`: revealing a field would push the ones after it across the grid
+ * under the shopper's pointer — a layout shift caused by their own click.
  *
  * ===========================================================================
  * REAL SELECTS, NOT STYLED DIVS
@@ -25,17 +47,17 @@
  * have without a pile of JS re-implementing it (CLAUDE.md §15 puts semantic
  * HTML ahead of ARIA, and §4 puts native behaviour ahead of script).
  *
- * The three category levels are a genuine cascade: levels 3 and 4 are fetched
- * from this module's own endpoint when the level above changes. Before JS
- * loads, level 1 and 2 are already populated server-side and the form still
- * submits — the finder degrades to a working two-level chooser rather than to
- * a dead card.
+ * Model is fetched from its own endpoint once Brand is chosen, and lists only
+ * the brand's linked models that have products. The three category levels are
+ * a genuine cascade fetched from this module's own endpoint, narrowed by the
+ * chosen brand and model.
  *
  * @var \Spartrak\Homepage\Block\Section\CascadeSearch $block
  */
 
 $brands = $block->getBrands();
 $topCategories = $block->getTopCategories();
+$hasModelField = $block->hasModelField();
 
 /*
  * ===========================================================================
@@ -68,6 +90,7 @@ if ($subtitle === '') {
 $config = [
     'spartrakCascadeSearch' => [
         'optionsUrl' => $block->getOptionsUrl(),
+        'modelOptionsUrl' => $hasModelField ? $block->getModelOptionsUrl() : '',
         'brandUrls' => json_decode($block->getBrandUrlMap(), true) ?: new stdClass(),
     ],
 ];
@@ -88,6 +111,7 @@ $config = [
 
         <div class="spartrak-home-finder__grid">
             <?php if ($brands) : ?>
+                <?php /* Field 1, always open: the search starts from the brand. */ ?>
                 <div class="spartrak-home-finder__field">
                     <label class="spartrak-home-finder__label" for="spartrak-finder-brand">
                         <?= $block->escapeHtml(__('Brand')) ?>
@@ -106,16 +130,32 @@ $config = [
                 </div>
             <?php endif; ?>
 
+            <?php if ($hasModelField) : ?>
+                <?php /* Field 2: the brand's linked models, fetched once Brand is chosen. */ ?>
+                <div class="spartrak-home-finder__field">
+                    <label class="spartrak-home-finder__label" for="spartrak-finder-model">
+                        <?= $block->escapeHtml(__('Model')) ?>
+                    </label>
+                    <select class="spartrak-home-finder__select"
+                            id="spartrak-finder-model"
+                            name="model"
+                            data-finder-model
+                            disabled>
+                        <option value=""><?= $block->escapeHtml(__('Choose the model')) ?></option>
+                    </select>
+                </div>
+            <?php endif; ?>
+
             <?php if ($topCategories) : ?>
                 <div class="spartrak-home-finder__field">
                     <label class="spartrak-home-finder__label" for="spartrak-finder-level-1">
-                        <?= $block->escapeHtml(__('Type')) ?>
+                        <?= $block->escapeHtml(__('Part Type')) ?>
                     </label>
                     <select class="spartrak-home-finder__select"
                             id="spartrak-finder-level-1"
                             name="level_1"
                             data-finder-level="1">
-                        <option value=""><?= $block->escapeHtml(__('Choose the type')) ?></option>
+                        <option value=""><?= $block->escapeHtml(__('Choose the part type')) ?></option>
                         <?php foreach ($topCategories as $category) : ?>
                             <option value="<?= (int) $category['value'] ?>"
                                     data-url="<?= $block->escapeUrl($category['url']) ?>">
@@ -126,37 +166,38 @@ $config = [
                 </div>
 
                 <?php /*
-                  Levels 2 and 3 start empty and disabled. The widget fills and
-                  enables each one only when the level above it is chosen AND
-                  actually has children, so a shopper is never handed an empty
-                  dropdown to click into.
+                  Subassembly and Part Name start empty and disabled. The widget
+                  fills and enables each one only when the level above it is
+                  chosen AND actually has children (for the chosen brand and
+                  model), so a shopper is never handed an empty dropdown.
                 */ ?>
-                <div class="spartrak-home-finder__field" data-finder-field="2" hidden>
+                <div class="spartrak-home-finder__field">
                     <label class="spartrak-home-finder__label" for="spartrak-finder-level-2">
-                        <?= $block->escapeHtml(__('Assembly')) ?>
+                        <?= $block->escapeHtml(__('Part Subassembly')) ?>
                     </label>
                     <select class="spartrak-home-finder__select"
                             id="spartrak-finder-level-2"
                             name="level_2"
                             data-finder-level="2"
                             disabled>
-                        <option value=""><?= $block->escapeHtml(__('Choose the assembly')) ?></option>
+                        <option value=""><?= $block->escapeHtml(__('Choose the part subassembly')) ?></option>
                     </select>
                 </div>
 
-                <div class="spartrak-home-finder__field" data-finder-field="3" hidden>
+                <div class="spartrak-home-finder__field">
                     <label class="spartrak-home-finder__label" for="spartrak-finder-level-3">
-                        <?= $block->escapeHtml(__('Model')) ?>
+                        <?= $block->escapeHtml(__('Part Name')) ?>
                     </label>
                     <select class="spartrak-home-finder__select"
                             id="spartrak-finder-level-3"
                             name="level_3"
                             data-finder-level="3"
                             disabled>
-                        <option value=""><?= $block->escapeHtml(__('Choose the right model')) ?></option>
+                        <option value=""><?= $block->escapeHtml(__('Choose the part name')) ?></option>
                     </select>
                 </div>
             <?php endif; ?>
+
         </div>
 
         <?php /*

@@ -21,6 +21,8 @@ use Spartrak\PickupLocation\Api\ConsignmentRepositoryInterface;
 use Spartrak\PickupLocation\Api\Data\ConsignmentInterface;
 use Spartrak\PickupLocation\Api\Data\ConsignmentInterfaceFactory;
 use Spartrak\PickupLocation\Model\ConsignmentAudit;
+use Spartrak\PickupLocation\Model\ConsignmentPolicy;
+use Spartrak\PickupLocation\Model\CustomDepot;
 use Spartrak\PickupLocation\Model\LocationCatalog;
 use Spartrak\PickupLocation\Model\OrderPickupSnapshot;
 use Spartrak\PickupLocation\Model\PaymentApproval;
@@ -100,7 +102,9 @@ class Save extends Action implements HttpPostActionInterface
         private readonly LocationCatalog $locations,
         private readonly PaymentApproval $paymentApproval,
         private readonly ConsignmentAudit $audit,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly ConsignmentPolicy $policy,
+        private readonly CustomDepot $customDepot
     ) {
         parent::__construct($context);
     }
@@ -152,11 +156,28 @@ class Save extends Action implements HttpPostActionInterface
             // place, so a reference to it would diff against itself.
             $before = $this->audit->capture($consignment->getConsignmentId() === null ? null : $consignment);
 
+            /**
+             * REQUIRED ONLY WHERE A DRIVER GOES. The five fields are what the
+             * dispatch gate needs on a network that carries with a named
+             * driver (Model\ConsignmentPolicy). Where it does not — a
+             * customer-added depot has no network record at all — they are
+             * optional: the dispatcher records what is known and saves.
+             */
+            $requiresDriver = $this->policy->requiresConsignment($order);
+
             $consignment->setOrderId($orderId);
-            $consignment->setDriverName($this->requireField('driver_name', __('the driver\'s name')));
-            $consignment->setDriverPhone($this->requireField('driver_phone', __('the driver\'s phone number')));
-            $consignment->setPlateNumber($this->requireField('plate_number', __('the vehicle plate number')));
-            $consignment->setOriginStation($this->requireField('origin_station', __('the origin station')));
+            $consignment->setDriverName(
+                $this->field('driver_name', __('the driver\'s name'), $requiresDriver)
+            );
+            $consignment->setDriverPhone(
+                $this->field('driver_phone', __('the driver\'s phone number'), $requiresDriver)
+            );
+            $consignment->setPlateNumber(
+                $this->field('plate_number', __('the vehicle plate number'), $requiresDriver)
+            );
+            $consignment->setOriginStation(
+                $this->field('origin_station', __('the origin station'), $requiresDriver)
+            );
 
             $this->applyDestination($consignment, $order);
 
@@ -164,7 +185,7 @@ class Save extends Action implements HttpPostActionInterface
 
             if ($photo !== null) {
                 $consignment->setVehiclePhoto($this->photoStorage->store($photo));
-            } elseif ($previousPhoto === '') {
+            } elseif ($previousPhoto === '' && $requiresDriver) {
                 // First save with no file attached. Refused rather than stored
                 // half-complete, because a consignment without a photograph
                 // would not satisfy the dispatch gate anyway and the admin
@@ -235,6 +256,41 @@ class Save extends Action implements HttpPostActionInterface
         $reason = trim((string) $this->getRequest()->getParam('destination_reason', ''));
         $customerChoiceId = $this->snapshot->getLocationId($order);
         $customerChoiceName = $this->snapshot->getName($order);
+        $isCustomDepot = $order instanceof Order && $this->customDepot->isCustom($order->getShippingAddress());
+
+        /**
+         * ===============================================================
+         * A TYPED STATION — ONLY WHERE THE LIST CANNOT HOLD THE ANSWER
+         * ===============================================================
+         * The list-only rule below stands for every order chosen from the
+         * depot list. Two cases cannot be answered from that list: a depot
+         * the CUSTOMER typed at checkout ("اضف موقف", Model\CustomDepot) —
+         * by definition not in it — and an order whose station never reached
+         * the order at all. For those the dispatcher may type the station
+         * the customer confirms. Optional: left empty, the order keeps the
+         * customer's own depot (or stays unrecorded, which never blocks a
+         * dispatch). A station picked from the list still wins over typing.
+         */
+        $typedName = trim(strip_tags((string) $this->getRequest()->getParam('destination_custom_name', '')));
+        $typedAddress = trim(strip_tags((string) $this->getRequest()->getParam('destination_custom_address', '')));
+        $allowsTyped = $isCustomDepot || $customerChoiceName === null;
+
+        if ($depotId <= 0 && $typedName !== '' && $allowsTyped) {
+            if (mb_strlen($typedName) > 255 || mb_strlen($typedAddress) > 1000) {
+                throw new LocalizedException(__('The station name or details are too long.'));
+            }
+
+            if ($typedName === $customerChoiceName && $typedAddress === (string) $this->snapshot->getAddress($order)) {
+                // Re-typing the customer's own depot is not an override.
+                $consignment->setDestination(null, null, null, null);
+
+                return;
+            }
+
+            $consignment->setDestination(null, $typedName, $typedAddress, $reason !== '' ? $reason : null);
+
+            return;
+        }
 
         if ($depotId <= 0) {
             /**
@@ -276,7 +332,11 @@ class Save extends Action implements HttpPostActionInterface
             return;
         }
 
-        if ($customerChoiceName !== null && $reason === '') {
+        // The reason is asked for when a station the customer CHOSE FROM THE
+        // LIST is replaced. A depot the customer typed themselves is a
+        // description to be confirmed, not a choice being overruled, so the
+        // reason is optional there.
+        if ($customerChoiceName !== null && $reason === '' && !$isCustomDepot) {
             throw new LocalizedException(
                 __(
                     'This order is going to %1 because the customer chose it. '
@@ -377,11 +437,11 @@ class Save extends Action implements HttpPostActionInterface
     /**
      * @throws LocalizedException
      */
-    private function requireField(string $key, Phrase $label): string
+    private function field(string $key, Phrase $label, bool $required): string
     {
         $value = trim((string) $this->getRequest()->getParam($key, ''));
 
-        if ($value === '') {
+        if ($value === '' && $required) {
             throw new LocalizedException(__('Please enter %1.', $label));
         }
 

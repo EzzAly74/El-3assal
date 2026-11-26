@@ -13,12 +13,13 @@ use Magento\Catalog\Model\ResourceModel\Product\CollectionFactory as ProductColl
 use Magento\Directory\Model\CountryFactory;
 use Magento\Framework\Pricing\PriceCurrencyInterface;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
+use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Payment\Helper\Data as PaymentHelper;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Api\Data\OrderItemInterface;
-use Magento\Sales\Model\Order;
 use Spartrak\CustomerAccount\Model\OrderProgress;
+use Spartrak\PickupLocation\Model\MethodDocument;
 use Spartrak\PickupLocation\ViewModel\OrderPickup;
 use Spartrak\Shipping\Model\EstimatedArrival;
 
@@ -82,8 +83,40 @@ class OrderView implements ArgumentInterface
         private readonly ProductCollectionFactory $productCollectionFactory,
         private readonly ImageHelper $imageHelper,
         private readonly CountryFactory $countryFactory,
-        private readonly PaymentHelper $paymentHelper
+        private readonly PaymentHelper $paymentHelper,
+        private readonly MethodDocument $methodDocument,
+        private readonly UrlInterface $urlBuilder
     ) {
+    }
+
+    /**
+     * The document the admin attached to this order's delivery / pickup method
+     * (e.g. بوليصة التأمين), or null when there is none — in which case the
+     * method panel renders exactly as it did before the feature existed.
+     *
+     * The URL is a controller, not a media path: the file is private and
+     * Spartrak\PickupLocation\Controller\Order\Document re-checks that the
+     * signed-in customer owns the order before streaming it.
+     *
+     * @return array{url: string, name: string}|null
+     */
+    public function getMethodDocument(OrderInterface $order): ?array
+    {
+        if (!$this->methodDocument->has($order)) {
+            return null;
+        }
+
+        return [
+            'url' => $this->urlBuilder->getUrl('spartrak_pickup/order/document', [
+                'order_id' => (int) $order->getEntityId(),
+                // Busts the browser cache when the admin replaces the image.
+                'v' => $this->methodDocument->getVersion($order),
+                '_secure' => true,
+            ]),
+            // Figma 1540:13071 names it `بوليصة الشحن.png` — the document's
+            // purpose and its real type, never the admin's camera-roll name.
+            'name' => __('Shipping policy') . '.' . $this->methodDocument->getExtension($order),
+        ];
     }
 
     // ------------------------------------------------------------------
@@ -166,11 +199,18 @@ class OrderView implements ArgumentInterface
     // Status, payment, destination
     // ------------------------------------------------------------------
 
+    /**
+     * The order-history chip says what the order page's tracker says.
+     *
+     * It used to print the raw status label, so a freshly placed order read
+     * `قيد الانتظار` in the list and `في انتظار التأكيد` on the page it links
+     * to. OrderProgress already reconciles status, state and shipments into
+     * the station the shopper is at, and falls back to the status label for
+     * an order off the rail (cancelled, on hold).
+     */
     public function getStatusLabel(OrderInterface $order): string
     {
-        return $order instanceof Order
-            ? (string) $order->getStatusLabel()
-            : (string) $order->getStatus();
+        return (string) $this->progress->getCurrentLabel($order);
     }
 
     /**

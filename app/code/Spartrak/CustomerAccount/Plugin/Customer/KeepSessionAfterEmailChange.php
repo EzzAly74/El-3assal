@@ -19,6 +19,7 @@ use Magento\Framework\Controller\Result\Redirect;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Session\SessionManagerInterface;
+use Magento\Framework\Stdlib\DateTime;
 
 /**
  * Keeps a shopper signed in after they change their EMAIL ADDRESS.
@@ -119,7 +120,10 @@ class KeepSessionAfterEmailChange
         private readonly Visitor $visitor,
         private readonly VisitorResource $visitorResource,
         private readonly CustomerResource $customerResource,
-        private readonly SessionManagerInterface $visitorSession
+        private readonly SessionManagerInterface $visitorSession,
+        // The formatter VisitorResource::updateCreatedAt() uses, so the
+        // in-memory value and the stored one are the same string.
+        private readonly DateTime $dateTime
     ) {
     }
 
@@ -351,10 +355,49 @@ class KeepSessionAfterEmailChange
             return;
         }
 
-        foreach ($this->visitorIdsToKeep() as $visitorId) {
+        $visitorIds = $this->visitorIdsToKeep();
+
+        foreach ($visitorIds as $visitorId) {
             $this->visitorResource->updateCreatedAt($visitorId, $cutoff + 1);
         }
 
+        if ($visitorIds !== []) {
+            $this->keepVisitorInMemoryPastCutoff($cutoff + 1);
+        }
+    }
+
+    /**
+     * Makes the row written above survive the rest of THIS request.
+     *
+     * THE HALF OF THE REPAIR THAT WAS MISSING, and the reason the reported
+     * logout outlived it. updateCreatedAt() fixes the database row only. Later
+     * in the same request Visitor::saveByRequest() — the
+     * controller_action_postdispatch observer, on every POST — saves the
+     * Visitor singleton, and AbstractDb::prepareDataForUpdate() writes every
+     * field that model holds. The model was built from the session's cached
+     * visitor data, whose `created_at` is the LOGIN time bindCustomerLogin()
+     * stamped. So the UPDATE put the old, pre-cutoff value straight back, and
+     * the next request's CutoffValidator signed the shopper out regardless.
+     * Core's own clearFor() spare has the same blind spot; it never matters to
+     * core because core logs the shopper out anyway.
+     *
+     * The model and the session copy are both set, in the same format
+     * updateCreatedAt() stores, so postdispatch and every later POST write the
+     * repaired value instead of the stale one.
+     */
+    private function keepVisitorInMemoryPastCutoff(int $timestamp): void
+    {
+        $createdAt = $this->dateTime->formatDate($timestamp);
+
+        if ((int) $this->visitor->getId() > 0) {
+            $this->visitor->setCreatedAt($createdAt);
+        }
+
+        $data = $this->visitorSession->getVisitorData();
+
+        if (is_array($data) && (int) ($data['visitor_id'] ?? 0) > 0) {
+            $this->visitorSession->setVisitorData(array_merge($data, ['created_at' => $createdAt]));
+        }
     }
 
     /**

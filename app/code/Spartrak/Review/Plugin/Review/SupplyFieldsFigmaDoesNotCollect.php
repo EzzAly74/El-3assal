@@ -104,6 +104,17 @@ class SupplyFieldsFigmaDoesNotCollect
 
         $this->fill('nickname', fn (): string => $this->customerFirstName());
         $this->fill('title', fn (): string => $this->titleFromDetail());
+
+        $post = $this->request->getPostValue();
+
+        if (is_array($post) && AllowRatingOnlyReview::isRatingOnly($post)) {
+            // A star with no comment (see AllowRatingOnlyReview). `title` was
+            // never posted, so without this it reaches review_detail as NULL
+            // and the NOT NULL column refuses the insert. '' is the honest
+            // value: there is no summary.
+            $this->request->setPostValue('title', '');
+            $this->request->setPostValue('detail', '');
+        }
     }
 
     /**
@@ -164,8 +175,9 @@ class SupplyFieldsFigmaDoesNotCollect
         $detail = trim((string) $this->request->getPostValue('detail', ''));
 
         if ($detail === '') {
-            // Nothing to derive from. Core will refuse the review for the
-            // missing comment anyway, which is the message the shopper needs.
+            // Nothing to derive from. A star-only review is accepted with an
+            // empty title (AllowRatingOnlyReview); one with no star either is
+            // refused by core, which is the message the shopper needs.
             return '';
         }
 
@@ -178,7 +190,10 @@ class SupplyFieldsFigmaDoesNotCollect
         }
 
         $cut = $this->string->substr($detail, 0, self::TITLE_MAX_LENGTH);
-        $lastSpace = $this->string->strrpos($cut, ' ');
+        // mb_strrpos, not StringUtils: StringUtils has strpos() but NO
+        // strrpos(), and calling it was a fatal Error — every comment longer
+        // than 60 characters 500'd the review POST.
+        $lastSpace = mb_strrpos($cut, ' ', 0, 'UTF-8');
 
         // A single 60-character word (a part number, say) has no space to break
         // on; the hard cut is then the right answer.

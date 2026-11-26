@@ -266,8 +266,9 @@
 }
 
 // Figma 507:5241 is 1392 wide inside a 1344 measure — the list deliberately
-// runs off the inline-end edge, and that bleed IS the scroll affordance (which
-// is also why the design draws no arrows, dots or progress bar for this rail).
+// runs off the inline-end edge as a scroll affordance. The prev/next arrows
+// over it are the shared ones (_rail-arrows.less); `.spartrak-rail-frame`
+// wraps this track and lets it bleed past the frame's inline-end edge.
 //
 // So the track cancels the band's gutter on the FAR side only, reaching the
 // viewport edge, and re-adds it as trailing padding so the last tile can still
@@ -570,9 +571,9 @@
 
 // Figma 573:22928 "Body/Small Medium": arabic medium 14/1.5.
 //
-// NO REQUIRED ASTERISK, unlike the homepage finder's label — this dialog's
-// design does not draw one, and every field here is genuinely optional (the
-// finder submits on whatever has been chosen).
+// NO REQUIRED ASTERISK, although Figma 659:27383 draws one: every field here
+// is optional (the finder submits on whatever has been chosen), so a
+// "required" marker would misstate the form.
 .spartrak-quick-search__label {
     color: var(--color-text-primary);
     font-family: var(--font-arabic);
@@ -580,17 +581,6 @@
     font-weight: 500;
     line-height: 1.5;
     text-align: start;
-}
-
-// Figma 659:27383 — the required marker, Body/Small Medium in Figma's
-// #d54033. That value is byte-identical to this theme's danger primitive, so
-// it is consumed as the semantic role token rather than restated as a hex.
-//
-// It inherits the label's size and weight, so only the colour is set here.
-// See quick-search.phtml for why it is decorative (aria-hidden) rather than a
-// real required-field announcement.
-.spartrak-quick-search__req {
-    color: var(--color-feedback-danger);
 }
 
 // Figma 573:22929 — h48, 1px border/default, bg/surface, Shadow/Input, square

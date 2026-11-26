@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<!--
+  spartrak_order_alert — the outbox of "new order" staff emails.
+
+  One row per order, keyed on the order id, so an order can never be alerted
+  twice however many times the submit event fires or cron overlaps. The
+  checkout request only INSERTs here; cron (Cron\SendOrderAlerts) does the
+  SMTP work. Rows cascade with their order.
+
+  status: 0 pending, 1 sent, 2 failed (gave up after MAX_ATTEMPTS, last_error
+  says why). The (status, attempts) index is what the cron's "next batch"
+  query reads.
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="spartrak_order_alert" resource="sales" engine="innodb" comment="New order staff alert outbox">
+        <column xsi:type="int" name="order_id" unsigned="true" nullable="false" comment="Order ID"/>
+        <column xsi:type="smallint" name="status" unsigned="true" nullable="false" default="0" comment="0 pending, 1 sent, 2 failed"/>
+        <column xsi:type="smallint" name="attempts" unsigned="true" nullable="false" default="0" comment="Send attempts"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Queued at"/>
+        <column xsi:type="timestamp" name="sent_at" on_update="false" nullable="true" comment="Sent at"/>
+        <column xsi:type="text" name="last_error" nullable="true" comment="Last send error"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="order_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_ORDER_ALERT_ORDER_ID_SALES_ORDER_ENTITY_ID"
+                    table="spartrak_order_alert" column="order_id"
+                    referenceTable="sales_order" referenceColumn="entity_id"
+                    onDelete="CASCADE"/>
+        <index referenceId="SPARTRAK_ORDER_ALERT_STATUS_ATTEMPTS" indexType="btree">
+            <column name="status"/>
+            <column name="attempts"/>
+        </index>
+    </table>
+</schema>

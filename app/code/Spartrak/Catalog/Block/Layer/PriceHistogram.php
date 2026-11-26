@@ -65,8 +65,21 @@ class PriceHistogram extends Template
      * Above this many products the ID list stops being a sensible thing to
      * push into an IN() clause. The histogram is a decoration; it is not
      * worth a slow query, so it simply does not render.
+     *
+     * 10000 IS NOT ARBITRARY, AND IT MUST NOT BE RAISED WITHOUT RAISING THE
+     * SEARCH ENGINE WITH IT. This number is also the page size
+     * getPriceUnfilteredIds() asks the layered-navigation collection for, and
+     * that request goes to Elasticsearch/OpenSearch, whose
+     * `index.max_result_window` defaults to exactly 10000. Ask for more and
+     * the engine refuses the window: the search comes back EMPTY, every
+     * caller here degrades to "no distribution", and the page silently loses
+     * its pills, its bars and its slider bounds.
+     *
+     * That is not hypothetical — this constant was briefly 20000 and did
+     * precisely that on the live category: counts blank and catalogMin/
+     * catalogMax reported as 0.
      */
-    private const MAX_PRODUCTS = 20000;
+    private const MAX_PRODUCTS = 10000;
 
     private LayerResolver $layerResolver;
 
@@ -155,6 +168,197 @@ class PriceHistogram extends Template
     }
 
     /**
+     * How many products fall in each of the three derived price bands.
+     *
+     * The three rows under the slider are built from bounds the SHOPPER typed
+     * (`sp_pmin`/`sp_pmax`), not from anything Magento generated, so there are
+     * no filter items carrying counts for them — Figma 569:14205 draws a count
+     * pill on each row and only a purpose-built query can fill it.
+     *
+     * ========================================================================
+     * THE COUNTS DELIBERATELY IGNORE THE APPLIED PRICE FILTER
+     * ========================================================================
+     * Counting inside the layer's own collection would be free, and wrong. The
+     * moment "under 500" is chosen the collection holds only products under
+     * 500, so the other two rows would both report 0 — three choices, two of
+     * them permanent dead ends.
+     *
+     * So the count runs against the set matching every OTHER filter with the
+     * price condition lifted, which is what makes the three numbers stay
+     * stable and comparable after one is picked. That is the same thing
+     * Mageplaza's own slider does for its bounds
+     * (Model/Layer/Filter/Price::getSliderConfig), through the same two
+     * methods on its collection class.
+     *
+     * ========================================================================
+     * EVERY FAILURE PATH RETURNS [] AND THE TEMPLATE DRAWS NO PILLS
+     * ========================================================================
+     * This is decoration on a filter that already works. It must never be able
+     * to take the category page down, so a missing method (Mageplaza disabled
+     * or swapped out), an unloadable clone, an empty set or an oversized one
+     * all degrade to "no counts" rather than raising.
+     *
+     * @param  float $low  the shopper's lower bound
+     * @param  float $high the shopper's upper bound
+     * @return array{under:int, between:int, above:int}|array{}
+     */
+    public function getRangeCounts(float $low, float $high): array
+    {
+        if ($high <= $low) {
+            return [];
+        }
+
+        $cacheKey = $this->buildCacheKey() . '_r' . sha1($low . ':' . $high);
+        $cached = $this->cache->load($cacheKey);
+
+        if (is_string($cached) && $cached !== '') {
+            $decoded = json_decode($cached, true);
+
+            return is_array($decoded) ? $decoded : [];
+        }
+
+        $counts = $this->computeRangeCounts($low, $high);
+
+        $this->cache->save(
+            json_encode($counts),
+            $cacheKey,
+            [\Magento\Catalog\Model\Category::CACHE_TAG],
+            self::CACHE_LIFETIME
+        );
+
+        return $counts;
+    }
+
+    /**
+     * @param  float $low
+     * @param  float $high
+     * @return array{under:int, between:int, above:int}|array{}
+     */
+    private function computeRangeCounts(float $low, float $high): array
+    {
+        try {
+            $productIds = $this->getPriceUnfilteredIds();
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        if (!$productIds || count($productIds) > self::MAX_PRODUCTS) {
+            return [];
+        }
+
+        $connection = $this->resource->getConnection();
+        $table = $this->resource->getTableName('catalog_product_index_price');
+
+        /*
+         * Three bands in ONE pass rather than three COUNT queries. The
+         * comparisons mirror Magento's own price filter — `>= from` and
+         * `< to`, half-open — so a pill can never disagree with the number of
+         * products the row it sits on actually returns.
+         */
+        $select = $connection->select()
+            ->from($table, [
+                'under' => new \Zend_Db_Expr(
+                    sprintf('SUM(CASE WHEN min_price <= %s THEN 1 ELSE 0 END)', $connection->quote($low))
+                ),
+                'between' => new \Zend_Db_Expr(
+                    sprintf(
+                        'SUM(CASE WHEN min_price >= %s AND min_price < %s THEN 1 ELSE 0 END)',
+                        $connection->quote($low),
+                        $connection->quote($high)
+                    )
+                ),
+                'above' => new \Zend_Db_Expr(
+                    sprintf('SUM(CASE WHEN min_price >= %s THEN 1 ELSE 0 END)', $connection->quote($high))
+                ),
+            ])
+            ->where('entity_id IN (?)', $productIds)
+            ->where('customer_group_id = ?', (int) $this->customerSession->getCustomerGroupId())
+            ->where('website_id = ?', (int) $this->storeManager->getStore()->getWebsiteId());
+
+        $row = $connection->fetchRow($select);
+
+        if (!$row) {
+            return [];
+        }
+
+        return [
+            'under' => (int) $row['under'],
+            'between' => (int) $row['between'],
+            'above' => (int) $row['above'],
+        ];
+    }
+
+    /**
+     * Product ids matching every filter EXCEPT price.
+     *
+     * `getCollectionClone()` and `removeAttributeSearch()` are Mageplaza's
+     * additions to the layered-nav collection (its etc/di.xml swaps the class
+     * in for Magento's own Fulltext collection), so both are checked before
+     * use: with the extension disabled the layer would hand back a plain core
+     * collection and these calls would fatal.
+     *
+     * `removeAttributeSearch()` LOADS the clone — this is a real query, which
+     * is why every caller above it is cached.
+     *
+     * ========================================================================
+     * setGetAllData(true) DOES NOT MEAN "ALL DATA". IT MEANS "THE FIRST 1000".
+     * ========================================================================
+     * This method used to bracket the call in Mageplaza's own
+     * setGetAllData(true)/…(false) pair, copying the idiom from its
+     * Model/Layer/Filter/Price. That flag does not lift the limit; it swaps one
+     * limit for another, hardcoded one —
+     * Mageplaza/LayeredNavigation/Model/ResourceModel/Fulltext/Collection.php,
+     * in both getSearchCriteriaResolver() and getSearchResultApplier():
+     *
+     *     $size = $this->_getAllData ? 1000 : $this->getPageSize();
+     *
+     * and its SearchResultApplier then enforces the same 1000 a second time
+     * with array_slice() before the ids ever reach an IN() clause.
+     *
+     * So this returned at most 1000 ids. On a 5,280-product category every
+     * number downstream was computed from a 19% sample, and the three range
+     * pills always summed to exactly 1000 whatever bounds they were given —
+     * 0 + 999 + 1 on the live site. Worse, the MIN and MAX of that slice became
+     * the slider's bounds, so the slider read 534–19,984 against a catalogue
+     * that actually runs 501–19,990: the "under the minimum" pill said 0 while
+     * products priced 501–533 sat in the grid, and "above the maximum" said 1
+     * against six real products.
+     *
+     * Setting the page size EXPLICITLY takes Mageplaza's `: $this->getPageSize()`
+     * branch instead, so self::MAX_PRODUCTS becomes the real ceiling and the
+     * two `count($productIds) > self::MAX_PRODUCTS` guards stop being dead
+     * code — under the 1000 cap neither could ever fire, which is why this
+     * block reported a wrong number confidently instead of degrading to no
+     * number at all, the exact outcome those guards exist to produce.
+     *
+     * setCurPage(1) because the page size alone is only half of a LIMIT: the
+     * shopper may be on page 4, and the slice offset comes from the current
+     * page in the same two methods.
+     *
+     * NOT fixed by editing Mageplaza — third-party code is off limits
+     * (CLAUDE.md section 2). This asks the same collection a better question.
+     *
+     * @return int[]
+     */
+    private function getPriceUnfilteredIds(): array
+    {
+        $collection = $this->layerResolver->get()->getProductCollection();
+
+        if (!method_exists($collection, 'getCollectionClone')
+            || !method_exists($collection, 'removeAttributeSearch')
+        ) {
+            return [];
+        }
+
+        $clone = $collection->getCollectionClone()
+            ->setPageSize(self::MAX_PRODUCTS)
+            ->setCurPage(1)
+            ->removeAttributeSearch(['price.from', 'price.to']);
+
+        return $clone->getAllIds();
+    }
+
+    /**
      * The price filter's applied range, parsed from Magento's own
      * `price=from-to` request parameter.
      *
@@ -173,6 +377,37 @@ class PriceHistogram extends Template
             is_numeric($from) ? (float) $from : null,
             is_numeric($to) ? (float) $to : null,
         ];
+    }
+
+    /**
+     * Has the shopper actually committed a price range?
+     *
+     * THE THREE DERIVED ROWS HANG OFF THIS, and the distinction matters
+     * because they used to hang off the wrong thing. The template gated them
+     * on `sp_pmin`/`sp_pmax` alone — the REFERENCE bounds, deliberately stored
+     * apart from the applied filter so the rows stay stable while the shopper
+     * moves between them.
+     *
+     * Those two are not Magento filters. They never appear in "Current
+     * Filters", Clear All cannot remove them, and Magento copies them into
+     * every URL it builds — a live model link read
+     * `?model=237&sp_pmax=14694&sp_pmin=534`. So one touch of the price
+     * control made the rows permanent on every page thereafter, with no way
+     * back short of editing the address bar.
+     *
+     * Gating on the APPLIED filter instead gives the behaviour asked for — the
+     * rows appear when a price is chosen and go away when it is cleared — and
+     * makes the stray `sp_*` parameters harmless rather than load-bearing.
+     * `0` is a legitimate lower bound here (the "under X" row links to
+     * `price=0-X`), so this tests for a parsed number, not for truthiness.
+     *
+     * @return bool
+     */
+    public function hasAppliedPriceFilter(): bool
+    {
+        [$from, $to] = $this->getAppliedRange();
+
+        return $from !== null || $to !== null;
     }
 
     /**
@@ -272,7 +507,44 @@ class PriceHistogram extends Template
             return $empty;
         }
 
-        $productIds = $collection->getAllIds();
+        /*
+         * THE PRICE-UNFILTERED SET, NOT THIS PAGE.
+         * ================================================================
+         * This used to read `$collection->getAllIds()` off the shared,
+         * already-loaded collection. That collection is PAGE-SIZED, so the
+         * bounds and all nineteen bars were computed from a single page of
+         * products: on the live category it advertised catalogMin/catalogMax
+         * of 1,087–18,197 against a real range of 501–19,990.
+         *
+         * It is also the wrong SET, independently of the size. The bars are
+         * drawn muted outside the selected range and solid inside it (see
+         * price-histogram.phtml and getBars()), which only means anything if
+         * the distribution spans the whole price axis. Drawn from the
+         * price-FILTERED collection every bar is in range by construction and
+         * the muted state can never appear.
+         *
+         * getPriceUnfilteredIds() answers both: it lifts the price condition,
+         * keeps every other active filter, and is bounded by MAX_PRODUCTS
+         * rather than by a page. It works on a CLONE, so the note above about
+         * never touching the shared collection still holds.
+         */
+        /*
+         * WRAPPED, because this is now a real query. It used to read ids off
+         * an already-loaded collection, which could not fail; it now runs a
+         * search of its own. This block is decoration on a filter that works
+         * without it, and the contract in getRangeCounts()'s docblock — every
+         * failure path returns empty and the template draws nothing — has to
+         * hold on this path too, or a search-engine hiccup takes the whole
+         * category page down with it.
+         */
+        try {
+            $productIds = $this->getPriceUnfilteredIds();
+        } catch (\Throwable $e) {
+            $this->skipReason = 'the price-unfiltered product ids could not be read: ' . $e->getMessage();
+
+            return $empty;
+        }
+
         if (!$productIds) {
             $this->skipReason = 'the filtered product collection is empty';
 

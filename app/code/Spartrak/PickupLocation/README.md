@@ -154,18 +154,33 @@ way to mark the order collected, and no error explaining why.
 `complete` is on the out-for-delivery row because an admin may raise the
 shipment at dispatch, which flips the state while the goods are still moving.
 
-### Axis B follows Axis A: payment accepted moves the order
+### The order status workflow (2026-10-19)
 
-`Observer\StampPackedOnPaymentApproval`, on `sales_order_invoice_register`.
+The business specifies the sequence outright:
 
-§2 says station 0 → station 1 happens on payment acceptance, automatically, and
-§10 lists "approving payment did not move the order" as a corrected defect. Only
-half of it was: the customer's rail was right because `Model\OrderProgress`
-falls back to `state === processing`, while the order itself never moved and the
-admin's own status field still read "Processing" beside fully invoiced items.
+| # | Status | Code | Notes |
+|---|---|---|---|
+| 1 | Pending Approval | `spartrak_awaiting_approval` | default of state `new`; `new` and `pending_payment` only |
+| 2 | Processing | `processing` (core) | also assigned to `new`, so a cash order can be approved before it is invoiced |
+| 3 | Ready for Shipment | `spartrak_packed` | |
+| 4 | Shipped | `spartrak_out_for_delivery` | or the channel's collection form (`spartrak_ready_for_pickup`, `spartrak_ready_at_station`) |
+| 5 | Delivered | `spartrak_delivered` | completes the order (below) |
 
-It never moves an order backwards — a second invoice on an order already out
-with a driver does not reset the rail to "packed".
+Codes are unchanged; only the labels moved, so gates and existing orders are
+untouched. `Setup\Patch\Data\AdoptOrderStatusWorkflow` relabels the rows (only
+where the label is still the shipped default), makes Pending Approval the
+default for `new`, assigns `processing` to `new`, and points the offline
+payment methods' **New Order Status** at Pending Approval.
+
+**Payment accepted moves the order to Processing** with no observer: invoicing
+moves state `new` → `processing`, whose default status is core `processing`.
+`Observer\StampPackedOnPaymentApproval`, which used to stamp "packed" on that
+event, was removed — Ready for Shipment is a separate human step. Pending
+Approval is not legal in `processing`, so `Plugin\Sales\KeepFulfilmentStage`
+does not restore it over the approval.
+
+The admin dropdown (`Plugin\Sales\FilterStatusesByChannel`) lists the workflow
+in order, then everything else, and no longer offers core `pending`.
 
 ### Axis A follows Axis B: collection completes the order
 
@@ -245,12 +260,8 @@ Such orders are now approved by definition. Which methods they are is
 nothing here names one. An empty list keeps every order on the invoice rule,
 so a store that never opens the page behaves exactly as it did.
 
-The same fact retires `Observer\StampPackedOnPaymentApproval` for those orders:
-an invoice on them records cash taken at the handover, which is the *end* of the
-journey, and stamping `تم التعبئة` on it would answer "just packed" to the news
-that the customer already has the goods. They reach `تم التعبئة` the way they
-always did — somebody packs them and says so — because for them station 0 is the
-merchant confirming the order, which is a human act with no event behind it.
+On those orders an invoice records cash taken at the handover, which is the
+*end* of the journey; every step before it is set by hand.
 
 ## The snapshot check at placement
 

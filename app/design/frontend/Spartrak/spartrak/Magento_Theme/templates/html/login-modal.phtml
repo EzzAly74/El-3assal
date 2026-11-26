@@ -99,10 +99,10 @@
  *    from each auth response — sign-in, registration and reset all regenerate
  *    the session id, invalidating the previous key. See spartrak-auth.js.
  *
- *  - GOOGLE IS INERT: rendered per Figma, but `disabled`, with no handler and
- *    no data-auth-* hook. Social login is not part of this build; the control
- *    exists so the layout matches the design without silently dropping a
- *    Figma element and without building unrequested OAuth.
+ *  - GOOGLE: a link into Spartrak_SocialLogin's redirect flow when Stores >
+ *    Configuration > Customers > Social Sign-in > Google is set up; until
+ *    then the Figma control renders `disabled`. Either way no data-auth-*
+ *    hook — it is a navigation, not one of the modal's AJAX forms.
  *
  * Per-field errors: a server error whose response carries a `field` key
  * (FieldValidationException / InvalidPhoneNumberException — see
@@ -123,6 +123,7 @@ $postLoginDestinations = $block->getData('post_login_destinations');
 $codeLength = $authConfig->getCodeLength();
 $signupPurpose = $authConfig->getSignupPurpose();
 $resetPurpose = $authConfig->getPasswordResetPurpose();
+$phoneChangePurpose = $authConfig->getPhoneChangePurpose();
 $countryCode = $authConfig->getDefaultCountryCode();
 $ttlMinutes = $authConfig->getCodeTtlMinutes();
 
@@ -134,6 +135,7 @@ $widgetConfig = [
             'login' => $block->getUrl('spartrak_auth/account/loginPost', ['_secure' => true]),
             'register' => $block->getUrl('spartrak_auth/account/createPost', ['_secure' => true]),
             'passwordReset' => $block->getUrl('spartrak_auth/password/resetPost', ['_secure' => true]),
+            'phoneChange' => $block->getUrl('spartrak_auth/account/phoneChange', ['_secure' => true]),
         ],
         'codeLength' => $codeLength,
         'resendSeconds' => $authConfig->getResendCooldownSeconds(),
@@ -364,15 +366,25 @@ $orText = static function () use ($block): string {
 };
 
 /**
- * Deliberately NOT a <button type="submit"> and NOT inside data-auth-form's
- * submit handling: `disabled` makes it inert to both click and keyboard
- * activation, and it carries no data-auth-* attribute to bind to.
+ * A plain link to Spartrak_SocialLogin's /social-auth/google/start when Google
+ * sign-in is configured: a full-page redirect flow, so no script and no
+ * data-auth-* hook. Until then, the Figma control stays a `disabled` button,
+ * inert to click and keyboard, outside data-auth-form's submit handling.
  *
  * Icon before label in DOM, which lands it on Figma's side of the centred pair
  * in RTL and mirrors correctly in LTR without an override.
  */
-$googleButton = static function () use ($block): string {
+/** @var \Spartrak\SocialLogin\ViewModel\GoogleSignIn|null $googleSignIn */
+$googleSignIn = $block->getData('google_sign_in');
+$googleButton = static function () use ($block, $googleSignIn): string {
     $iconUrl = $block->escapeUrl($block->getViewFileUrl('images/icons/google.svg'));
+
+    if ($googleSignIn !== null && $googleSignIn->isEnabled()) {
+        return '<a class="spartrak-auth__social" href="' . $block->escapeUrl($googleSignIn->getStartUrl()) . '">'
+            . '<img src="' . $iconUrl . '" width="20" height="20" alt="" aria-hidden="true" />'
+            . '<span>' . $block->escapeHtml(__('Continue with Google')) . '</span>'
+            . '</a>';
+    }
 
     return '<button type="button" class="spartrak-auth__social" disabled '
         . 'title="' . $block->escapeHtmlAttr(__('Coming soon')) . '" '
@@ -688,6 +700,81 @@ $googleButton = static function () use ($block): string {
             </form>
         </section>
 
+        <!-- =================== Complete account — phone ===================
+             A signed-in customer with no phone on the account (a Google
+             sign-up) is sent here on the way to checkout by Spartrak_Checkout's
+             Plugin\RequirePhoneForCheckout (`#auth=phone-add&next=checkout`).
+             No Figma frame exists for this journey: it is the Figma signup
+             phone step and OTP step (the same components, fields and buttons),
+             with its own title and lede, and verifies through CustomerAuth's
+             existing OTP phone change so the number is proven like every other
+             number on the store. -->
+        <section class="spartrak-auth__step" data-auth-step="phone-add" hidden>
+            <?= /* @noEscape */ $head(
+                'phone-add',
+                __('Add your phone number'),
+                __('Add your phone number to complete your account details and continue to checkout.')
+            ) ?>
+
+            <form class="spartrak-auth__form" method="post" novalidate
+                  data-auth-form
+                  data-auth-endpoint="otpSend"
+                  data-auth-purpose="<?= $block->escapeHtmlAttr($phoneChangePurpose) ?>"
+                  data-auth-next="phone-add-otp">
+                <?= /* @noEscape */ $errorRegion() ?>
+
+                <?= /* @noEscape */ $phoneField(
+                    'spartrak-phone-add',
+                    __('Phone number'),
+                    __('Please enter your phone number')
+                ) ?>
+
+                <button type="submit" class="spartrak-auth__submit">
+                    <span data-submit-label><?= $block->escapeHtml(__('Next')) ?></span>
+                </button>
+            </form>
+        </section>
+
+        <!-- =================== Complete account — verify ===================
+             data-auth-chain: once the code is verified, the widget saves the
+             number with the verification token (phoneChange) before it
+             finishes — two server calls, one step for the shopper. -->
+        <section class="spartrak-auth__step" data-auth-step="phone-add-otp" hidden>
+            <?= /* @noEscape */ $head(
+                'phone-add-otp',
+                __('Enter OTP'),
+                __('We have sent a verification code to your phone number.'),
+                true
+            ) ?>
+
+            <form class="spartrak-auth__otp-stack" method="post" novalidate
+                  data-auth-form
+                  data-auth-endpoint="otpVerify"
+                  data-auth-purpose="<?= $block->escapeHtmlAttr($phoneChangePurpose) ?>"
+                  data-auth-chain="phoneChange"
+                  data-auth-next="finish">
+                <?= /* @noEscape */ $errorRegion() ?>
+                <?= /* @noEscape */ $phoneChip() ?>
+                <?= /* @noEscape */ $otpGroup('phone-add') ?>
+
+                <div class="spartrak-auth__actions">
+                    <button type="submit" class="spartrak-auth__submit">
+                        <span data-submit-label><?= $block->escapeHtml(__('Next')) ?></span>
+                    </button>
+
+                    <?= /* @noEscape */ $resendControl() ?>
+
+                    <p class="spartrak-auth__hint">
+                        <?= $block->escapeHtml(__('The code expires in %1 minutes.', $ttlMinutes)) ?>
+                    </p>
+
+                    <button type="button" class="spartrak-auth__link" data-auth-goto="phone-add">
+                        <?= $block->escapeHtml(__('Use a different number')) ?>
+                    </button>
+                </div>
+            </form>
+        </section>
+
         <!-- ============================ Loading ===========================
              Figma 572:15113 / 688:25653. A TRANSITIONAL state, not a
              confirmation — the panel narrows to 400 and pads 40 top and
@@ -729,7 +816,8 @@ $googleButton = static function () use ($block): string {
                        data-auth-loading-lede
                        data-lede-login="<?= $block->escapeHtmlAttr(__("You're being signed in. Please don't close this page.")) ?>"
                        data-lede-signup="<?= $block->escapeHtmlAttr(__("Your account is being created. Please don't close this page.")) ?>"
-                       data-lede-reset="<?= $block->escapeHtmlAttr(__("Your password is being updated. Please don't close this page.")) ?>">
+                       data-lede-reset="<?= $block->escapeHtmlAttr(__("Your password is being updated. Please don't close this page.")) ?>"
+                       data-lede-phone="<?= $block->escapeHtmlAttr(__("Your phone number is being saved. Please don't close this page.")) ?>">
                         <?= $block->escapeHtml(__("Your account is being created. Please don't close this page.")) ?>
                     </p>
                 </div>

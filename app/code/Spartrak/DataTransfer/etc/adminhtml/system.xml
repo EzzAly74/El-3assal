@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!--
+  Stores > Configuration > Catalog > Catalog > Excel product sheet.
+  Global only: the sheet's column set is one decision for the whole catalogue.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="catalog">
+            <group id="spartrak_excel" translate="label comment" type="text" sortOrder="900" showInDefault="1">
+                <label>Excel product sheet</label>
+                <comment>The columns of Catalog > Products > Actions > Export to Excel, and of the sheet Catalog > Inventory > Excel Product Import accepts back. SKU, Item Code, Model, stock and (for the default sheet) attribute set and product type are always included, whatever is selected below.</comment>
+                <field id="product_attributes" translate="label comment" type="multiselect" sortOrder="10" showInDefault="1">
+                    <label>Product attributes in the sheet</label>
+                    <comment>When the product grid is filtered to one store view, only the attributes whose scope is Store View are exported, so that store's own values (such as Arabic names) can be edited without touching global values like price.</comment>
+                    <source_model>Spartrak\DataTransfer\Model\Config\Source\ProductAttributes</source_model>
+                    <can_be_empty>1</can_be_empty>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

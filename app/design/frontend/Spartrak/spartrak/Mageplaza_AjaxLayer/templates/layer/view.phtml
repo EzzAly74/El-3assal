@@ -1,0 +1,250 @@
+<?php
+/**
+ * Spartrak — layered-navigation sidebar (AJAX layer).
+ *
+ * Overrides Mageplaza_AjaxLayer's own view/frontend/templates/layer/view.phtml.
+ * A genuine override of a third-party template, so it stays theme-level.
+ *
+ * ===========================================================================
+ * WHY THIS FILE EXISTS: THE FILTER GROUPS NEVER COLLAPSED
+ * ===========================================================================
+ * The reported symptom was that the sidebar had grown taller than the product
+ * grid and was driving the page height, leaving a tall blank column. The cause
+ * was not the height rules — it was that EVERY filter group rendered open.
+ *
+ * Mageplaza ships this sidebar TWICE, and the two copies disagree:
+ *
+ *   Mageplaza_LayeredNavigation/templates/layer/view.phtml  (line 59)
+ *       <div class="filter-options" id="narrow-by-list" data-role="content"
+ *            data-mage-init='{"accordion":{ ... "active": "0, 1, 2" ... }}'>
+ *
+ *   Mageplaza_AjaxLayer/templates/layer/view.phtml          (line 56)
+ *       <div class="filter-options" id="narrow-by-list" data-role="content">
+ *
+ * Module load order puts Mageplaza_AjaxLayer after Mageplaza_LayeredNavigation,
+ * so with AJAX layered navigation enabled — it is on this storefront — the
+ * SECOND one renders and the accordion init is simply absent.
+ *
+ * What that copy does instead is hardcode which groups open, and it picks them
+ * by attribute code:
+ *
+ *     $_class = $filter->getRequestVar() == 'cat'   || ... == 'size'
+ *            || $filter->getRequestVar() == 'color' || ... == 'price'
+ *            ? 'active' : '';
+ *
+ * `size` and `color` are Luma SAMPLE-DATA attributes. They do not exist on this
+ * catalogue, and `cat` is excluded from the sidebar anyway, so the only group
+ * that could ever receive `.active` was price.
+ *
+ * Collapsing is then left to the mpLayer widget, which extends
+ * $.mage.accordion — and its _create() calls initActiveItems() BEFORE _super():
+ *
+ *     _create: function () { this.initActiveItems(); ... this._super(); }
+ *
+ * initActiveItems() rebuilds `this.options.active` from the `activeDesktop` /
+ * `activeMobile` options (layer.js:66-96). Both default to `[]` and both come
+ * from Mageplaza admin config this project has never set, so `active` is
+ * overwritten with an EMPTY ARRAY on every page load. An accordion whose active
+ * list is empty never assigns the open state — and, crucially, never hides the
+ * panes either. So all of them stayed open.
+ *
+ * ===========================================================================
+ * WHAT THIS COPY CHANGES — AND WHAT IT MUST NOT
+ * ===========================================================================
+ * Exactly one thing: WHICH GROUPS CARRY `.active` on render. Two rules, both
+ * true of this catalogue rather than of Luma's:
+ *
+ *   1. the first `$spartrakOpenGroups` groups, so the sidebar opens with
+ *      something usable rather than a wall of collapsed titles;
+ *   2. any group holding an ACTIVE FILTER, wherever it sits in the list — a
+ *      shopper must never have a filter applied that they cannot see.
+ *
+ * Both rules are decided here, in PHP, and not in script, so they are already correct
+ * in the first paint and correct with JavaScript switched off.
+ *
+ * EVERYTHING ELSE IS BYTE-FOR-BYTE MAGEPLAZA'S. Do not "tidy" any of it:
+ *   - `#layered-filter-block`, `#ln_overlay`, `#narrow-by-list`
+ *   - `data-role="ln_collapsible" / "ln_title" / "ln_content"`
+ *   - `.filter-options-item`, `.filter-options-title`, `.filter-options-content`
+ *   - the `attribute="..."` attribute on each group
+ *   - the mpAjax `text/x-magento-init` block
+ * mpLayer looks every one of those up by name to build the accordion, the price
+ * slider and the AJAX submit; renaming any of them silently breaks the sidebar.
+ *
+ * The `.ln_overlay` markup is kept for the same reason — it is Mageplaza's AJAX
+ * veil and its JS still references it — even though this theme hides it
+ * (components/_plp.less) and drives the project loader instead through
+ * js/mageplaza-ajax-loader-mixin.js.
+ *
+ * @var \Magento\LayeredNavigation\Block\Navigation $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/**
+ * How many groups open by default.
+ *
+ * Three is Mageplaza's own figure in the non-AJAX copy of this template
+ * ("active": "0, 1, 2"), kept so the two sidebars behave the same way.
+ */
+$spartrakOpenGroups = 3;
+?>
+<?php if ($block->canShowBlock()) : ?>
+    <?php
+    $helper = $this->helper(\Mageplaza\AjaxLayer\Helper\Data::class);
+    $filters = $block->getFilters();
+    $layerConfig = $helper->getLayerConfiguration($filters);
+    $filtered = count($block->getLayer()->getState()->getFilters());
+
+    /*
+     * The request vars of every filter the shopper has actually applied.
+     * `getFilter()` on a state item is the filter MODEL, so this is the same
+     * `getRequestVar()` the loop below compares against — not the display
+     * label, which is translated and would never match.
+     */
+    $spartrakActiveVars = [];
+    foreach ($block->getLayer()->getState()->getFilters() as $spartrakStateFilter) {
+        $spartrakActiveVars[] = (string) $spartrakStateFilter->getFilter()->getRequestVar();
+    }
+
+    /*
+     * WHICH GROUPS OPEN, RESOLVED UP FRONT AS INDICES.
+     *
+     * This has to be a pre-pass rather than a flag set inside the render loop,
+     * because the accordion is configured on the WRAPPER — which is emitted
+     * before the first group — and it takes a list of indices, not classes.
+     *
+     * mage/accordion.js:33-43 is the whole of its open/closed decision:
+     *
+     *     $.each(this.collapsibles, function (i) {
+     *         if ($.inArray(i, self.options.active) !== -1) { active = true; }
+     *         self._instantiateCollapsible(this, i, active, disabled);
+     *     });
+     *
+     * It NEVER reads the `.active` class off the DOM — `openedState` is only
+     * the class it WRITES when opening (collapsible.js:83-85). So a group's
+     * server-rendered class cannot open it; only its index in this list can.
+     * Getting that backwards would have collapsed every group, including one
+     * holding an applied filter.
+     *
+     * Indices count only the groups that actually RENDER, matching the order
+     * `this.collapsibles` will be in. `$key` from the filters loop cannot be
+     * used: it indexes every filter including those skipped for having no
+     * items, so it would drift out of step wherever one is skipped.
+     */
+    $spartrakOpenIndices = [];
+    $spartrakGroupIndex = 0;
+    foreach ($filters as $spartrakFilter) {
+        if (!$spartrakFilter->getItemsCount()) {
+            continue;
+        }
+
+        if ($spartrakGroupIndex < $spartrakOpenGroups
+            || in_array((string) $spartrakFilter->getRequestVar(), $spartrakActiveVars, true)
+        ) {
+            $spartrakOpenIndices[] = $spartrakGroupIndex;
+        }
+
+        $spartrakGroupIndex++;
+    }
+
+    // Re-used as the running counter by the render loop below.
+    $spartrakGroupIndex = 0;
+    ?>
+    <div class="block filter" id="layered-filter-block"
+         data-mage-init='{"collapsible":{"openedState": "active", "collapsible": true, "active": false, "collateral": { "openedState": "filter-active", "element": "body" } }}'>
+        <div id="ln_overlay" class="ln_overlay">
+            <div class="loader">
+                <img src="<?= $escaper->escapeUrl($block->getViewFileUrl('images/loader-1.gif')) ?>" alt="Loading...">
+            </div>
+        </div>
+        <div class="block-title filter-title" data-count="<?= $block->escapeHtmlAttr($filtered) ?>">
+            <strong data-role="title"><?= $escaper->escapeHtml(__('Shop By')) ?></strong>
+        </div>
+        <div class="block-content filter-content">
+            <?= /** @noEscape */ $block->getChildHtml('state') ?>
+            <?php if ($block->getLayer()->getState()->getFilters()) : ?>
+                <div class="block-actions filter-actions">
+                    <a href="<?= $escaper->escapeUrl($block->getClearUrl()) ?>" class="action clear filter-clear">
+                        <span><?= $escaper->escapeHtml(__('Clear All')) ?></span>
+                    </a>
+                </div>
+            <?php endif; ?>
+            <?php $wrapOptions = false; ?>
+            <?php foreach ($filters as $key => $filter) : ?>
+                <?php if ($filter->getItemsCount()) : ?>
+                    <?php if (!$wrapOptions) : ?>
+                        <strong role="heading" aria-level="2" class="block-subtitle filter-subtitle">
+                            <?= $escaper->escapeHtml(__('Shopping Options')) ?>
+                        </strong>
+                        <?php /*
+                          THE ACCORDION INIT MAGEPLAZA'S AJAX COPY IS MISSING.
+                          Restored from their own non-AJAX template, which is
+                          the only reason any pane is hidden at all.
+
+                          `active` carries the real indices computed above
+                          rather than Mageplaza's hardcoded "0, 1, 2", so a
+                          group holding an applied filter opens wherever it
+                          sits in the list.
+
+                          `multipleCollapsible: true` — without it the widget
+                          behaves like tabs and opening one group closes the
+                          rest, which is not what a filter sidebar wants.
+                        */ ?>
+                        <div class="filter-options" id="narrow-by-list" data-role="content"
+                             data-mage-init='<?= $escaper->escapeHtmlAttr(json_encode([
+                                 'accordion' => [
+                                     'openedState' => 'active',
+                                     'collapsible' => true,
+                                     'active' => $spartrakOpenIndices,
+                                     'multipleCollapsible' => true,
+                                 ],
+                             ])) ?>'>
+                        <?php $wrapOptions = true;
+                    endif; ?>
+                    <?php
+                    /*
+                     * Read off the SAME list the accordion is given, rather
+                     * than recomputing the test — the two cannot disagree this
+                     * way. The class is what paints the open state before the
+                     * widget initialises (the chevron in components/_plp.less
+                     * keys off `.filter-options-item.active`), so without it
+                     * the first paint would show every group closed and then
+                     * flick three of them open.
+                     */
+                    $_class = in_array($spartrakGroupIndex, $spartrakOpenIndices, true) ? 'active' : '';
+                    $spartrakGroupIndex++;
+                    ?>
+                    <div data-role="ln_collapsible" class="filter-options-item <?php echo $_class;?>"
+                         attribute="<?= $escaper->escapeHtml($filter->getRequestVar()) ?>">
+                        <div data-role="ln_title" class="filter-options-title"><?= $escaper->escapeHtml(__($filter->getName())) ?><span class="toggle"></span></div>
+                        <div data-role="ln_content" class="filter-options-content">
+                            <?= /** @noEscape */ $block->getChildBlock('renderer')->setFilter($filter)->render($filter); ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+            <?php endforeach; ?>
+            <?php if ($wrapOptions) : ?>
+                </div>
+            <?php else : ?>
+                <?php /*
+                  Mageplaza raises a `filter-no-options` class here with an
+                  inline <script>. Dropped, for two independent reasons: this
+                  storefront enforces a CSP that blocks inline scripts, so it
+                  never ran; and nothing styles that class — not this theme, not
+                  Mageplaza. It was dead either way, so no replacement is
+                  needed. Add a rule in _plp.less if an empty sidebar ever
+                  wants a treatment.
+                */ ?>
+            <?php endif; ?>
+            <?php if ($helper->ajaxEnabled()) : ?>
+            <script type="text/x-magento-init">
+                {
+                     ".block-content.filter-content":{
+                         "mpAjax": <?= $escaper->escapeJs($layerConfig) ?>
+                     }
+                }
+            </script>
+            <?php endif; ?>
+        </div>
+    </div>
+<?php endif; ?>

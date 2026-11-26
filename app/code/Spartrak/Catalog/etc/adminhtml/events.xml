@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!--
+  Admin only: the product form refuses a brand/model pair the links forbid.
+  Not global on purpose — imports have their own check (the Excel sheet's
+  ProductRowValidator), and the storefront never saves a product.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <event name="catalog_product_save_before">
+        <observer name="spartrak_catalog_validate_brand_model_pair"
+                  instance="Spartrak\Catalog\Observer\ValidateBrandModelPair"/>
+    </event>
+</config>

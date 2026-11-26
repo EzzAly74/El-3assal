@@ -340,6 +340,7 @@
         <column xsi:type="int" name="spartrak_pickup_id" unsigned="true" nullable="true" comment="Spartrak pickup location ID"/>
         <column xsi:type="varchar" name="spartrak_pickup_name" nullable="true" length="255" comment="Spartrak pickup location name as chosen"/>
         <column xsi:type="text" name="spartrak_pickup_address" nullable="true" comment="Spartrak pickup location address as chosen"/>
+        <column xsi:type="smallint" name="spartrak_pickup_custom" unsigned="true" nullable="false" default="0" comment="Spartrak pickup - 1 when the shopper added this depot themselves (not in the depot list)"/>
     </table>
 
     <table name="sales_order_address">
@@ -347,6 +348,29 @@
         <column xsi:type="int" name="spartrak_pickup_id" unsigned="true" nullable="true" comment="Spartrak pickup location ID"/>
         <column xsi:type="varchar" name="spartrak_pickup_name" nullable="true" length="255" comment="Spartrak pickup location name as chosen"/>
         <column xsi:type="text" name="spartrak_pickup_address" nullable="true" comment="Spartrak pickup location address as chosen"/>
+        <column xsi:type="smallint" name="spartrak_pickup_custom" unsigned="true" nullable="false" default="0" comment="Spartrak pickup - 1 when the shopper added this depot themselves (not in the depot list)"/>
+    </table>
+
+    <!--
+      ===========================================================================
+      THE METHOD DOCUMENT - e.g. بوليصة التأمين
+      ===========================================================================
+      An optional image the admin attaches to an order's delivery or pickup
+      method, shown to the customer beside the method on their order page. It
+      applies to courier delivery and to station collections WITHOUT a driver
+      (Model\MethodDocument::isApplicable) - exactly the orders that have no
+      consignment - so it cannot be a consignment field.
+
+      A column on sales_order rather than a table of its own: it is at most one
+      value per order with no lifecycle beyond "set / replaced / removed", and
+      the order page already has the order loaded, so reading it costs no query.
+
+      Holds a path relative to Model\MethodDocumentStorage::BASE under var/,
+      never a URL - the file is private and is served by access-checked
+      controllers.
+    -->
+    <table name="sales_order">
+        <column xsi:type="varchar" name="spartrak_method_document" nullable="true" length="255" comment="Spartrak delivery/pickup method document, relative to var/spartrak/pickup/method_document"/>
     </table>
 
 </schema>

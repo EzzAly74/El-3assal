@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+  System > Data Transfer, beside core's Import / Export / Import History:
+    Excel Export          products (default or one store view) and orders
+    Excel Product Import  the edited product sheet back in
+  Both are also reachable from where the work happens: the product grid's
+  Actions > Export to Excel, and the order grid's Export > Excel (order details).
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="Spartrak_DataTransfer::excel_export"
+             title="Excel Export"
+             translate="title"
+             module="Spartrak_DataTransfer"
+             sortOrder="25"
+             parent="Magento_Backend::system_convert"
+             action="spartrak_datatransfer/excel/index"
+             resource="Spartrak_DataTransfer::product_excel"/>
+        <add id="Spartrak_DataTransfer::product_excel_import"
+             title="Excel Product Import"
+             translate="title"
+             module="Spartrak_DataTransfer"
+             sortOrder="15"
+             parent="Magento_Backend::system_convert"
+             action="spartrak_datatransfer/product/import"
+             resource="Spartrak_DataTransfer::product_excel"/>
+    </menu>
+</config>

@@ -60,27 +60,27 @@
 .spartrak-review-dialog *,
 .spartrak-review-dialog *::before,
 .spartrak-review-dialog *::after {
-    box-sizing: border-box;
+  box-sizing: border-box;
 }
 
 // ===========================================================================
 // 1. The panel — 535:10083 / 1204:27098
 // ===========================================================================
 .spartrak-reviews {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 // Heading/H4 — thmanyah sans Medium 18/1.3 on text/primary (535:10084).
 .spartrak-reviews__title {
-    margin: 0;
-    font-family: var(--font-arabic);
-    font-size: var(--text-18);
-    font-weight: 500;
-    line-height: 1.3;
-    color: var(--color-text-primary);
-    text-align: start;
+  margin: 0;
+  font-family: var(--font-arabic);
+  font-size: var(--text-18);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+  text-align: start;
 }
 
 // 535:10085 — the two boxes as one card, carrying the Shadow/Input lift.
@@ -90,10 +90,10 @@
 // (the bars are the taller of the pair, and the summary matches them) and one
 // rule cannot fall out of step with itself.
 .spartrak-reviews__overview {
-    display: flex;
-    align-items: stretch;
-    background: var(--color-bg-surface);
-    box-shadow: var(--shadow-input);
+  display: flex;
+  align-items: stretch;
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-input);
 }
 
 // ---------------------------------------------------------------------------
@@ -109,16 +109,16 @@
 // with one declaration — 200 already exceeds 180 — where a fixed height would
 // need a media query to release it.
 .spartrak-reviews__summary {
-    flex: 0 0 auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 20px;
-    min-block-size: 180px;
-    padding: 16px 48px;
-    border: 1px solid var(--color-border-default);
-    background: var(--color-bg-surface);
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-block-size: 180px;
+  padding: 16px 48px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
 }
 
 // 535:10087 — 48 x 45.8417, and DECORATIVE.
@@ -133,92 +133,92 @@
 // glyph (`width: @size; height: @size`) and this one is 48 x 45.8417. Forcing
 // it square would squash the star by 4.4%.
 .spartrak-reviews__summary-star {
-    flex: 0 0 auto;
-    display: block;
-    inline-size: 48px;
-    block-size: 45.8417px;
-    background-color: var(--color-rating-empty);
-    -webkit-mask-image: url('../images/icons/star-48.svg');
-    mask-image: url('../images/icons/star-48.svg');
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    mask-position: center;
-    -webkit-mask-size: contain;
-    mask-size: contain;
+  flex: 0 0 auto;
+  display: block;
+  inline-size: 48px;
+  block-size: 45.8417px;
+  background-color: var(--color-rating-empty);
+  -webkit-mask-image: url("../images/icons/star-48.svg");
+  mask-image: url("../images/icons/star-48.svg");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 
 // 535:10091
 .spartrak-reviews__summary-detail {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 // Heading/H2 — Bold 24/1.3 on text/primary (535:10092).
 .spartrak-reviews__average {
-    margin: 0;
-    font-family: var(--font-arabic);
-    font-size: var(--text-24);
-    font-weight: 700;
-    line-height: 1.3;
-    color: var(--color-text-primary);
-    text-align: center;
-    white-space: nowrap;
+  margin: 0;
+  font-family: var(--font-arabic);
+  font-size: var(--text-24);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+  text-align: center;
+  white-space: nowrap;
 }
 
 // Body/Small — Regular 14/1.5 on text/secondary (535:10093), gap 8.
 .spartrak-reviews__counts {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    font-family: var(--font-arabic);
-    font-size: var(--text-14);
-    font-weight: 400;
-    line-height: 1.5;
-    color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-arabic);
+  font-size: var(--text-14);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
 }
 
 // The 4px separator (535:10095). See review.phtml for why this is CSS and not
 // the 4px SVG the export offers. #6d6c79 is the asset's own fill, held here as
 // --color-text-muted.
 .spartrak-reviews__counts-sep {
-    flex: 0 0 auto;
-    inline-size: 4px;
-    block-size: 4px;
-    border-radius: var(--radius-pill);
-    background: var(--color-text-muted);
+  flex: 0 0 auto;
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-text-muted);
 }
 
 // ---------------------------------------------------------------------------
 // Rating bars — 535:10097 / 1204:27112
 // ---------------------------------------------------------------------------
 .spartrak-reviews__bars {
-    flex: 1 1 auto;
-    // A flex item's min-width defaults to auto, which on this list means "as
-    // wide as the widest row wants to be" and stops the track ever shrinking.
-    min-inline-size: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--color-border-default);
-    background: var(--color-bg-surface);
-    list-style: none;
+  flex: 1 1 auto;
+  // A flex item's min-width defaults to auto, which on this list means "as
+  // wide as the widest row wants to be" and stops the track ever shrinking.
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
+  list-style: none;
 }
 
 // `margin: 0` is not decoration: Magento's own lib/_typography.less puts
 // `margin-bottom: 1rem` on every `li` in the storefront, which would sit on top
 // of the 12px gap and give the five rows a 22px rhythm the frame does not have.
 .spartrak-reviews__bar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
 }
 
 // Both labels are 32px wide with three characters in them, and BOTH hug the
@@ -230,31 +230,31 @@
 // track, which starts at 44).
 .spartrak-reviews__bar-value,
 .spartrak-reviews__bar-count {
-    flex: 0 0 auto;
-    min-inline-size: 32px;
-    font-family: var(--font-arabic);
-    font-size: var(--text-16);
-    font-weight: 400;
-    line-height: 1.5;
-    white-space: nowrap;
+  flex: 0 0 auto;
+  min-inline-size: 32px;
+  font-family: var(--font-arabic);
+  font-size: var(--text-16);
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
 .spartrak-reviews__bar-value {
-    color: var(--color-text-primary);
-    text-align: end;
+  color: var(--color-text-primary);
+  text-align: end;
 }
 
 .spartrak-reviews__bar-count {
-    color: var(--color-text-secondary);
-    text-align: start;
+  color: var(--color-text-secondary);
+  text-align: start;
 }
 
 .spartrak-reviews__bar-track {
-    flex: 1 1 auto;
-    min-inline-size: 0;
-    display: block;
-    block-size: 4px;
-    background: var(--color-bg-field);
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: block;
+  block-size: 4px;
+  background: var(--color-bg-field);
 }
 
 // The fill is a plain block child, so it starts at the track's inline-start
@@ -264,9 +264,9 @@
 // percentage of all votes; see ViewModel\ProductReviews::getBars() for why a
 // share of the total and not a share of the largest bucket.
 .spartrak-reviews__bar-fill {
-    display: block;
-    block-size: 100%;
-    background: var(--color-action-primary);
+  display: block;
+  block-size: 100%;
+  background: var(--color-action-primary);
 }
 
 // ---------------------------------------------------------------------------
@@ -288,45 +288,45 @@
 // own primary action is already `اترك تعليقك`, so naming them the same thing
 // would make the second press look like the first one having failed.
 .spartrak-reviews__actions {
-    display: flex;
-    justify-content: flex-start;
+  display: flex;
+  justify-content: flex-start;
 }
 
 .spartrak-reviews__cta {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    inline-size: 156px;
-    block-size: 40px;
-    margin: 0;
-    padding-block: 0;
-    padding-inline: 20px;
-    overflow: hidden;
-    border: 0;
-    border-radius: 0;
-    background: var(--color-bg-field);
-    font-family: var(--font-arabic);
-    font-size: var(--text-14);
-    font-weight: 500;
-    line-height: 1.3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  inline-size: 156px;
+  block-size: 40px;
+  margin: 0;
+  padding-block: 0;
+  padding-inline: 20px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-bg-field);
+  font-family: var(--font-arabic);
+  font-size: var(--text-14);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--color-action-secondary-text);
+  text-align: center;
+  cursor: pointer;
+
+  // Figma draws no hover or focus state for this control. The hover is the
+  // theme's own quiet-button treatment, already used elsewhere on this page;
+  // the focus ring is not optional (CLAUDE.md section 15) and reuses the
+  // same border-focus token every other Spartrak control focuses with.
+  &:hover {
+    background: var(--color-border-default);
     color: var(--color-action-secondary-text);
-    text-align: center;
-    cursor: pointer;
+  }
 
-    // Figma draws no hover or focus state for this control. The hover is the
-    // theme's own quiet-button treatment, already used elsewhere on this page;
-    // the focus ring is not optional (CLAUDE.md section 15) and reuses the
-    // same border-focus token every other Spartrak control focuses with.
-    &:hover {
-        background: var(--color-border-default);
-        color: var(--color-action-secondary-text);
-    }
-
-    &:focus-visible {
-        outline: 2px solid var(--color-border-focus);
-        outline-offset: 2px;
-    }
+  &:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+  }
 }
 
 // ===========================================================================
@@ -341,31 +341,31 @@
 // `event.target === dialog`, and it is only sound while the dialog element has
 // no paintable area of its own for a click to land on.
 .spartrak-review-dialog {
-    position: fixed;
-    inset: 0;
-    // `margin: auto` against `inset: 0` on an auto-sized box is what centres
-    // it on BOTH axes at any height — the same reasoning recorded on
-    // components/_login-modal.less's overlay, where a margin-based offset
-    // broke once the mobile keyboard shrank the visual viewport.
-    margin: auto;
-    // 400px at both widths, measured. The mobile frame places it at x=20 in a
-    // 440 viewport, so the cap is the viewport less those two 20px margins.
-    inline-size: 400px;
-    max-inline-size: calc(100% - 40px);
-    // A dialog taller than the viewport scrolls itself rather than being
-    // clipped at both ends.
-    max-block-size: calc(100% - 48px);
-    overflow: auto;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    // The UA stylesheet's own `dialog:not([open]) { display: none }` is relied
-    // on by browsers that implement <dialog>. Stated explicitly so that a
-    // browser that does NOT implement it renders nothing either, instead of
-    // dropping the whole form inline at the end of the page.
-    &:not([open]) {
-        display: none;
-    }
+  position: fixed;
+  inset: 0;
+  // `margin: auto` against `inset: 0` on an auto-sized box is what centres
+  // it on BOTH axes at any height — the same reasoning recorded on
+  // components/_login-modal.less's overlay, where a margin-based offset
+  // broke once the mobile keyboard shrank the visual viewport.
+  margin: auto;
+  // 400px at both widths, measured. The mobile frame places it at x=20 in a
+  // 440 viewport, so the cap is the viewport less those two 20px margins.
+  inline-size: 400px;
+  max-inline-size: calc(100% - 40px);
+  // A dialog taller than the viewport scrolls itself rather than being
+  // clipped at both ends.
+  max-block-size: calc(100% - 48px);
+  overflow: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  // The UA stylesheet's own `dialog:not([open]) { display: none }` is relied
+  // on by browsers that implement <dialog>. Stated explicitly so that a
+  // browser that does NOT implement it renders nothing either, instead of
+  // dropping the whole form inline at the end of the page.
+  &:not([open]) {
+    display: none;
+  }
 }
 
 // bg/scrim #0c0a2033 — byte-identical to --color-scrim, confirmed by
@@ -377,9 +377,9 @@
 // It degrades to a plain scrim where backdrop-filter is unsupported, which is
 // the correct fallback rather than something to feature-query around.
 .spartrak-review-dialog::backdrop {
-    background-color: var(--color-scrim);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
+  background-color: var(--color-scrim);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 // The page behind a modal must not scroll. <dialog> puts the panel in the top
@@ -387,20 +387,20 @@
 // scroll — so the class the widget sets does, on <html>, which is what
 // actually stops a mobile Safari page moving under an overlay.
 .spartrak-review-dialog-open {
-    overflow: hidden;
+  overflow: hidden;
 }
 
 // 1207:30485 — the panel proper.
 .spartrak-review-dialog__panel {
-    display: flex;
-    flex-direction: column;
-    // Figma's `items-center` with two full-width children; stretch says the
-    // same thing without either child having to opt back out of it.
-    align-items: stretch;
-    gap: 24px;
-    padding: 24px;
-    background: var(--color-bg-surface);
-    box-shadow: var(--shadow-container);
+  display: flex;
+  flex-direction: column;
+  // Figma's `items-center` with two full-width children; stretch says the
+  // same thing without either child having to opt back out of it.
+  align-items: stretch;
+  gap: 24px;
+  padding: 24px;
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-container);
 }
 
 // ---------------------------------------------------------------------------
@@ -410,21 +410,21 @@
 // x=259 and x=0 respectively — right and left — which is that same pair read
 // in Arabic.
 .spartrak-review-dialog__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 // Bold 18/1.3 on text/primary (1207:30491).
 .spartrak-review-dialog__title {
-    margin: 0;
-    font-family: var(--font-arabic);
-    font-size: var(--text-18);
-    font-weight: 700;
-    line-height: 1.3;
-    color: var(--color-text-primary);
-    text-align: start;
+  margin: 0;
+  font-family: var(--font-arabic);
+  font-size: var(--text-18);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+  text-align: start;
 }
 
 // 1207:30487 — a 32px bg/field disc with a 20px glyph.
@@ -436,32 +436,32 @@
 // and shipping a second near-identical file to reproduce a quarter of a pixel
 // would be asset duplication for no visible gain.
 .spartrak-review-dialog__close {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 32px;
-    block-size: 32px;
-    margin: 0;
-    padding: 6px;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: var(--color-bg-field);
-    cursor: pointer;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 32px;
+  block-size: 32px;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-field);
+  cursor: pointer;
 
-    &::after {
-        content: '';
-        .spartrak-icon('close.svg'; 20px; var(--color-text-primary));
-    }
+  &::after {
+    content: "";
+    .spartrak-icon("close.svg"; 20px; var(--color-text-primary));
+  }
 
-    &:hover {
-        background: var(--color-border-default);
-    }
+  &:hover {
+    background: var(--color-border-default);
+  }
 
-    &:focus-visible {
-        outline: 2px solid var(--color-border-focus);
-        outline-offset: 2px;
-    }
+  &:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -472,24 +472,38 @@
 // both containers.
 .spartrak-review-dialog__content,
 .spartrak-review-dialog__group {
-    display: flex;
-    flex-direction: column;
-    gap: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
 }
 
 // ---------------------------------------------------------------------------
 // The stars — 1207:30494
 // ---------------------------------------------------------------------------
 .spartrak-review-dialog__rating {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 20px;
-    min-block-size: 180px;
-    padding: 16px 48px;
-    border: 1px solid var(--color-border-default);
-    background: var(--color-bg-surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-block-size: 180px;
+  // ---------------------------------------------------------------------
+  // 16px, NOT 48 — HALF THE REPORTED "STARS OUTSIDE THEIR CONTAINER"
+  // ---------------------------------------------------------------------
+  // 1207:30494 is 352 wide and its star row (1207:30495) sits at x=16 with
+  // a width of 320: 16 + 320 + 16 = 352. The inset is 16 on both sides.
+  //
+  // It read 48, and that is what pushed the stars out:
+  //
+  //     dialog 400 - 2x24 (form padding)   = 352 content, matching Figma
+  //     352 - 2x48                         = 256 of room for a 320px row
+  //
+  // 64px of stars outside their own border, at EVERY viewport including
+  // desktop — the first and last star clipped by the frame, which is the
+  // screenshot. At 16 the row fits the box to the pixel, as drawn.
+  padding: 16px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
 }
 
 // 1207:30495 — five 48px stars, 20px apart.
@@ -499,14 +513,39 @@
 // which is the direction an Arabic reader counts in. That falls out of the
 // document order; nothing here reverses anything.
 .spartrak-review-dialog__stars {
-    // `position: relative` is not decoration: the radios below are visually
-    // hidden with `position: absolute`, and without a positioned ancestor they
-    // resolve against the page instead of this row — so the browser scrolling
-    // a focused radio into view would scroll to the wrong place.
-    position: relative;
-    display: flex;
-    align-items: flex-start;
-    gap: 20px;
+  // `position: relative` is not decoration: the radios below are visually
+  // hidden with `position: absolute`, and without a positioned ancestor they
+  // resolve against the page instead of this row — so the browser scrolling
+  // a focused radio into view would scroll to the wrong place.
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  // -----------------------------------------------------------------------
+  // THE OTHER HALF OF THE OVERFLOW: PHONES NARROWER THAN FIGMA'S FRAME
+  // -----------------------------------------------------------------------
+  // Correcting the box's padding above makes the row fit at Figma's width
+  // and nowhere else. The dialog is `min(400px, 100% - 40px)`, so below a
+  // 440px viewport it is the viewport that sets the width:
+  //
+  //     440 → 400 dialog → 352 content → 320 box   row 320   fits exactly
+  //     390 → 350        → 302         → 270       row 320   64 over
+  //     360 → 320        → 272         → 240       row 320   80 over
+  //
+  // i.e. every phone actually in use. The row therefore has to scale, and
+  // it scales PROPORTIONALLY rather than wrapping or scrolling: the five
+  // stars stay one tap target each, in one row, in the drawn arrangement.
+  //
+  // 320px is Figma's row and the cap; `100%` is what it falls back to.
+  inline-size: 100%;
+  max-inline-size: 320px;
+  // 20 / 320 = 6.25%. A PERCENTAGE gap resolves against this element's own
+  // inline size, so at 320 it is exactly the 20px Figma draws and below it
+  // shrinks in step with the stars — the row stays the same picture at a
+  // smaller scale instead of five smaller stars with the original gaps
+  // between them. A `vw`-based value could not do that: it answers to the
+  // viewport, and this row's width is set by the dialog.
+  gap: 6.25%;
 }
 
 // The radios stay in the accessibility tree and stay focusable — they are the
@@ -514,25 +553,36 @@
 // of the tab order and out of native constraint validation, which is what
 // refuses a review with no rating.
 .spartrak-review-dialog__star-input {
-    .spartrak-visually-hidden();
+  .spartrak-visually-hidden();
 }
 
 .spartrak-review-dialog__star {
-    flex: 0 0 auto;
-    display: block;
-    inline-size: 48px;
-    block-size: 45.8417px;
-    background-color: var(--color-rating-empty);
-    cursor: pointer;
-    transition: background-color 120ms ease-out;
-    -webkit-mask-image: url('../images/icons/star-48.svg');
-    mask-image: url('../images/icons/star-48.svg');
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    mask-position: center;
-    -webkit-mask-size: contain;
-    mask-size: contain;
+  // 48px at Figma's width and smaller in step with the row below it —
+  // `0 1 48px` is "never grow past 48, shrink with the others". The five
+  // shrink by the same factor because they share one basis, so the row
+  // holds its proportions at any width.
+  flex: 0 1 48px;
+  // A flex item's automatic minimum size would refuse to shrink below the
+  // content box; there is no content here, but the mask needs the shrink
+  // to be allowed explicitly.
+  min-inline-size: 0;
+  display: block;
+  // The height follows the width instead of being fixed, or a shrunken
+  // star would keep its 45.84 height and the mask would letterbox inside
+  // it. 48 / 45.84171676635742 is the star frame's own ratio (1207:30496).
+  block-size: auto;
+  aspect-ratio: 48 / 45.84171676635742;
+  background-color: var(--color-rating-empty);
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+  -webkit-mask-image: url("../images/icons/star-48.svg");
+  mask-image: url("../images/icons/star-48.svg");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 
 // THE CHOSEN VALUE, AND EVERY STAR BEFORE IT.
@@ -543,8 +593,10 @@
 // document order is 1..5, so no reversed markup is needed and the accessible
 // name of each control still matches the value it submits.
 .spartrak-review-dialog__star-input:checked + .spartrak-review-dialog__star,
-.spartrak-review-dialog__star:has(~ .spartrak-review-dialog__star-input:checked) {
-    background-color: var(--color-rating-full);
+.spartrak-review-dialog__star:has(
+  ~ .spartrak-review-dialog__star-input:checked
+) {
+  background-color: var(--color-rating-full);
 }
 
 // THE HOVER PREVIEW OUTRANKS THE CHOSEN VALUE, deliberately: while the pointer
@@ -552,21 +604,22 @@
 // reset first and then filled up to the hovered star. Without the reset, a
 // shopper lowering a 5 to a 2 would see no change at all.
 .spartrak-review-dialog__stars:hover .spartrak-review-dialog__star {
-    background-color: var(--color-rating-empty);
+  background-color: var(--color-rating-empty);
 }
 
 .spartrak-review-dialog__stars:hover .spartrak-review-dialog__star:hover,
 .spartrak-review-dialog__stars:hover
-    .spartrak-review-dialog__star:has(~ .spartrak-review-dialog__star:hover) {
-    background-color: var(--color-rating-full);
+  .spartrak-review-dialog__star:has(~ .spartrak-review-dialog__star:hover) {
+  background-color: var(--color-rating-full);
 }
 
 // A keyboard user moves through the row with the arrow keys and must be able
 // to see where they are. The ring is drawn on the LABEL because the input it
 // belongs to is visually hidden.
-.spartrak-review-dialog__star-input:focus-visible + .spartrak-review-dialog__star {
-    outline: 2px solid var(--color-border-focus);
-    outline-offset: 2px;
+.spartrak-review-dialog__star-input:focus-visible
+  + .spartrak-review-dialog__star {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
 }
 
 // Heading/H2 — Bold 24/1.3 (1207:30517).
@@ -577,13 +630,13 @@
 // view. Wrapping is the one thing here that deviates from the frame, and the
 // box's 180px minimum already has room for the second line.
 .spartrak-review-dialog__prompt {
-    margin: 0;
-    font-family: var(--font-arabic);
-    font-size: var(--text-24);
-    font-weight: 700;
-    line-height: 1.3;
-    color: var(--color-text-primary);
-    text-align: center;
+  margin: 0;
+  font-family: var(--font-arabic);
+  font-size: var(--text-24);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text-primary);
+  text-align: center;
 }
 
 // A 4px ellipse (1207:30518) sits under this heading in the frame, alone, with
@@ -596,185 +649,185 @@
 // The comment — 1207:30520
 // ---------------------------------------------------------------------------
 .spartrak-review-dialog__field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 // Body/Small Medium — Medium 14/1.5 on text/primary (1207:30521).
 .spartrak-review-dialog__label {
-    font-family: var(--font-arabic);
-    font-size: var(--text-14);
-    font-weight: 500;
-    line-height: 1.5;
-    color: var(--color-text-primary);
-    text-align: start;
+  font-family: var(--font-arabic);
+  font-size: var(--text-14);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  text-align: start;
 }
 
 // 1207:30522 — 91px tall, and the padding is ASYMMETRIC in the frame:
 // 12px on the left, 16px on the right, 8px block. On an Arabic frame the right
 // edge is the inline-START, so it is 16px at the start and 12px at the end.
 .spartrak-review-dialog__input {
-    inline-size: 100%;
-    block-size: 91px;
-    padding-block: 8px;
-    padding-inline: 16px 12px;
-    border: 1px solid var(--color-border-default);
-    border-radius: 0;
-    background: var(--color-bg-surface);
+  inline-size: 100%;
+  block-size: 91px;
+  padding-block: 8px;
+  padding-inline: 16px 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 0;
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-input);
+  font-family: var(--font-arabic);
+  font-size: var(--text-16);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  text-align: start;
+  // The frame clips this box and fixes its height. A drag handle would be a
+  // control the design does not draw; the textarea keeps its native
+  // scrolling, so nothing a shopper types is unreachable.
+  resize: none;
+
+  &::placeholder {
+    color: var(--color-text-muted);
+    opacity: 1; // Firefox dims placeholders; Figma's are full strength.
+  }
+
+  // The border IS the focus indication, matching the auth modal's controls —
+  // see the note there on why an outline produced a double ring against
+  // core's own `input:focus` box-shadow.
+  &:focus {
+    border-color: var(--color-border-focus);
     box-shadow: var(--shadow-input);
-    font-family: var(--font-arabic);
-    font-size: var(--text-16);
-    font-weight: 400;
-    line-height: 1.5;
-    color: var(--color-text-primary);
-    text-align: start;
-    // The frame clips this box and fixes its height. A drag handle would be a
-    // control the design does not draw; the textarea keeps its native
-    // scrolling, so nothing a shopper types is unreachable.
-    resize: none;
+    outline: none;
+  }
 
-    &::placeholder {
-        color: var(--color-text-muted);
-        opacity: 1; // Firefox dims placeholders; Figma's are full strength.
-    }
-
-    // The border IS the focus indication, matching the auth modal's controls —
-    // see the note there on why an outline produced a double ring against
-    // core's own `input:focus` box-shadow.
-    &:focus {
-        border-color: var(--color-border-focus);
-        box-shadow: var(--shadow-input);
-        outline: none;
-    }
-
-    // Set by the browser's own constraint validation once a submit has been
-    // attempted, so the field is only marked after the shopper has acted — not
-    // while an empty form is still being filled in.
-    &:user-invalid {
-        border-color: var(--color-feedback-danger);
-    }
+  // Set by the browser's own constraint validation once a submit has been
+  // attempted, so the field is only marked after the shopper has acted — not
+  // while an empty form is still being filled in.
+  &:user-invalid {
+    border-color: var(--color-feedback-danger);
+  }
 }
 
 // The design's own error slot — the "Hint Error" frame drawn and switched off
 // in the mobile dialog (1204:27430): a 16px glyph, a 6px gap, Body/Small.
 // Filled from the browser's native validationMessage; see the widget.
 .spartrak-review-dialog__hint {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    margin: 0;
-    font-family: var(--font-arabic);
-    font-size: var(--text-14);
-    font-weight: 400;
-    line-height: 1.5;
-    color: var(--color-feedback-danger);
-    text-align: start;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--font-arabic);
+  font-size: var(--text-14);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-feedback-danger);
+  text-align: start;
 
-    // (0,0,2), because the class above sets `display: flex` and the UA sheet's
-    // `[hidden] { display: none }` is only (0,0,1) — without this the empty
-    // slot would occupy a row from first paint.
-    &[hidden] {
-        display: none;
-    }
+  // (0,0,2), because the class above sets `display: flex` and the UA sheet's
+  // `[hidden] { display: none }` is only (0,0,1) — without this the empty
+  // slot would occupy a row from first paint.
+  &[hidden] {
+    display: none;
+  }
 }
 
 .spartrak-review-dialog__hint-icon {
-    margin-block-start: 3px; // Figma insets the glyph 2.5px inside a 21px line
-    .spartrak-icon('error-warning-line.svg'; 16px; var(--color-feedback-danger));
+  margin-block-start: 3px; // Figma insets the glyph 2.5px inside a 21px line
+  .spartrak-icon("error-warning-line.svg"; 16px; var(--color-feedback-danger));
 }
 
 // ---------------------------------------------------------------------------
 // Actions — 1207:30528
 // ---------------------------------------------------------------------------
 .spartrak-review-dialog__actions {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .spartrak-review-dialog__submit,
 .spartrak-review-dialog__dismiss {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    inline-size: 100%;
-    block-size: 48px;
-    margin: 0;
-    padding-block: 0;
-    padding-inline: 24px;
-    overflow: hidden;
-    border: 0;
-    border-radius: 0;
-    font-family: var(--font-arabic);
-    font-size: var(--text-16);
-    font-weight: 500;
-    line-height: 1.5;
-    text-align: center;
-    cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  inline-size: 100%;
+  block-size: 48px;
+  margin: 0;
+  padding-block: 0;
+  padding-inline: 24px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-arabic);
+  font-size: var(--text-16);
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: center;
+  cursor: pointer;
 
-    &:focus-visible {
-        outline: 2px solid var(--color-border-focus);
-        outline-offset: 2px;
-    }
+  &:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+  }
 }
 
 .spartrak-review-dialog__submit {
-    background: var(--color-action-primary);
-    color: var(--color-action-primary-text);
+  background: var(--color-action-primary);
+  color: var(--color-action-primary-text);
 
-    &:hover {
-        background: var(--color-action-primary-hover);
-        color: var(--color-action-primary-text);
-    }
+  &:hover {
+    background: var(--color-action-primary-hover);
+    color: var(--color-action-primary-text);
+  }
 }
 
 .spartrak-review-dialog__dismiss {
-    background: var(--color-bg-field);
-    color: var(--color-action-secondary-text);
+  background: var(--color-bg-field);
+  color: var(--color-action-secondary-text);
 
-    &:hover {
-        background: var(--color-border-default);
-        color: var(--color-action-secondary-text);
-    }
+  &:hover {
+    background: var(--color-border-default);
+    color: var(--color-action-secondary-text);
+  }
 }
 
 // ===========================================================================
 // 3. Mobile — 1204:27096 / 1204:27392
 // ===========================================================================
 @media (max-width: @breakpoint-header-collapse) {
-    // 1204:27097 — the panel gets 12px of its own inside the tab panel's 16px
-    // (_pdp.less already drops `.item.content` from 24 to 16 at this width),
-    // which is the 28px total inset the frame draws.
-    .spartrak-reviews {
-        padding: 12px;
-    }
+  // 1204:27097 — the panel gets 12px of its own inside the tab panel's 16px
+  // (_pdp.less already drops `.item.content` from 24 to 16 at this width),
+  // which is the 28px total inset the frame draws.
+  .spartrak-reviews {
+    padding: 12px;
+  }
 
-    // 1204:27100 — summary above bars.
-    .spartrak-reviews__overview {
-        flex-direction: column;
-    }
+  // 1204:27100 — summary above bars.
+  .spartrak-reviews__overview {
+    flex-direction: column;
+  }
 
-    // The frame's two nesting levels put 16px between the title and the
-    // overview and 24px between the overview and the CTA. This DOM is flat —
-    // three siblings, one `gap` — so the extra 8px is added where the frame
-    // adds it rather than a container being introduced to hold one number.
-    .spartrak-reviews__actions {
-        margin-block-start: 8px;
-    }
+  // The frame's two nesting levels put 16px between the title and the
+  // overview and 24px between the overview and the CTA. This DOM is flat —
+  // three siblings, one `gap` — so the extra 8px is added where the frame
+  // adds it rather than a container being introduced to hold one number.
+  .spartrak-reviews__actions {
+    margin-block-start: 8px;
+  }
 
-    // 1204:27138 — full width.
-    .spartrak-reviews__cta {
-        inline-size: 100%;
-    }
+  // 1204:27138 — full width.
+  .spartrak-reviews__cta {
+    inline-size: 100%;
+  }
 }
 
 // ===========================================================================
 // 4. Reduced motion
 // ===========================================================================
 @media (prefers-reduced-motion: reduce) {
-    .spartrak-review-dialog__star {
-        transition: none;
-    }
+  .spartrak-review-dialog__star {
+    transition: none;
+  }
 }

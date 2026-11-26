@@ -231,9 +231,29 @@ if ($hasAnyVideo) {
                     <?php if ($video) : ?>
                     <div class="spartrak-home-showcase__overlay">
                         <div class="spartrak-home-showcase__controls">
+                            <?php /*
+                              `aria-pressed` ON PLAY, ADDED 2026-09-21.
+
+                              This control used to be an ACTION — press it and
+                              the player was (re)built. That is what made it
+                              behave wrongly: it read "play" for ever, and a
+                              press during playback restarted the video from
+                              zero. It is a TOGGLE now, play and pause, driven
+                              over the player's postMessage channel with no
+                              rebuild (js/spartrak-video-source :: control).
+
+                              So it carries a pressed state, like mute does,
+                              and js/spartrak-home-video keeps both it and the
+                              accessible name in step with what the player is
+                              actually doing. `false` is the correct initial
+                              value: nothing is playing until a shopper asks,
+                              and this markup is inside the full-page cache so
+                              it must describe the at-rest state.
+                            */ ?>
                             <button type="button"
                                     class="spartrak-home-showcase__control spartrak-home-showcase__control--play"
                                     data-video-play
+                                    aria-pressed="false"
                                     aria-label="<?= $block->escapeHtmlAttr(__('Play video')) ?>"></button>
                             <button type="button"
                                     class="spartrak-home-showcase__control spartrak-home-showcase__control--mute"

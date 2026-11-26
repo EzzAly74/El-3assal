@@ -16,7 +16,12 @@ use Spartrak\Homepage\ViewModel\CascadeOptions as CascadeOptionsProvider;
 /**
  * Supplies the next level of the cascading finder.
  *
- *     GET /spartrak-homepage/ajax/cascadeOptions?parent=<categoryId>
+ *     GET /spartrak-homepage/ajax/cascadeOptions?parent=<categoryId>&brand=<optionId>&model=<optionId>
+ *
+ * `parent` omitted (or 0) means the store's root, i.e. Part Type. `brand` and
+ * `model` are optional; when given, only categories holding a product with
+ * that brand / model are returned (ViewModel\CascadeOptions::getChildren()),
+ * because Brand and Model now come BEFORE the category levels.
  *
  * ===========================================================================
  * WHY THIS ENDPOINT EXISTS RATHER THAN INLINING THE TREE
@@ -39,7 +44,8 @@ use Spartrak\Homepage\ViewModel\CascadeOptions as CascadeOptionsProvider;
  * GET-only and strictly read-only, so there is no CSRF surface. It returns
  * nothing but category ids and names that are already public on the storefront
  * menu, and the provider filters to active + in-menu categories — so it cannot
- * be used to enumerate categories a shopper could not otherwise see.
+ * be used to enumerate categories a shopper could not otherwise see. Every
+ * parameter is cast to int before it reaches a bound query.
  */
 class CascadeOptions implements HttpGetActionInterface
 {
@@ -53,13 +59,13 @@ class CascadeOptions implements HttpGetActionInterface
     public function execute(): Json
     {
         $parentId = (int) $this->request->getParam('parent');
+        $brandOptionId = max(0, (int) $this->request->getParam('brand'));
+        $modelOptionId = max(0, (int) $this->request->getParam('model'));
         $result = $this->jsonFactory->create();
 
-        if ($parentId <= 0) {
-            return $result->setData(['options' => []]);
-        }
-
-        $options = $this->provider->getChildren($parentId);
+        $options = $parentId > 0
+            ? $this->provider->getChildren($parentId, $brandOptionId, $modelOptionId)
+            : $this->provider->getTopCategories($brandOptionId, $modelOptionId);
 
         // Cacheable: the category tree changes rarely and the response carries
         // nothing customer-specific, so an intermediary may hold it. Kept

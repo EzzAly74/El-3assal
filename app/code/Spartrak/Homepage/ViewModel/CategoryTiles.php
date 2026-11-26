@@ -300,7 +300,17 @@ class CategoryTiles implements ArgumentInterface
         // path by prefixing — only by subtracting the media base. That is what
         // Resizer::mediaPath() does, and getting it wrong is why the first
         // version of this shipped and silently changed nothing.
-        $resized = $this->resizer->responsive($original, $widths, $defaultWidth);
+        /*
+         * CUT OUT (the `true`). Figma composites this artwork as a transparent
+         * PNG over the navy blueprint stage (595:15086) — the uploads are parts
+         * photographed on a flat #F9F9F9 sweep, so without this the reveal
+         * paints an opaque light rectangle across the middle of the stage, and
+         * the rail cards and the 70px headline collide with its edges. That is
+         * the "category image has a background affects the appearence of
+         * section" report. Model\Image\MatteRemover carries the measurements
+         * and the guards that keep it off a full-bleed photograph.
+         */
+        $resized = $this->resizer->responsive($original, $widths, $defaultWidth, true);
 
         if ($resized === null) {
             return ['url' => $original, 'srcset' => '', 'width' => null, 'height' => null];

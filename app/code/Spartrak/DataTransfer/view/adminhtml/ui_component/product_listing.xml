@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!--
+  Catalog > Products > Actions > "Export to Excel": the ticked products (or all
+  products matching the grid's filters) as an .xlsx for bulk editing. Edited
+  sheets come back through Catalog > Inventory > Excel Product Import.
+  Offered only to roles holding Spartrak_DataTransfer::product_excel
+  (Plugin\Catalog\ProductMassActionAcl); the controller enforces the same.
+-->
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <listingToolbar name="listing_top">
+        <massaction name="listing_massaction">
+            <action name="spartrak_excel_export">
+                <settings>
+                    <url path="spartrak_datatransfer/product/massExport"/>
+                    <type>spartrak_excel_export</type>
+                    <label translate="true">Export to Excel</label>
+                </settings>
+            </action>
+        </massaction>
+    </listingToolbar>
+</listing>

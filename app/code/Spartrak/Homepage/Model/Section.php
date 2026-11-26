@@ -39,11 +39,26 @@ class Section extends AbstractModel implements IdentityInterface
     }
 
     /**
+     * Its own tag AND the bare list tag.
+     *
+     * The bare tag is the one that makes every dashboard change visible
+     * without a cache:flush:
+     *
+     *   - a NEW section, or one switched from disabled to enabled, was on no
+     *     cached page, so its own id tag matches nothing. Every page that
+     *     renders the section LIST carries the bare tag (Block\Sections), so
+     *     saving any section drops those pages too;
+     *   - the homepage's Sections block is also cached in the APPLICATION
+     *     cache (block_html, a day). A model save cleans that cache by
+     *     getCacheTags() — the bare `_cacheTag` only, never the id tags — so
+     *     an entry tagged with id tags alone outlived every edit, and the
+     *     freshly purged page was rebuilt from the stale block.
+     *
      * @return string[]
      */
     public function getIdentities(): array
     {
-        return [self::CACHE_TAG . '_' . $this->getId()];
+        return [self::CACHE_TAG, self::CACHE_TAG . '_' . $this->getId()];
     }
 
     public function getSectionId(): ?int

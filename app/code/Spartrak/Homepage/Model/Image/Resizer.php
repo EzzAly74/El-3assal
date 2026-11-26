@@ -112,31 +112,62 @@ class Resizer
     public function __construct(
         private readonly Filesystem $filesystem,
         private readonly StoreManagerInterface $storeManager,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly MatteRemover $matteRemover
     ) {
     }
 
     /**
      * One derivative, scaled to fit inside the box and never enlarged.
      *
+     * ===========================================================================
+     * $cutOut IS OPT-IN, AND DEFAULTS TO OFF ON PURPOSE
+     * ===========================================================================
+     * Model\Image\MatteRemover turns a part photographed on a flat studio sweep
+     * into a transparent cut-out. That is exactly right for CATEGORY ARTWORK,
+     * which Figma composites over the navy tiles stage and over the promo panel
+     * — and exactly wrong to apply to everything, because it would silently
+     * change how every product photograph and every banner on the site is
+     * composited.
+     *
+     * So the caller says. Category artwork asks for it; banners, video posters
+     * and product images do not, and get byte-identical behaviour to before
+     * this parameter existed.
+     *
+     * The flag is part of the CACHE PATH, so the two forms of the same source
+     * file cannot overwrite each other and flipping a call site regenerates
+     * rather than serving the other variant from disk.
+     *
      * @param string $mediaRelativePath e.g. "catalog/category/foo.png"
+     * @param bool $cutOut strip a flat studio background, where there is one
      * @return array{url: string, width: int, height: int}|null
      */
-    public function variant(string $mediaRelativePath, int $maxWidth, int $maxHeight): ?array
+    public function variant(string $mediaRelativePath, int $maxWidth, int $maxHeight, bool $cutOut = false): ?array
     {
-        $source = $this->normalise($mediaRelativePath);
+        $source = $this->originalOf($this->normalise($mediaRelativePath));
 
-        if ($source === '' || $maxWidth < 1 || $maxHeight < 1) {
+        /*
+         * A HIDDEN PATH SEGMENT IS NEVER CONVERTED.
+         *
+         * REPORTED DEFECT: a category promo picked through the Media Gallery
+         * stored `.renditions/catalog/category/…png`, and the derivative was
+         * written to `spartrak/resized/1000x174/.renditions/…webp` — a path the
+         * web server will not serve (dot-directories are denied), so the band
+         * rendered as a broken image. originalOf() above resolves the normal
+         * case; anything still carrying a dot segment is refused here, and the
+         * caller falls back to the original URL, which IS served.
+         */
+        if ($source === '' || $maxWidth < 1 || $maxHeight < 1 || preg_match('#(^|/)\.#', $source) === 1) {
             return null;
         }
 
-        $key = $source . '@' . $maxWidth . 'x' . $maxHeight;
+        $key = $source . '@' . $maxWidth . 'x' . $maxHeight . ($cutOut ? '@cutout' : '');
 
         if (array_key_exists($key, $this->memo)) {
             return $this->memo[$key];
         }
 
-        return $this->memo[$key] = $this->build($source, $maxWidth, $maxHeight);
+        return $this->memo[$key] = $this->build($source, $maxWidth, $maxHeight, $cutOut);
     }
 
     /**
@@ -165,7 +196,7 @@ class Resizer
      *                          gets the right file rather than the largest
      * @return array{url: string, srcset: string, width: int, height: int}|null
      */
-    public function responsive(string $imageUrl, array $widths, int $defaultWidth): ?array
+    public function responsive(string $imageUrl, array $widths, int $defaultWidth, bool $cutOut = false): ?array
     {
         $mediaRelativePath = $this->mediaPath($imageUrl);
 
@@ -173,7 +204,7 @@ class Resizer
             return null;
         }
 
-        $default = $this->variant($mediaRelativePath, $defaultWidth, self::UNBOUNDED);
+        $default = $this->variant($mediaRelativePath, $defaultWidth, self::UNBOUNDED, $cutOut);
 
         if ($default === null) {
             return null;
@@ -182,7 +213,7 @@ class Resizer
         $candidates = [];
 
         foreach ($widths as $width) {
-            $candidate = $this->variant($mediaRelativePath, (int) $width, self::UNBOUNDED);
+            $candidate = $this->variant($mediaRelativePath, (int) $width, self::UNBOUNDED, $cutOut);
 
             if ($candidate !== null) {
                 $candidates[$candidate['width']] = $candidate;
@@ -282,7 +313,7 @@ class Resizer
     /**
      * @return array{url: string, width: int, height: int}|null
      */
-    private function build(string $source, int $maxWidth, int $maxHeight): ?array
+    private function build(string $source, int $maxWidth, int $maxHeight, bool $cutOut): ?array
     {
         try {
             $media = $this->filesystem->getDirectoryWrite(DirectoryList::MEDIA);
@@ -326,7 +357,15 @@ class Resizer
             $width = max(1, (int) round($sourceWidth * $scale));
             $height = max(1, (int) round($sourceHeight * $scale));
 
-            $cacheRelative = self::CACHE_PATH . '/' . $width . 'x' . $height . '/'
+            /*
+             * The cut-out form of a file is a DIFFERENT derivative of the same
+             * source at the same size, so it gets its own directory. Sharing
+             * one path would mean whichever call site rendered first decided
+             * what every other one was served, and flipping a call site would
+             * silently keep serving the stale form.
+             */
+            $cacheRelative = self::CACHE_PATH . '/' . $width . 'x' . $height
+                . ($cutOut ? '-cutout' : '') . '/'
                 . $source . '.' . $this->outputExtension($type);
             $cacheAbs = $media->getAbsolutePath($cacheRelative);
 
@@ -335,7 +374,17 @@ class Resizer
             if (!$fresh) {
                 $media->create(dirname($cacheRelative));
 
-                if (!$this->write($sourceAbs, $cacheAbs, $decoders[$type], $type, $sourceWidth, $sourceHeight, $width, $height)) {
+                if (!$this->write(
+                    $sourceAbs,
+                    $cacheAbs,
+                    $decoders[$type],
+                    $type,
+                    $sourceWidth,
+                    $sourceHeight,
+                    $width,
+                    $height,
+                    $cutOut
+                )) {
                     return null;
                 }
             }
@@ -402,7 +451,8 @@ class Resizer
         int $sourceWidth,
         int $sourceHeight,
         int $width,
-        int $height
+        int $height,
+        bool $cutOut
     ): bool {
         $source = @$decoder($sourceAbs);
 
@@ -425,6 +475,36 @@ class Resizer
             imagesavealpha($target, true);
             imagefilledrectangle($target, 0, 0, $width, $height, imagecolorallocatealpha($target, 0, 0, 0, 127));
             imagecopyresampled($target, $source, 0, 0, 0, 0, $width, $height, $sourceWidth, $sourceHeight);
+
+            /*
+             * A PART PHOTOGRAPHED ON A STUDIO SWEEP BECOMES THE CUT-OUT THE
+             * DESIGN IS DRAWN WITH.
+             *
+             * Figma composites category artwork as transparent PNGs over the
+             * navy tiles stage (595:15086) and over the split promo panel
+             * (595:15472). The uploads are flat-background photographs, so
+             * without this they paint an opaque rectangle across both.
+             * Model\Image\MatteRemover carries the measurements, the three
+             * guards that stop it firing on a full-bleed photograph, and why
+             * no CSS blend mode can do this over a dark backdrop.
+             *
+             * AFTER the resample, on purpose: the work is then bounded by the
+             * box the image is drawn into rather than by the upload, and the
+             * soft pixels resampling creates along the matte edge are exactly
+             * what its tolerance is sized for.
+             *
+             * It also makes the derivative substantially smaller — three
+             * quarters of the live upload's frame becomes one flat
+             * transparent region, which WebP encodes almost for free
+             * (measured: 58,903-byte source, 10,306-byte 270px derivative).
+             *
+             * ONLY WHEN THE CALL SITE ASKED. See variant() for why this is
+             * opt-in rather than universal — a product photograph and a
+             * banner must keep the background they were shot on.
+             */
+            if ($cutOut) {
+                $this->matteRemover->strip($target);
+            }
 
             $temporary = $cacheAbs . '.' . getmypid() . '.tmp';
 
@@ -487,6 +567,38 @@ class Resizer
             ],
             'function_exists'
         );
+    }
+
+    /**
+     * A Media Gallery rendition's ORIGINAL upload, when it still exists.
+     *
+     * Choosing an image through the admin Media Gallery stores the path of its
+     * rendition — `.renditions/<path>`, a copy Magento_MediaGalleryRenditions
+     * scales down to 1000px for WYSIWYG content — rather than the file that
+     * was uploaded. Converting the rendition loses resolution on any viewport
+     * wider than 1000px (the reported promo's original is 5764px), and mirrors
+     * the dot-directory into the cache path. The rendition mirrors its
+     * original's path by Magento's own convention, so the original is one
+     * prefix away. If it has been deleted the rendition is kept, and the
+     * hidden-segment guard in variant() decides what happens to it.
+     */
+    private function originalOf(string $source): string
+    {
+        $prefix = '.renditions/';
+
+        if (!str_starts_with($source, $prefix)) {
+            return $source;
+        }
+
+        $original = substr($source, strlen($prefix));
+
+        try {
+            $media = $this->filesystem->getDirectoryRead(DirectoryList::MEDIA);
+
+            return $original !== '' && $media->isFile($original) ? $original : $source;
+        } catch (\Exception) {
+            return $source;
+        }
     }
 
     /**

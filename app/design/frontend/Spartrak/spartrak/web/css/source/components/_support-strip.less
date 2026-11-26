@@ -135,6 +135,14 @@
     text-decoration: none;
     white-space: nowrap;
 
+    // Core's un-scoped `a:visited { color: #063196 }` (0,1,1) outranks this
+    // one-class rule, so "تتبع طلبك" / "اتصل بنا" turned blue once opened
+    // (QA, 2026-11-24). Naming `:visited` (0,2,0) pins the design colour
+    // without `!important`; placed before :hover so hover still wins.
+    &:visited {
+        color: var(--color-text-primary);
+    }
+
     &:hover,
     &:focus-visible {
         color: var(--color-action-primary);
@@ -159,6 +167,12 @@
 .spartrak-support-strip__notice--hotline-value {
     unicode-bidi: isolate;
     direction: ltr;
+
+    // It is an <a> (tel:) styled by .spartrak-support-strip__notice alone, so
+    // core's global `a:visited` repainted it blue — pinned like the items.
+    &:visited {
+        color: var(--color-text-primary);
+    }
 }
 
 // ---------------------------------------------------------------------------

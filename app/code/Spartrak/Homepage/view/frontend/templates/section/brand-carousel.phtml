@@ -62,12 +62,14 @@ $hasTitle = $block->getTitle() !== '';
         </ul>
 
         <?php if ($isCarousel) : ?>
+            <?php /* The home page's one nav button (see head.phtml);
+                     .spartrak-home-brands__nav only places it over the rail. */ ?>
             <button type="button"
-                    class="spartrak-home-brands__nav spartrak-home-brands__nav--prev"
+                    class="spartrak-home-section__nav-button spartrak-home-section__nav-button--prev spartrak-home-brands__nav spartrak-home-brands__nav--prev"
                     data-carousel-prev
                     aria-label="<?= $block->escapeHtmlAttr(__('Previous')) ?>"></button>
             <button type="button"
-                    class="spartrak-home-brands__nav spartrak-home-brands__nav--next"
+                    class="spartrak-home-section__nav-button spartrak-home-section__nav-button--next spartrak-home-brands__nav spartrak-home-brands__nav--next"
                     data-carousel-next
                     aria-label="<?= $block->escapeHtmlAttr(__('Next')) ?>"></button>
         <?php endif; ?>

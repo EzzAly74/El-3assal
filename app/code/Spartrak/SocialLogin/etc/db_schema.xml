@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!--
+  One row per external identity linked to a customer. Keyed by the provider's
+  own stable subject id (Google's `sub`), never by email: an email address can
+  change on the Google side or be reused, the subject cannot.
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="spartrak_customer_social_link" resource="default" engine="innodb" comment="Spartrak social sign-in identities linked to customers">
+        <column xsi:type="int" name="link_id" unsigned="true" nullable="false" identity="true" comment="Link ID"/>
+        <column xsi:type="int" name="customer_id" unsigned="true" nullable="false" comment="Customer ID"/>
+        <column xsi:type="varchar" name="provider" nullable="false" length="32" comment="Identity provider code, e.g. google"/>
+        <column xsi:type="varchar" name="subject" nullable="false" length="255" comment="Provider's stable user id (OpenID sub)"/>
+        <column xsi:type="varchar" name="email" nullable="true" length="255" comment="Email the provider reported when linked"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Linked at"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="link_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="SPARTRAK_CUSTOMER_SOCIAL_LINK_PROVIDER_SUBJECT">
+            <column name="provider"/>
+            <column name="subject"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_CSTR_SOCIAL_LINK_CSTR_ID_CSTR_ENTT_ENTT_ID"
+                    table="spartrak_customer_social_link" column="customer_id"
+                    referenceTable="customer_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <index referenceId="SPARTRAK_CUSTOMER_SOCIAL_LINK_CUSTOMER_ID" indexType="btree">
+            <column name="customer_id"/>
+        </index>
+    </table>
+</schema>

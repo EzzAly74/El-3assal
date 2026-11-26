@@ -28,6 +28,7 @@ leaves the upload broken:
 | Category image upload | `etc/di.xml` | `Magento\Catalog\CategoryImageUpload` virtual type |
 | Media Gallery grid indexing | `etc/di.xml` | `SaveImageInformation` (on upload) and `FetchMediaStorageFileBatches` (on `media-gallery:sync`) |
 | Media Gallery renditions | `etc/di.xml` | `FetchRenditionPathsBatches` — without it a WebP inserted into WYSIWYG content falls back to the full-size original |
+| Product import image files (Data Transfer > Import, Spartrak Excel import) | `Plugin/CatalogImportExport/AllowWebpInProductImport.php` | `after` plugin on the import Uploader's `init()`, appending `webp` to the allow-list it sets there |
 | Upload-time decode check | `Plugin/MediaStorage/ValidateWebpIsDecodable.php` | `after` plugin — core's validator only opens formats in a private map, so a corrupt WebP would otherwise reach `pub/media` and fail later, at thumbnail time |
 
 Nothing in `vendor/` or Magento core is modified, and no core list is

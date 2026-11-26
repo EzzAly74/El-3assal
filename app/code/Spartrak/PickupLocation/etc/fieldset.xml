@@ -2,11 +2,12 @@
 <!--
   Quote address -> order address, using the platform's own copier.
 
-  Magento\Quote\Model\Quote\Address\ToOrderAddress runs every field declared
-  with the `to_order_address` aspect through Magento\Framework\DataObject\Copy
-  when the order is placed. Declaring the four pickup columns here is therefore
-  the WHOLE of "persist the selected location onto the order" - no observer, no
-  plugin, no second write path that could drift out of step with the first.
+  Magento\Quote\Model\Quote\Address\ToOrderAddress reads every field declared
+  with the `to_order_address` aspect when the order is placed - but then keeps
+  only those with a setter on OrderAddressInterface, so on its own it DROPPED
+  all five of these (the customer-added depot's name was the visible loss).
+  Spartrak_Checkout's Plugin\Quote\CarryFieldsetToOrderAddress writes the
+  dropped ones back. This file stays the one list of what travels.
 
   This is also why the columns were put on quote_address rather than on the
   quote itself (see db_schema.xml): the address is the object this fieldset
@@ -29,6 +30,9 @@
                 <aspect name="to_order_address"/>
             </field>
             <field name="spartrak_pickup_address">
+                <aspect name="to_order_address"/>
+            </field>
+            <field name="spartrak_pickup_custom">
                 <aspect name="to_order_address"/>
             </field>
         </fieldset>

@@ -1,0 +1,103 @@
+<?php
+/**
+ * "Delivery document" — the optional image (e.g. بوليصة التأمين) on this
+ * order's delivery / pickup method. Shown to the customer beside the method on
+ * their order page; leaving it empty changes nothing for them.
+ *
+ * Only on شحن orders and on station collections without a driver — see
+ * Spartrak\PickupLocation\Model\MethodDocument::isApplicable(). Branch
+ * collections and driver-carried station orders never see this panel.
+ *
+ * Two forms rather than one with a checkbox: "remove" must not depend on the
+ * file input being empty, and each POST does exactly one thing.
+ *
+ * @var \Spartrak\PickupLocation\Block\Adminhtml\Order\View\MethodDocument $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+if (!$block->isApplicable()) {
+    return;
+}
+
+$hasDocument = $block->hasDocument();
+$canEdit = $block->canEdit();
+
+if (!$hasDocument && !$canEdit) {
+    return;
+}
+?>
+<section class="admin__page-section spartrak-order-method-document">
+    <div class="admin__page-section-title">
+        <span class="title"><?= $escaper->escapeHtml(__('Delivery document')) ?></span>
+    </div>
+
+    <div class="admin__page-section-content">
+        <div class="admin__page-section-item">
+            <p class="admin__field-note">
+                <?= $escaper->escapeHtml(__(
+                    'Optional. An image attached to this order\'s method (%1) — for example the shipment\'s '
+                    . 'insurance policy. The customer sees it next to the method on their order page.',
+                    $block->getMethodLabel()
+                )) ?>
+            </p>
+
+            <?php if ($hasDocument): ?>
+                <p>
+                    <a href="<?= $escaper->escapeUrl($block->getViewUrl()) ?>" target="_blank" rel="noopener">
+                        <img src="<?= $escaper->escapeUrl($block->getViewUrl()) ?>"
+                             alt="<?= $escaper->escapeHtmlAttr(__('Delivery document')) ?>"
+                             loading="lazy"
+                             style="max-width:320px;height:auto">
+                    </a>
+                </p>
+            <?php endif; ?>
+
+            <?php if ($canEdit): ?>
+                <form action="<?= $escaper->escapeUrl($block->getSaveUrl()) ?>"
+                      method="post"
+                      enctype="multipart/form-data">
+                    <?= $block->getBlockHtml('formkey') ?>
+                    <fieldset class="admin__fieldset">
+                        <?php /* No `_required` / `required`: the document is
+                          optional, and an asterisk read as "this order cannot
+                          proceed without one". Pressing save with no file
+                          picked is answered by the controller instead. */ ?>
+                        <div class="admin__field">
+                            <label class="admin__field-label" for="spartrak-method-document">
+                                <span><?= $escaper->escapeHtml(
+                                    $hasDocument ? __('Replace image') : __('Image')
+                                ) ?></span>
+                            </label>
+                            <div class="admin__field-control">
+                                <input type="file"
+                                       id="spartrak-method-document"
+                                       name="method_document"
+                                       accept="<?= $escaper->escapeHtmlAttr($block->getAcceptAttribute()) ?>">
+                                <p class="admin__field-note">
+                                    <?= $escaper->escapeHtml(__('JPG, PNG or WebP, up to 12 MB.')) ?>
+                                </p>
+                            </div>
+                        </div>
+                    </fieldset>
+                    <div class="admin__field-complex">
+                        <button type="submit" class="action-default primary">
+                            <span><?= $escaper->escapeHtml(__('Save document')) ?></span>
+                        </button>
+                    </div>
+                </form>
+
+                <?php if ($hasDocument): ?>
+                    <form action="<?= $escaper->escapeUrl($block->getSaveUrl()) ?>" method="post">
+                        <?= $block->getBlockHtml('formkey') ?>
+                        <input type="hidden" name="remove" value="1">
+                        <div class="admin__field-complex">
+                            <button type="submit" class="action-default">
+                                <span><?= $escaper->escapeHtml(__('Remove document')) ?></span>
+                            </button>
+                        </div>
+                    </form>
+                <?php endif; ?>
+            <?php endif; ?>
+        </div>
+    </div>
+</section>

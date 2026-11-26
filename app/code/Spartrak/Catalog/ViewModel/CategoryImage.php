@@ -14,6 +14,7 @@ use Magento\Framework\Filesystem;
 use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Store\Model\StoreManagerInterface;
+use Spartrak\Homepage\Model\Image\Resizer;
 
 /**
  * Turns a category image ATTRIBUTE VALUE into a URL.
@@ -56,10 +57,100 @@ class CategoryImage implements ArgumentInterface
      */
     private array $dimensionCache = [];
 
+    /**
+     * Rendition widths for an asset served to viewports of 768px and up.
+     * Both bands are full bleed, so 1440 is the design width and 2880 its 2x;
+     * the Resizer never enlarges, so a smaller upload simply yields fewer.
+     */
+    private const DESKTOP_WIDTHS = [768, 1024, 1440, 1920, 2880];
+    private const DESKTOP_DEFAULT = 1440;
+
+    /**
+     * Rendition widths for the phone asset (<768px): Figma's 440 mobile frame,
+     * its 2x and 3x, plus the common 375 / 750 device widths.
+     */
+    private const MOBILE_WIDTHS = [375, 440, 750, 880, 1320];
+    private const MOBILE_DEFAULT = 880;
+
     public function __construct(
         private readonly StoreManagerInterface $storeManager,
-        private readonly Filesystem $filesystem
+        private readonly Filesystem $filesystem,
+        private readonly Resizer $resizer
     ) {
+    }
+
+    /**
+     * Everything a full-bleed category band's <picture> needs, in WebP.
+     *
+     * ===========================================================================
+     * WHY THIS EXISTS
+     * ===========================================================================
+     * The hero (`spartrak-cat-hero`, this page's LCP element) and the promo band
+     * printed the admin's upload URL as-is — a full-size PNG to every device.
+     * Both now go through Spartrak_Homepage's Resizer, the project's one WebP
+     * converter (the homepage banners and the mega-menu thumbnails already use
+     * it): WebP renditions at several widths, cached under pub/media and
+     * regenerated when the source changes, with a srcset so the browser fetches
+     * the one that fits. The Resizer hands back the original when a rendition
+     * would not be smaller, and returns nothing for an SVG or a remote URL —
+     * in which case the original URL is used exactly as before.
+     *
+     * The desktop and mobile uploads stay separate assets (CLAUDE.md section
+     * 6): each gets its own ladder, and <source media> still decides which one
+     * a viewport downloads. When only one was uploaded it is served everywhere,
+     * so it gets both ladders.
+     *
+     * @param CategoryInterface|DataObject|null $category
+     * @return array{
+     *     img: array{url: string, srcset: string, width: ?int, height: ?int},
+     *     mobile: ?array{url: string, srcset: string, width: ?int, height: ?int}
+     * }|null null when neither asset is set
+     */
+    public function picture($category, string $desktopAttribute, string $mobileAttribute): ?array
+    {
+        $desktopUrl = $this->resolve($category, $desktopAttribute);
+        $mobileUrl = $this->resolve($category, $mobileAttribute);
+
+        if ($desktopUrl === '' && $mobileUrl === '') {
+            return null;
+        }
+
+        if ($desktopUrl !== '' && $mobileUrl !== '' && $mobileUrl !== $desktopUrl) {
+            return [
+                'img' => $this->rendition($desktopUrl, self::DESKTOP_WIDTHS, self::DESKTOP_DEFAULT),
+                'mobile' => $this->rendition($mobileUrl, self::MOBILE_WIDTHS, self::MOBILE_DEFAULT),
+            ];
+        }
+
+        // One asset for every viewport.
+        return [
+            'img' => $this->rendition(
+                $desktopUrl !== '' ? $desktopUrl : $mobileUrl,
+                array_merge(self::MOBILE_WIDTHS, self::DESKTOP_WIDTHS),
+                self::DESKTOP_DEFAULT
+            ),
+            'mobile' => null,
+        ];
+    }
+
+    /**
+     * @param int[] $widths
+     * @return array{url: string, srcset: string, width: ?int, height: ?int}
+     */
+    private function rendition(string $url, array $widths, int $defaultWidth): array
+    {
+        $variant = $this->resizer->responsive($url, $widths, $defaultWidth);
+
+        if ($variant === null) {
+            return ['url' => $url, 'srcset' => '', 'width' => null, 'height' => null];
+        }
+
+        return [
+            'url' => $variant['url'],
+            'srcset' => $variant['srcset'],
+            'width' => (int) $variant['width'],
+            'height' => (int) $variant['height'],
+        ];
     }
 
     /**

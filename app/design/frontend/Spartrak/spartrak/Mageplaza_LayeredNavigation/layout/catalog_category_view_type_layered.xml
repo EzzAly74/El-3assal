@@ -53,14 +53,39 @@ Porto's block is left ALONE on every other route. This is a PLP-only change.
           around it have to live inside that same container, as siblings
           of Mageplaza's filter block.
 
-          `before="-"` and `after="-"` put them first and last in the DOM,
-          which is exactly where the design puts them: no CSS `order`, and
-          nothing moved by script. Both are hidden on desktop, where
-          Figma's sidebar (488:12197) has neither.
+          They must be FIRST and LAST in the container, which is exactly
+          where the design puts them: no CSS `order`, and nothing moved by
+          script. Both are hidden on desktop, where Figma's sidebar
+          (488:12197) has neither.
 
           Server-rendered rather than injected by JS, so the drawer is
           complete in the HTML: it cannot flash half-built, and it is
           still correct if the widget never loads.
+
+          ==================================================================
+          WHY THE ORDER IS FORCED WITH <move> AND NOT WITH before/after ALONE
+          ==================================================================
+          `before="-"` / `after="-"` on the declarations is NOT enough, and
+          the search results page proved it. Those attributes are resolved
+          against the siblings that exist AT THE MOMENT THIS HANDLE IS
+          MERGED, not against the finished container.
+
+          On a category page Mageplaza's filter block reaches `sidebar.main`
+          from `catalog.leftnav`, which is already present when this merges,
+          so `after="-"` genuinely lands last. On /catalogsearch/result the
+          equivalent block is `catalogsearch.leftnav` and it arrives from a
+          DIFFERENT handle that merges later — so at this point the only
+          siblings are the two blocks below, `after="-"` puts the foot last
+          of those two, and the filter list is then appended AFTER it. The
+          rendered order came out head -> foot -> filters, which with the
+          foot's `position: sticky; bottom: 0` (components/_plp.less section
+          7) parked the "اعرض النتائج" button at the TOP of the drawer on
+          search while it stayed correctly at the bottom on a category.
+
+          <move> is applied after the WHOLE layout is merged, so it sees the
+          final sibling list on either route. Same reasoning, and the same
+          Magento rule, that Smartwave_Porto/layout/default.xml relies on for
+          its own cross-file moves.
         -->
         <referenceContainer name="sidebar.main">
             <block class="Magento\Framework\View\Element\Template"
@@ -72,5 +97,8 @@ Porto's block is left ALONE on every other route. This is a PLP-only change.
                    after="-"
                    template="Spartrak_Catalog::layer/drawer-foot.phtml"/>
         </referenceContainer>
+
+        <move element="spartrak.filter.drawer.head" destination="sidebar.main" before="-"/>
+        <move element="spartrak.filter.drawer.foot" destination="sidebar.main" after="-"/>
     </body>
 </page>

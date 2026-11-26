@@ -36,4 +36,12 @@
         </arguments>
     </virtualType>
 
+    <!-- The order page's status dropdown offers only the statuses that fit the
+         order's shipping method (Model\ChannelStatusPolicy) — the business
+         asked for the right list rather than an error after the fact. -->
+    <type name="Magento\Sales\Block\Adminhtml\Order\View\History">
+        <plugin name="spartrak_pickup_filter_statuses_by_channel"
+                type="Spartrak\PickupLocation\Plugin\Sales\FilterStatusesByChannel"/>
+    </type>
+
 </config>

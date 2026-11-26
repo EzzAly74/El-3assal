@@ -8,17 +8,18 @@ declare(strict_types=1);
 namespace Spartrak\Catalog\ViewModel;
 
 use Magento\Catalog\Api\ProductAttributeRepositoryInterface;
+use Magento\Eav\Model\Entity\Attribute as EavAttribute;
 use Magento\Framework\App\Config;
 use Magento\Framework\App\CacheInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Serialize\SerializerInterface;
-use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Swatches\Helper\Data as SwatchHelper;
 use Magento\Swatches\Helper\Media as SwatchMediaHelper;
 use Magento\Swatches\Model\Swatch;
 use Psr\Log\LoggerInterface;
+use Spartrak\Catalog\Model\AttributeFilterUrl;
 
 /**
  * Brand list for the header's "أكتشف بالبراند" (Discover by brand) pane —
@@ -71,10 +72,20 @@ use Psr\Log\LoggerInterface;
 class BrandNavigation implements ArgumentInterface
 {
     /**
-     * Attribute whose option list is the brand vocabulary. VERIFIED, not
-     * assumed: Spartrak_Catalog's own product/card.phtml already reads
+     * Default attribute whose option list is the brand vocabulary. VERIFIED,
+     * not assumed: Spartrak_Catalog's own product/card.phtml already reads
      * $product->getAttributeText('brand'), and the live PDP renders a "Brand"
      * row — so this attribute exists and is populated.
+     *
+     * ===========================================================================
+     * ONE CLASS, ANY SWATCH ATTRIBUTE
+     * ===========================================================================
+     * Nothing below is brand-specific except this default: option list, admin
+     * order, swatch logos, filter URL and cache are the same mechanics for any
+     * visual-swatch select. The homepage's "تصفح حسب المصنع" strip reads the
+     * `manufacturer` attribute through this very class, configured as the
+     * virtual type Spartrak\Catalog\ViewModel\ManufacturerNavigation in
+     * etc/di.xml — a second instance, not a second implementation.
      */
     private const ATTRIBUTE_CODE = 'brand';
 
@@ -84,10 +95,11 @@ class BrandNavigation implements ArgumentInterface
     private SwatchHelper $swatchHelper;
     private SwatchMediaHelper $swatchMediaHelper;
     private StoreManagerInterface $storeManager;
-    private UrlInterface $urlBuilder;
+    private AttributeFilterUrl $filterUrl;
     private CacheInterface $cache;
     private SerializerInterface $serializer;
     private LoggerInterface $logger;
+    private string $attributeCode;
 
     /** @var array<int, array<int, array{label: string, value: string, logo: ?string, url: string}>> */
     private array $resolved = [];
@@ -97,19 +109,21 @@ class BrandNavigation implements ArgumentInterface
         SwatchHelper $swatchHelper,
         SwatchMediaHelper $swatchMediaHelper,
         StoreManagerInterface $storeManager,
-        UrlInterface $urlBuilder,
+        AttributeFilterUrl $filterUrl,
         CacheInterface $cache,
         SerializerInterface $serializer,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        string $attributeCode = self::ATTRIBUTE_CODE
     ) {
         $this->attributeRepository = $attributeRepository;
         $this->swatchHelper = $swatchHelper;
         $this->swatchMediaHelper = $swatchMediaHelper;
         $this->storeManager = $storeManager;
-        $this->urlBuilder = $urlBuilder;
+        $this->filterUrl = $filterUrl;
         $this->cache = $cache;
         $this->serializer = $serializer;
         $this->logger = $logger;
+        $this->attributeCode = $attributeCode;
     }
 
     /**
@@ -129,7 +143,9 @@ class BrandNavigation implements ArgumentInterface
             return $this->resolved[$storeId];
         }
 
-        $cacheKey = self::CACHE_KEY_PREFIX . $storeId;
+        // The attribute code is part of the key: brand and manufacturer are
+        // two instances of this class and must never read each other's list.
+        $cacheKey = self::CACHE_KEY_PREFIX . $this->attributeCode . '_' . $storeId;
         $cached = $this->cache->load($cacheKey);
 
         if (is_string($cached) && $cached !== '') {
@@ -145,10 +161,14 @@ class BrandNavigation implements ArgumentInterface
 
         $brands = $this->build();
 
+        // EAV_ATTRIBUTE as well as config: renaming, reordering or re-logoing
+        // an option is an attribute save, which cleans that tag — so the
+        // header, the brand strip and the manufacturer strip pick it up on the
+        // next render instead of up to an hour later.
         $this->cache->save(
             $this->serializer->serialize($brands),
             $cacheKey,
-            [Config::CACHE_TAG],
+            [EavAttribute::CACHE_TAG, Config::CACHE_TAG],
             3600
         );
 
@@ -196,12 +216,12 @@ class BrandNavigation implements ArgumentInterface
     private function build(): array
     {
         try {
-            $attribute = $this->attributeRepository->get(self::ATTRIBUTE_CODE);
+            $attribute = $this->attributeRepository->get($this->attributeCode);
         } catch (NoSuchEntityException $e) {
             // The attribute genuinely does not exist on this install. Log and
             // render nothing — never invent a brand list to fill the gap.
             $this->logger->info(
-                'Spartrak: brand navigation skipped, attribute "' . self::ATTRIBUTE_CODE . '" not found.'
+                'Spartrak: swatch navigation skipped, attribute "' . $this->attributeCode . '" not found.'
             );
 
             return [];
@@ -253,7 +273,7 @@ class BrandNavigation implements ArgumentInterface
                 // because PHP coerces numeric-string subscripts to int too —
                 // so this stays correct either way.
                 'logo' => $logos[$value] ?? null,
-                'url' => $this->buildFilterUrl($attributeCode, $label, $value),
+                'url' => $this->filterUrl->build($attributeCode, $label, $value),
             ];
         }
 
@@ -314,44 +334,4 @@ class BrandNavigation implements ArgumentInterface
         return $urls;
     }
 
-    /**
-     * A URL that genuinely filters the catalog to this brand.
-     *
-     * Two parameters, deliberately:
-     *   q      — the brand label. This catalog's search is brand-aware by
-     *            design (catalog/SEARCH-SPEC.md: a query must match brand +
-     *            part-type in one query, order-independent, with Arabic<->Latin
-     *            brand synonyms), so the label alone already resolves to that
-     *            brand's products.
-     *   <code> — the attribute code carrying the OPTION ID, which is what
-     *            Magento's layered navigation reads. This turns the result into
-     *            a real attribute filter rather than a text-relevance guess,
-     *            and it is the same parameter the PLP's own brand filter
-     *            produces, so the filter chip renders and is removable.
-     *
-     * Uses catalogsearch/result because no dedicated brand landing route
-     * exists yet — that is the Module 2 dependency documented in the theme's
-     * topmenu.phtml. When it lands, only this method changes.
-     *
-     * $optionId is intentionally untyped-then-cast rather than declared
-     * `string`: option ids arrive from EAV as either int or string depending
-     * on the source model, and under declare(strict_types=1) a `string`
-     * parameter turns that harmless variance into a fatal TypeError (which is
-     * how this crashed on first deploy). Casting inside the method is the
-     * tolerant boundary; callers should not have to know.
-     *
-     * @param int|string $optionId
-     */
-    private function buildFilterUrl(string $attributeCode, string $label, $optionId): string
-    {
-        return $this->urlBuilder->getUrl(
-            'catalogsearch/result',
-            [
-                '_query' => [
-                    'q' => $label,
-                    $attributeCode => (string) $optionId,
-                ],
-            ]
-        );
-    }
 }

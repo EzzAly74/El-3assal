@@ -43,4 +43,11 @@
         </arguments>
     </virtualType>
 
+    <!-- The manufacturer strip: the brand strip's block, fed the manufacturer navigation. -->
+    <type name="Spartrak\Homepage\Block\Section\ManufacturerCarousel">
+        <arguments>
+            <argument name="brandNavigation" xsi:type="object">Spartrak\Catalog\ViewModel\ManufacturerNavigation</argument>
+        </arguments>
+    </type>
+
 </config>

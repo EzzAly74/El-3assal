@@ -1,0 +1,47 @@
+//  DELIBERATELY EMPTY — the Spartrak layered navigation lives in
+//  web/css/source/components/_plp.less.
+//
+//  Twin of the shim under Mageplaza_LayeredNavigation/ in this theme; the long
+//  explanation of the mechanism is there, and the original of both is the pair
+//  of `_breadcrumbs.less` shims in web/css/source/.
+//
+//  ===========================================================================
+//  WHAT THIS SILENCES
+//  ===========================================================================
+//  From Mageplaza_AjaxLayer/view/frontend/web/css/source/_module.less:
+//
+//      .filter-options-content a { display: inline-block !important; }
+//
+//  THE REASON THIS FILE EXISTS. That one declaration beat the theme's own
+//
+//      #layered-filter-block .filter-options-content .item > a {
+//          display: flex; justify-content: space-between; ... }
+//
+//  — `!important` outranks any specificity a well-behaved selector can reach —
+//  so every filter option row fell back to inline-block and the count pill
+//  stopped being pushed to the inline-end edge.
+//
+//  It was also invisible to search. Magento collects each module's
+//  `_module.less` into the compiled `styles-l.css`, which is linked with
+//  `media="screen and (min-width: 768px)"`, so DevTools attributes the rule to
+//  a media query that appears nowhere in the source and to a file that is
+//  generated rather than written.
+//
+//  Also gone: `.ln_slider_container` (owned by _plp.less, to Figma's 16px
+//  rhythm) and Mageplaza's `.ln_overlay` block.
+//
+//  ===========================================================================
+//  ONE RULE HAD TO BE RE-HOMED, NOT JUST DROPPED
+//  ===========================================================================
+//  `.ln_overlay` carried `display: none`, and that was the ONLY thing keeping
+//  Mageplaza's AJAX veil off the page — a 300%-tall, 500%-wide white sheet at
+//  z-index 555, emitted unconditionally by both layered-nav templates.
+//
+//  The project loader replaces what the veil DOES (js/mageplaza-ajax-loader-mixin
+//  .js swaps startLoader/stopLoader for the Spartrak loader), but replacing the
+//  behaviour never hid the element — its own stylesheet did. So _plp.less now
+//  carries an explicit `#ln_overlay { display: none }` and owns that outright.
+//
+//  Do not delete that rule on the grounds that nothing shows the overlay any
+//  more. Nothing shows it; its own CSS is what keeps it invisible, and both
+//  copies of that CSS are silenced by this theme.

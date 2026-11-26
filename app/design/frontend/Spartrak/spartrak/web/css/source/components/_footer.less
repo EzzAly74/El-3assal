@@ -158,6 +158,16 @@
     color: var(--color-text-secondary);
     text-decoration: none;
 
+    // Core's un-scoped `a:visited { color: #063196 }` (0,1,1) outranks this
+    // one-class rule (0,1,0), so every footer link the shopper had opened
+    // turned brand blue (QA, 2026-11-24). Figma draws one colour per link,
+    // visited or not; naming `:visited` (0,2,0) restores it without
+    // `!important`. Before :hover so hover still wins on a visited link.
+    // Same fix and reasoning as components/_mega-nav.less.
+    &:visited {
+        color: var(--color-text-secondary);
+    }
+
     // Figma draws no hover state for footer links. A pointer affordance is
     // still required for a link (CLAUDE.md §15), and the least invented one is
     // the design system's own primary action colour — the same treatment the
@@ -357,6 +367,11 @@ a.spartrak-footer__social-link {
     line-height: 1.5;
     color: var(--color-text-primary);
     text-decoration: none;
+
+    // Pinned against core's global `a:visited` — see .spartrak-footer__link.
+    &:visited {
+        color: var(--color-text-primary);
+    }
 
     &:hover,
     &:focus {

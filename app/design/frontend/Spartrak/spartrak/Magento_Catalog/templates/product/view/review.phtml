@@ -1,0 +1,45 @@
+<?php
+/**
+ * Copyright © ElAssal for Trading & Supply. All rights reserved.
+ *
+ * The rating row in the product-info column — Figma 526:23367, the line
+ * between two dashed dividers that sits beside the product photo.
+ *
+ * ===========================================================================
+ * ONE CHARACTER DIFFERENT FROM CORE, AND THIS IS THE ONLY WAY TO CHANGE IT
+ * ===========================================================================
+ * Core's copy of this template passes `true` as `$displayIfNoReviews`. That
+ * argument is what makes `Magento\Review\Block\Product\ReviewRenderer` fall
+ * through to helper/summary.phtml's empty branch, which renders
+ * `.product-reviews-summary.empty` carrying nothing but core's
+ * "Be the first to review this product" link.
+ *
+ * On this storefront that link is `display: none` — components/_pdp.less
+ * hides `.reviews-actions .action.add` because Figma does not draw it in this
+ * column. So on a product with no reviews the row rendered as an EMPTY strip:
+ * zero content, but still its own `padding-block: 20px` and BOTH dashed
+ * dividers, leaving a stray ruled gap next to the photo. That is the defect
+ * this override fixes.
+ *
+ * It is a template override and not a layout argument because the boolean is
+ * written into the template body — `product.info.review` exposes no seam for
+ * it, and core's markup is otherwise exactly what this theme wants. A theme
+ * template at the same path is the smallest correct change; the alternative
+ * would be a plugin on ReviewRenderer to rewrite a value the view layer owns.
+ *
+ * WITH `false`, ReviewRenderer returns an empty string outright, so a
+ * no-review product emits no markup here at all rather than markup that CSS
+ * then has to hide — one fewer DOM subtree on the PDP (CLAUDE.md section 13).
+ * Nothing changes for a product that HAS reviews: that path is gated on
+ * `getReviewsCount()`, which this argument does not touch.
+ *
+ * THE FIRST REVIEW IS STILL REACHABLE. The route into the review dialog on
+ * this storefront is the `أترك تقييمك` CTA inside the reviews tab
+ * (Magento_Review/templates/review.phtml), which renders in every data state
+ * and is untouched by this file. The link removed here was hidden, and
+ * therefore unclickable, before this change.
+ *
+ * @var \Magento\Catalog\Block\Product\AbstractProduct $block
+ */
+?>
+<?= $block->getReviewsSummaryHtml($block->getProduct(), false, false) ?>

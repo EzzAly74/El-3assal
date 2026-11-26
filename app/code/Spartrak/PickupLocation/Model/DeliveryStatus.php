@@ -82,26 +82,69 @@ use Magento\Sales\Model\Order;
  * ===========================================================================
  * NONE OF THEM IS MADE THE DEFAULT FOR ITS STATE
  * ===========================================================================
- * Deliberate. Magento assigns a state's default status at order placement and
- * at every automatic transition, so making `spartrak_awaiting_approval` the
- * default for `new` would change what every order — including ones that never
- * go near a موقف — is stamped with, and any integration matching on `pending`
- * would quietly stop matching.
+ * SUPERSEDED FOR ONE STATUS (2026-10-19): the business now specifies the order
+ * workflow outright, and its first rule is that a new order IS
+ * "Pending Approval". So AWAITING_APPROVAL is the default status of state
+ * `new` — set by Setup\Patch\Data\AdoptOrderStatusWorkflow, which also points
+ * the offline payment methods' "New Order Status" at it. The cost named above
+ * (an integration matching on `pending` stops matching) is accepted by that
+ * decision; core `pending` stays assigned, so existing orders keep it.
+ *
+ * The rest are still never a default, for the reason above.
  *
  * The corollary is that Magento's own state handler stamps a state's DEFAULT
  * status whenever it moves an order between states, which would wipe a
  * fulfilment station the moment an invoice or a shipment was raised. That is
  * what Plugin\Sales\KeepFulfilmentStage exists to prevent.
+ *
+ * ===========================================================================
+ * THE WORKFLOW (2026-10-19)
+ * ===========================================================================
+ *
+ *   1. Pending Approval     spartrak_awaiting_approval   default for `new`
+ *   2. Processing           processing (core)            approved / paid
+ *   3. Ready for Shipment   spartrak_packed
+ *   4. Shipped              spartrak_out_for_delivery    (or the channel's
+ *                                                         collection form)
+ *   5. Delivered            spartrak_delivered
+ *
+ * The codes are unchanged and only the labels moved: every gate, observer and
+ * order already carrying one of these keeps working, and no order row is
+ * rewritten. WORKFLOW below is the order the admin's dropdown lists them in.
  */
 final class DeliveryStatus
 {
-    /** بانتظار الموافقة */
+    /** Pending Approval — بانتظار الموافقة */
     public const AWAITING_APPROVAL = 'spartrak_awaiting_approval';
 
-    /** تم التعبئة */
+    /**
+     * Processing — core's own status, not a Spartrak one.
+     *
+     * Reused rather than duplicated: it is already state `processing`'s
+     * default, so approving a payment lands an order on step two with no code
+     * at all, and a second status labelled "Processing" would put the word in
+     * the admin's dropdown twice. Setup\Patch\Data\AdoptOrderStatusWorkflow
+     * additionally assigns it to `new`, because a cash order is approved and
+     * prepared long before anybody invoices it (see FULFILMENT_STATES).
+     */
+    public const PROCESSING = Order::STATE_PROCESSING;
+
+    /**
+     * The states core `processing` must be settable in. Not `pending_payment`
+     * (nothing is prepared before the money can even be checked) and not
+     * `complete` (by then the goods have left).
+     *
+     * @var string[]
+     */
+    public const PROCESSING_STATES = [
+        Order::STATE_NEW,
+        Order::STATE_PROCESSING,
+    ];
+
+    /** Ready for Shipment — جاهز للشحن */
     public const PACKED = 'spartrak_packed';
 
-    /** شحنتك في الطريق اليك — the status whose gate this module enforces. */
+    /** Shipped — the status whose gate this module enforces. */
     public const OUT_FOR_DELIVERY = 'spartrak_out_for_delivery';
 
     /**
@@ -136,6 +179,20 @@ final class DeliveryStatus
      * reach this status.
      */
     public const READY_FOR_PICKUP = 'spartrak_ready_for_pickup';
+
+    /**
+     * جاهز للاستلام من الموقف — station 2 for a `موقف` order whose operator
+     * does NOT carry with a driver: the parcel is waiting at the transport
+     * station for the customer to collect.
+     *
+     * REPORTED DEFECT: such an order could only be moved to station 2 with
+     * READY_FOR_PICKUP — "Ready for collection AT THE BRANCH" — or with
+     * OUT_FOR_DELIVERY, neither of which describes it. Each channel now has its
+     * own station-2 status; Model\ChannelStatusPolicy says which belongs to
+     * which and is enforced on save. No consignment gate, for the reason
+     * READY_FOR_PICKUP has none: there is no driver to record.
+     */
+    public const READY_AT_STATION = 'spartrak_ready_at_station';
 
     /** تم التوصيل / تم الاستلام */
     public const DELIVERED = 'spartrak_delivered';
@@ -211,20 +268,34 @@ final class DeliveryStatus
      * @var array<string, array{label: string, states: string[]}>
      */
     private const STATUSES = [
+        /*
+         * NARROWED to the two states before the money is accepted. Approval IS
+         * the move to `processing`, so "Pending Approval" on an invoiced order
+         * is a contradiction — and while `processing` was listed here,
+         * Plugin\Sales\KeepFulfilmentStage re-stamped it over the `processing`
+         * an approval had just set, parking every approved order on step one.
+         * Earlier installs still carry the wider assignment in the database;
+         * Model\ChannelStatusPolicy reads THIS list, so the dropdown does not
+         * offer it there.
+         */
         self::AWAITING_APPROVAL => [
-            'label' => 'Awaiting approval',
-            'states' => self::FULFILMENT_STATES,
+            'label' => 'Pending Approval',
+            'states' => [Order::STATE_NEW, Order::STATE_PENDING_PAYMENT],
         ],
         self::PACKED => [
-            'label' => 'Packed',
+            'label' => 'Ready for Shipment',
             'states' => self::FULFILMENT_STATES,
         ],
         self::OUT_FOR_DELIVERY => [
-            'label' => 'Out for delivery',
+            'label' => 'Shipped',
             'states' => self::FULFILMENT_STATES,
         ],
         self::READY_FOR_PICKUP => [
             'label' => 'Ready for collection at the branch',
+            'states' => self::FULFILMENT_STATES,
+        ],
+        self::READY_AT_STATION => [
+            'label' => 'Ready for collection at the station',
             'states' => self::FULFILMENT_STATES,
         ],
         self::DELIVERED => [
@@ -266,5 +337,24 @@ final class DeliveryStatus
     public static function isAllowedInState(?string $status, ?string $state): bool
     {
         return $state !== null && in_array($state, self::statesFor($status), true);
+    }
+
+    /**
+     * Where a status sits in the workflow, 0-based, or null for one outside it
+     * (core's pending, canceled, holded, fraud, closed...).
+     *
+     * The three collection forms of step four share its position: an order
+     * only ever offers one of them (Model\ChannelStatusPolicy).
+     */
+    public static function workflowPosition(?string $status): ?int
+    {
+        return match ($status) {
+            self::AWAITING_APPROVAL => 0,
+            self::PROCESSING => 1,
+            self::PACKED => 2,
+            self::OUT_FOR_DELIVERY, self::READY_FOR_PICKUP, self::READY_AT_STATION => 3,
+            self::DELIVERED => 4,
+            default => null,
+        };
     }
 }

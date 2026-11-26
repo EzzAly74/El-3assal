@@ -303,7 +303,7 @@ if ($wishlistProductId > 0) {
                 <img
                     class="spartrak-card__image"
                     src="<?= $block->escapeUrl($image->getUrl()) ?>"
-                    alt=""
+                    alt="<?= $block->escapeHtmlAttr($image->getLabel()) ?>"
                     width="<?= $block->escapeHtmlAttr($image->getWidth()) ?>"
                     height="<?= $block->escapeHtmlAttr($image->getHeight()) ?>"
                     loading="<?= $aboveFold ? 'eager' : 'lazy' ?>"
@@ -344,6 +344,10 @@ if ($wishlistProductId > 0) {
           CSS. The image link is
           aria-hidden/untabbable because the product name below is the
           accessible link to the same URL — one target, not two.
+          The alt is still the image's own label, or the product's name in
+          this store's language (Helper\Image::getLabel()): screen readers skip
+          the aria-hidden link either way, while search engines index the
+          image by it. Both card variants use the same alt.
         -->
         <a class="spartrak-card__image-link"
            href="<?= $block->escapeUrl($product->getProductUrl()) ?>"
@@ -352,7 +356,7 @@ if ($wishlistProductId > 0) {
             <img
                 class="spartrak-card__image"
                 src="<?= $block->escapeUrl($image->getUrl()) ?>"
-                alt=""
+                alt="<?= $block->escapeHtmlAttr($image->getLabel()) ?>"
                 width="<?= $block->escapeHtmlAttr($image->getWidth()) ?>"
                 height="<?= $block->escapeHtmlAttr($image->getHeight()) ?>"
                 loading="<?= $aboveFold ? 'eager' : 'lazy' ?>"

@@ -1,0 +1,86 @@
+// Excel Product Import page (templates/product/import.phtml).
+// Only what the admin theme does not already give: the drop zone, the photo
+// thumbnails and spacing. Logical properties throughout, so the Arabic admin
+// mirrors it with no RTL overrides; colours are the admin theme's own.
+
+.spartrak-import__drop {
+    border: 2px dashed @color-gray80;
+    border-radius: 4px;
+    margin-block: 1.5rem;
+    padding: 2rem;
+    text-align: center;
+
+    &._dragover {
+        background: @color-gray98;
+        border-color: @field-control__focus__border-color;
+    }
+}
+
+.spartrak-import__drop-title {
+    font-size: 1.6rem;
+    margin-block-end: 1rem;
+}
+
+.spartrak-import__pickers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: center;
+}
+
+// The native inputs stay in the page for keyboard and screen-reader use; the
+// labels styled as buttons are what is seen and clicked.
+.spartrak-import__input {
+    .lib-visually-hidden();
+}
+
+.spartrak-import__input:focus-visible + label {
+    box-shadow: 0 0 0 2px @field-control__focus__border-color;
+}
+
+.spartrak-import__progress {
+    display: block;
+    inline-size: 100%;
+    margin-block-end: 1rem;
+}
+
+.spartrak-import__problems,
+.spartrak-import__photo-list,
+.spartrak-import__errors {
+    list-style: none;
+    margin-inline-start: 0;
+    max-block-size: 30rem;
+    overflow-y: auto;
+}
+
+.spartrak-import__photo {
+    align-items: center;
+    display: flex;
+    gap: 1rem;
+    margin-block-end: .5rem;
+}
+
+.spartrak-import__thumb {
+    block-size: 48px;
+    inline-size: 48px;
+    margin-inline-start: .5rem;
+    object-fit: contain;
+    vertical-align: middle;
+}
+
+.spartrak-import__actions {
+    align-items: center;
+    display: flex;
+    gap: 1rem;
+    margin-block: 1.5rem;
+}
+
+.spartrak-import__field {
+    margin-block-end: .5rem;
+    overflow-wrap: anywhere;
+}
+
+.spartrak-import__summary {
+    font-weight: 600;
+    margin-block-end: 1rem;
+}

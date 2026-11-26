@@ -136,13 +136,13 @@ class ProductCarousel extends AbstractSection
     }
 
     /**
-     * Figma puts every product rail's prev/next buttons in the section
-     * header (595:15118 / 595:14588 / 595:14823) — but only when there is
-     * something to page through.
+     * Only the product showcase keeps its prev/next in the section header
+     * (Figma 595:14823). The plain product rails carry them over the track
+     * instead (1538:11246 / 1538:11222) — see product-carousel.phtml.
      */
     public function showsCarouselNav(): bool
     {
-        return $this->isCarousel();
+        return $this->isCarousel() && $this->needsMediaGallery();
     }
 
     /**

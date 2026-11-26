@@ -69,6 +69,13 @@ final class SectionType
     public const BRAND_CAROUSEL = 'brand_carousel';
 
     /**
+     * The manufacturer strip, "تصفح حسب المصنع": the brand rail's component
+     * over Magento's `manufacturer` attribute (its options and their visual
+     * swatch images), each tile linking to that manufacturer's filter.
+     */
+    public const MANUFACTURER_CAROUSEL = 'manufacturer_carousel';
+
+    /**
      * The cascading "بتدور علي ايه؟" finder (Figma 595:15843): brand plus a
      * three-level category drill-down, each level populated from the one
      * above.
@@ -97,6 +104,7 @@ final class SectionType
             self::PRODUCT_VIDEO_CAROUSEL,
             self::PRODUCT_PROMO_CAROUSEL,
             self::BRAND_CAROUSEL,
+            self::MANUFACTURER_CAROUSEL,
             self::CASCADE_SEARCH,
         ];
     }

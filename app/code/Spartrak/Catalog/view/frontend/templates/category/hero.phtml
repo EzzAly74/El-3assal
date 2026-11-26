@@ -50,10 +50,13 @@ if (!$block->canShow()) {
     return;
 }
 
-$desktopUrl = $block->getDesktopImageUrl();
-$mobileUrl = $block->getMobileImageUrl();
-$primaryUrl = $desktopUrl !== '' ? $desktopUrl : $mobileUrl;
-$hasDistinctMobile = $desktopUrl !== '' && $mobileUrl !== '' && $mobileUrl !== $desktopUrl;
+/*
+ * WebP renditions with a srcset, not the admin's raw upload (which was a
+ * full-size PNG on every device). ViewModel\CategoryImage::picture() runs both
+ * assets through Spartrak_Homepage's Resizer and keeps them separate; an SVG or
+ * remote file comes back as the original URL with an empty srcset.
+ */
+$picture = $block->getPicture();
 
 /*
  * TWO DIFFERENT STRINGS, DELIBERATELY.
@@ -83,14 +86,33 @@ $outputHelper = $this->helper(\Magento\Catalog\Helper\Output::class);
 <section class="spartrak-cat-hero<?= $block->hasImage() ? '' : ' spartrak-cat-hero--plain' ?>"
          style="<?= $block->escapeHtmlAttr($block->getRatioStyle()) ?>">
 
-    <?php if ($primaryUrl !== '') : ?>
+    <?php if ($picture !== null) : ?>
+        <?php
+        $img = $picture['img'];
+        $mobile = $picture['mobile'];
+        ?>
         <picture class="spartrak-cat-hero__picture">
-            <?php if ($hasDistinctMobile) : ?>
-                <source media="<?= $block->escapeHtmlAttr($block->getMobileMedia()) ?>"
-                        srcset="<?= $block->escapeUrl($mobileUrl) ?>">
+            <?php if ($mobile !== null) : ?>
+                <?php if ($mobile['srcset'] !== '') : ?>
+                    <source media="<?= $block->escapeHtmlAttr($block->getMobileMedia()) ?>"
+                            srcset="<?= $block->escapeHtmlAttr($mobile['srcset']) ?>"
+                            sizes="100vw">
+                <?php else : ?>
+                    <source media="<?= $block->escapeHtmlAttr($block->getMobileMedia()) ?>"
+                            srcset="<?= $block->escapeUrl($mobile['url']) ?>">
+                <?php endif; ?>
             <?php endif; ?>
+            <?php /*
+              sizes="100vw": the band is full bleed at every breakpoint (it
+              cancels .page-main's gutter), so the viewport width IS the
+              rendered width and the browser picks the rendition from it.
+            */ ?>
             <img class="spartrak-cat-hero__image"
-                 src="<?= $block->escapeUrl($primaryUrl) ?>"
+                 src="<?= $block->escapeUrl($img['url']) ?>"
+                 <?php if ($img['srcset'] !== '') : ?>
+                     srcset="<?= $block->escapeHtmlAttr($img['srcset']) ?>"
+                     sizes="100vw"
+                 <?php endif; ?>
                  alt=""
                  loading="eager"
                  fetchpriority="high"

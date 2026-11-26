@@ -93,10 +93,18 @@
  *    inside a block that is already ttl-cached and rendered on every page.
  *    Not shown, rather than shown wrong or shown at a real performance cost.
  *
- * Similarly, no per-tile category image is fetched, for the same N+1 reason
- * — each tile shows Figma's own bg/field placeholder box (node 705:31238's
- * OWN fallback fill, not an invented one) with the category name. This is a
- * graceful placeholder state Figma itself draws, not a missing asset.
+ * PER-TILE CATEGORY IMAGES ARE NOW RENDERED (2026-09-21). This note used to
+ * say they were not, on the same N+1 grounds as the counts above — and while
+ * every category was imageless that was the right call, because Figma's
+ * 705:31238 draws a bg/field plate as its own empty state. It is the wrong
+ * call now that the catalogue has artwork: 704:26367 shows a photograph in
+ * every one of those boxes.
+ *
+ * The N+1 is avoided rather than accepted. ViewModel\CategoryThumbnails walks
+ * this tree ONCE, fetches every id's `image` in a single EAV collection
+ * selecting that one attribute, and returns a resized 64/128 WebP pair per
+ * node. A category with no image still gets the plate, unchanged. See
+ * $renderTileImage below and the view model for the whole mechanism.
  *
  * The curated-top-N-per-group mechanism (native category `position` order,
  * already admin-manageable via drag-drop in Catalog > Categories) predates
@@ -132,6 +140,94 @@ foreach ($l1Nodes as $l1) {
         $browsableL1s[] = $l1;
     }
 }
+
+/**
+ * TILE ARTWORK — Figma 705:31238, the 64x64 image box on every category tile.
+ *
+ * This file used to emit an empty plate for every tile and explain, in its
+ * own header, that fetching a per-tile image would be an N+1 load inside a
+ * block that renders on every page. That reasoning still holds; what changed
+ * is that it is no longer the only option. ViewModel\CategoryThumbnails walks
+ * this exact tree once, fetches every category's `image` in ONE collection,
+ * and hands back a resized 64/128 WebP pair per node — so the panel gets its
+ * photographs and the query count stays at one.
+ *
+ * Primed HERE, before any tile renders, because both panels below (the browse
+ * CTA's and each L1's own flyout) draw from the same tree: priming once
+ * covers both, and the view model ignores a second call.
+ *
+ * @var \Spartrak\Catalog\ViewModel\CategoryThumbnails|null $categoryThumbnails
+ */
+$categoryThumbnails = $block->getData('category_thumbnails');
+
+if ($categoryThumbnails !== null) {
+    $categoryThumbnails->prime($menu);
+}
+
+/**
+ * One tile's artwork, or Figma's own empty plate.
+ *
+ * A closure rather than two copies of the markup: the browse panel and the
+ * per-category flyouts draw an identical tile, and this is the third time
+ * that markup would otherwise have been repeated. Lazy + async on every one
+ * of them — the whole panel lives inside a closed dropdown, so no tile is
+ * ever in the initial viewport and none can be the LCP element.
+ */
+$renderTileImage = static function ($node) use ($block, $categoryThumbnails): string {
+    $art = $categoryThumbnails !== null ? $categoryThumbnails->get($node) : null;
+
+    if ($art === null) {
+        // No image on this category yet. Figma's bg/field box, which is a
+        // state the design itself draws — not a broken image, and not a
+        // borrowed photograph from another category.
+        return '<span class="spartrak-mega-nav__flyout-tile-image" aria-hidden="true"></span>';
+    }
+
+    /*
+     * ===================================================================
+     * A CSS BACKGROUND, NOT AN <img loading="lazy"> — AND THIS IS THE
+     * WHOLE REASON THE FEATURE IS AFFORDABLE
+     * ===================================================================
+     * The first version of this emitted a lazy <img>. It is inside a panel
+     * that is `display: none` until hovered, so the reasonable expectation
+     * was that a lazy image there is never requested.
+     *
+     * THAT EXPECTATION IS WRONG, and it was measured on this very store
+     * before the change. The brand pane in this same closed panel renders
+     * eight `<img loading="lazy">` swatches, and on a cold product-page load
+     * all eight come back with `initiatorType: "img"` and a non-zero
+     * `encodedBodySize` — 7 to 11 KB apiece, ~75 KB transferred, for a
+     * dropdown nobody opened. `loading="lazy"` defers until an image is
+     * "near the viewport"; it is not a promise, and a browser that cannot
+     * compute a distance for a boxless element may simply fetch.
+     *
+     * A CSS background has the guarantee that `lazy` does not: a background
+     * image is only fetched when the element GENERATES A BOX. `display:
+     * none` means no box, which means no request — on every engine, by
+     * specification rather than by heuristic.
+     *
+     * The panel renders 482 tiles (measured). As <img> that was 482 possible
+     * requests on every page of the site; as a background it is zero until a
+     * shopper opens the menu, and then only the ~1.5 KB tiles in the panel
+     * they actually opened.
+     *
+     * It is also less of everything else CLAUDE.md section 13 counts: 482
+     * fewer DOM nodes in the header, and a shorter attribute than
+     * src+width+height+alt+loading+decoding.
+     *
+     * NOTHING IS LOST ACCESSIBLY. The tile's accessible name has always come
+     * from the category label beneath it — the old <img> carried `alt=""`
+     * precisely so it would not announce the category twice — so moving the
+     * artwork into a background changes nothing a screen reader sees. The
+     * plate keeps `aria-hidden` for the same reason it always had it.
+     *
+     * No CLS either: the box is a fixed 64x64 in CSS whether or not it has a
+     * picture, which is what kept a category with no artwork the same size
+     * as one with it.
+     */
+    return '<span class="spartrak-mega-nav__flyout-tile-image" aria-hidden="true"'
+        . ' style="background-image:url(&#039;' . $block->escapeHtmlAttr($art) . '&#039;)"></span>';
+};
 ?>
 <nav class="spartrak-mega-nav" data-mage-init='{"spartrakMegaNav":{}}' aria-label="<?= $block->escapeHtmlAttr(__('Primary')) ?>">
     <?php /* FIGMA (node 595:14553): the "تسوق حسب الفئات" CTA sits at
@@ -200,25 +296,45 @@ foreach ($l1Nodes as $l1) {
                                 <a href="<?= $block->escapeUrl($brand['url']) ?>" class="spartrak-mega-nav__brand">
                                     <span class="spartrak-mega-nav__brand-plate">
                                         <?php if ($brand['logo']) : ?>
-                                            <?php /* ADMIN-MANAGED. The src is the per-option visual
+                                            <?php /* ADMIN-MANAGED. The URL is the per-option visual
                                                      swatch image an admin uploaded against the
                                                      `brand` attribute (Stores > Attributes >
                                                      brand > Manage Options), served by Magento
                                                      from pub/media/attribute/swatch/. No filename
                                                      convention and no artwork lives in code — see
                                                      Spartrak\Catalog\ViewModel\BrandNavigation.
-                                                     Explicit width/height reserve the box (CLS);
-                                                     lazy+async because this pane sits inside a
-                                                     closed dropdown, so it is never in the initial
-                                                     viewport and never the LCP element. */ ?>
-                                            <img
-                                                src="<?= $block->escapeUrl($brand['logo']) ?>"
-                                                alt="<?= $block->escapeHtmlAttr($brand['label']) ?>"
-                                                width="58"
-                                                height="58"
-                                                loading="lazy"
-                                                decoding="async"
-                                            />
+
+                                                     A BACKGROUND, NOT AN <img loading="lazy">.
+                                                     This was eight lazy <img> elements, on the
+                                                     stated reasoning that a pane inside a closed
+                                                     dropdown is never in the viewport so they
+                                                     would never be fetched. MEASURED on a cold
+                                                     product-page load, that is false: all eight
+                                                     came back with initiatorType "img" and
+                                                     encodedBodySize 7-11 KB — about 75 KB
+                                                     transferred on EVERY page of the site for a
+                                                     menu nobody opened. These are raster-wrapped
+                                                     SVGs (see Model\Swatch\RasterWrappedSvg), so
+                                                     they are photograph-sized, not icon-sized.
+
+                                                     `lazy` defers until an image is near the
+                                                     viewport; it is not a guarantee, and an
+                                                     element with no box has no distance to
+                                                     compute. A background image IS guaranteed —
+                                                     it is fetched only when the element generates
+                                                     a box, so `display: none` means no request,
+                                                     by specification. Same change, same reason,
+                                                     as the category tiles above.
+
+                                                     The alt is not lost: it duplicated
+                                                     .spartrak-mega-nav__brand-label, which is
+                                                     real text right beside it and is what a
+                                                     screen reader has always announced. */ ?>
+                                            <span
+                                                class="spartrak-mega-nav__brand-logo"
+                                                aria-hidden="true"
+                                                style="background-image:url(&#039;<?= $block->escapeHtmlAttr($brand['logo']) ?>&#039;)"
+                                            ></span>
                                         <?php else : ?>
                                             <?php /* No swatch uploaded for this option yet. Renders
                                                      the brand's own initial rather than a broken
@@ -266,7 +382,7 @@ foreach ($l1Nodes as $l1) {
                                                     break;
                                                 } ?>
                                                 <a href="<?= $block->escapeUrl($l3->getUrl()) ?>" class="spartrak-mega-nav__flyout-tile">
-                                                    <span class="spartrak-mega-nav__flyout-tile-image" aria-hidden="true"></span>
+                                                    <?= /* @noEscape */ $renderTileImage($l3) ?>
                                                     <span class="spartrak-mega-nav__flyout-tile-label"><?= $block->escapeHtml($l3->getName()) ?></span>
                                                 </a>
                                                 <?php $shown++; ?>
@@ -338,14 +454,23 @@ foreach ($l1Nodes as $l1) {
                         <div class="spartrak-mega-nav__flyout-content">
                             <div class="spartrak-mega-nav__flyout-l1-panel">
                                 <?php foreach ($l1->getChildren() as $l2) : ?>
+                                    <?php
+                                    /* Figma 817:22303: "الماركات (20)" + "مشاهدة الكل".
+                                       The count is how many L3 children the group
+                                       has — the tiles below are the curated top N
+                                       of them — and the link to the full L2 page is
+                                       always offered, because it is the only way to
+                                       reach the rest. */
+                                    $l3Count = $l2->hasChildren() ? $l2->getChildren()->count() : 0;
+                                    ?>
                                     <div class="spartrak-mega-nav__flyout-group">
                                         <div class="spartrak-mega-nav__flyout-group-header">
-                                            <span><?= $block->escapeHtml($l2->getName()) ?></span>
-                                            <?php if ($l2->hasChildren() && $l2->getChildren()->count() > $curatedLimit) : ?>
-                                                <a href="<?= $block->escapeUrl($l2->getUrl()) ?>" class="spartrak-mega-nav__flyout-view-all">
-                                                    <?= $block->escapeHtml(__('View all')) ?>
-                                                </a>
-                                            <?php endif; ?>
+                                            <span><?= $block->escapeHtml(
+                                                $l3Count > 0 ? __('%1 (%2)', $l2->getName(), $l3Count) : $l2->getName()
+                                            ) ?></span>
+                                            <a href="<?= $block->escapeUrl($l2->getUrl()) ?>" class="spartrak-mega-nav__flyout-view-all">
+                                                <?= $block->escapeHtml(__('View all')) ?>
+                                            </a>
                                         </div>
                                         <?php if ($l2->hasChildren()) : ?>
                                             <div class="spartrak-mega-nav__flyout-tiles">
@@ -355,7 +480,7 @@ foreach ($l1Nodes as $l1) {
                                                         break;
                                                     } ?>
                                                     <a href="<?= $block->escapeUrl($l3->getUrl()) ?>" class="spartrak-mega-nav__flyout-tile">
-                                                        <span class="spartrak-mega-nav__flyout-tile-image" aria-hidden="true"></span>
+                                                        <?= /* @noEscape */ $renderTileImage($l3) ?>
                                                         <span class="spartrak-mega-nav__flyout-tile-label"><?= $block->escapeHtml($l3->getName()) ?></span>
                                                     </a>
                                                     <?php $shown++; ?>

@@ -26,6 +26,16 @@
     </type>
 
     <!--
+      Magento's product import (System > Data Transfer > Import, and the
+      Spartrak Excel import that runs through it) stores image files with its
+      own Uploader, whose allow-list is set in init(). See the plugin.
+    -->
+    <type name="Magento\CatalogImportExport\Model\Import\Uploader">
+        <plugin name="spartrak_allow_webp_in_product_import"
+                type="Spartrak\MediaWebp\Plugin\CatalogImportExport\AllowWebpInProductImport"/>
+    </type>
+
+    <!--
       The media browser behind the product/category/CMS description editors.
       `allowed` gates the upload itself and the file listing; `image_allowed`
       gates which of those the browser is willing to render a thumbnail for.

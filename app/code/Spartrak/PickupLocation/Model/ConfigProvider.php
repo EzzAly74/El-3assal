@@ -44,7 +44,8 @@ class ConfigProvider implements ConfigProviderInterface
     public function __construct(
         private readonly LocationCatalog $locationCatalog,
         private readonly CheckoutSession $checkoutSession,
-        private readonly ScopeConfigInterface $scopeConfig
+        private readonly ScopeConfigInterface $scopeConfig,
+        private readonly CustomDepot $customDepot
     ) {
     }
 
@@ -66,6 +67,10 @@ class ConfigProvider implements ConfigProviderInterface
                     'locations' => $this->locationCatalog->getDepots(),
                     'operators' => $this->locationCatalog->getOperators(),
                     'disclaimer' => $this->depotDisclaimer(),
+                    // "اضف موقف": the governorates for the modal's select, and
+                    // the shopper's own depot if this quote already carries one.
+                    'regions' => $this->customDepot->getRegions(),
+                    'custom' => $this->currentCustomDepot(),
                 ],
                 // So a shopper who reloads mid-checkout sees their own choice
                 // still selected rather than an empty list.
@@ -92,7 +97,7 @@ class ConfigProvider implements ConfigProviderInterface
     /**
      * The location already on the quote, if any.
      *
-     * @return array{type: string, id: int}|null
+     * @return array{type: string, id: int, custom?: bool}|null
      */
     private function currentSelection(): ?array
     {
@@ -106,10 +111,42 @@ class ConfigProvider implements ConfigProviderInterface
         $type = $address->getData('spartrak_pickup_type');
         $id = (int) $address->getData('spartrak_pickup_id');
 
+        if (is_string($type) && $type === PickupType::DEPOT && $this->customDepot->isCustom($address)) {
+            return ['type' => $type, 'id' => 0, 'custom' => true];
+        }
+
         if (!is_string($type) || !PickupType::isValid($type) || $id <= 0) {
             return null;
         }
 
         return ['type' => $type, 'id' => $id];
+    }
+
+    /**
+     * The depot the shopper added on this quote, so a reload shows their row
+     * again rather than losing what they typed.
+     *
+     * @return array{name: string, details: string, regionId: int, region: string}|null
+     */
+    private function currentCustomDepot(): ?array
+    {
+        $quote = $this->checkoutSession->getQuote();
+
+        if ($quote->getIsVirtual()) {
+            return null;
+        }
+
+        $address = $quote->getShippingAddress();
+
+        if (!$this->customDepot->isCustom($address)) {
+            return null;
+        }
+
+        return [
+            'name' => (string) $address->getData('spartrak_pickup_name'),
+            'details' => (string) $address->getData('spartrak_pickup_address'),
+            'regionId' => (int) $address->getRegionId(),
+            'region' => (string) $address->getRegion(),
+        ];
     }
 }

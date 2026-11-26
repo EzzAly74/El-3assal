@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- Catalog > Inventory > Brands & Models, beside Products and Categories. -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="Spartrak_Catalog::brand_models"
+             title="Brands &amp; Models"
+             translate="title"
+             module="Spartrak_Catalog"
+             sortOrder="30"
+             parent="Magento_Catalog::inventory"
+             action="spartrak_catalog/brandmodel/index"
+             resource="Spartrak_Catalog::brand_models"/>
+    </menu>
+</config>

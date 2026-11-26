@@ -57,10 +57,16 @@
 //  ===========================================================================
 //  Nothing is lost, because this theme already owned every piece worth having:
 //
-//    .ln_overlay          the AJAX loading veil. Replaced project-wide by the
-//                         Spartrak loader — components/_plp.less positions it
-//                         and js/mageplaza-ajax-loader-mixin.js drives it
-//                         (CLAUDE.md section 10 allows exactly one loader).
+//    .ln_overlay          the AJAX loading veil. CORRECTED 2026-09-21: this
+//                         line used to claim the theme already covered it. It
+//                         did not — _plp.less only ever POSITIONED the element,
+//                         and the `display: none` keeping a 300%x500% white
+//                         sheet off the page came from the very file this shim
+//                         blanks. That shipped as a real bug. _plp.less now
+//                         carries an explicit `#ln_overlay { display: none }`
+//                         and owns it; the loader mixin replaces what the veil
+//                         DOES (CLAUDE.md section 10, one loading treatment)
+//                         but never hid it.
 //    .ln_slider_container  components/_plp.less, to Figma's 16px rhythm.
 //    #ln_slider_price      ditto.
 //

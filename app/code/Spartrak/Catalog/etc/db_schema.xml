@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!--
+  ===========================================================================
+  spartrak_brand_model — WHICH MODELS BELONG TO WHICH BRAND
+  ===========================================================================
+  A link table between two OPTION lists, not between two new entities:
+
+    brand_option_id  an option of the `brand` product attribute (Fiat, Perkins, ...)
+    model_option_id  an option of the `model` product attribute (80, 1104, 6C, ...)
+
+  Why options and not a brand/model entity of our own: both vocabularies
+  already exist as filterable select attributes. They are what products carry,
+  what layered navigation buckets, what the header and the finder read and what
+  the Excel sheet imports. A second entity would be a second copy of the same
+  names, and the two would drift.
+
+  Why MANY-TO-MANY: the customer's own master data has the model "80" under
+  three brands (Fiat, Russia, Zetor). One option "80", three link rows; the
+  product's own `brand` value says which 80 it is. "Same model, many SKUs" needs
+  nothing here at all: products point at the model, not the other way round.
+
+  INDEXES. The primary key (brand, model) serves "models of this brand" — the
+  finder's Model list and the admin page — as a prefix scan. The secondary
+  index serves "brands of this model", which the import and the product-save
+  check ask.
+
+  FOREIGN KEYS cascade on option delete: deleting a brand or a model in
+  Stores > Attributes removes its links in the same statement, so no orphan row
+  can ever offer a vanished option.
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="spartrak_brand_model" resource="default" engine="innodb" comment="Brand to model links (brand and model attribute options)">
+        <column xsi:type="int" name="brand_option_id" unsigned="true" nullable="false" comment="Brand attribute option ID"/>
+        <column xsi:type="int" name="model_option_id" unsigned="true" nullable="false" comment="Model attribute option ID"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="brand_option_id"/>
+            <column name="model_option_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_BRAND_MODEL_BRAND_OPT_ID_EAV_ATTR_OPT_OPT_ID"
+                    table="spartrak_brand_model" column="brand_option_id"
+                    referenceTable="eav_attribute_option" referenceColumn="option_id"
+                    onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_BRAND_MODEL_MODEL_OPT_ID_EAV_ATTR_OPT_OPT_ID"
+                    table="spartrak_brand_model" column="model_option_id"
+                    referenceTable="eav_attribute_option" referenceColumn="option_id"
+                    onDelete="CASCADE"/>
+        <index referenceId="SPARTRAK_BRAND_MODEL_MODEL_OPTION_ID" indexType="btree">
+            <column name="model_option_id"/>
+        </index>
+    </table>
+</schema>

@@ -906,6 +906,27 @@ button.spartrak-search__submit {
         z-index: @spartrak-header-sticky-z;
     }
 
+    // ...AND OUT OF THE WAY ENTIRELY WHILE THE FILTER DRAWER IS OPEN.
+    //
+    // The drawer is a full-screen panel over the category page, so the header
+    // has nothing left to be sticky FOR — it just occupies the top of a screen
+    // the shopper is using to filter. Removed rather than layered beneath:
+    // z-index alone would leave it taking part in the stacking contest with
+    // the drawer's scrim, and the search field inside it would still be
+    // reachable by keyboard from behind the panel.
+    //
+    // `.spartrak-filters-open` is on the ROOT element, not on <body> — see
+    // js/spartrak-plp-filter-toggle.js, and the matching note in
+    // components/_plp.less section 7 where the drawer itself keys off it.
+    //
+    // Lives here, with the element it hides, rather than in _plp.less: the
+    // drawer owns the class, but the header owns its own visibility. Scoped to
+    // this media query because the drawer only exists below the collapse
+    // breakpoint; above it, `.spartrak-filters-open` is never set.
+    .spartrak-filters-open .spartrak-header {
+        display: none;
+    }
+
     // Mobile Container renders #ffffff, not the desktop #f9f9f9 (measured).
     .spartrak-header__bar {
         background: var(--color-bg-surface);

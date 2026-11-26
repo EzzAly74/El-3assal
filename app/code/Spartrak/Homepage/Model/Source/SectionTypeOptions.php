@@ -57,6 +57,10 @@ class SectionTypeOptions implements OptionSourceInterface
                 'label' => __('Brand Strip — every brand you stock, in one row'),
             ],
             [
+                'value' => SectionType::MANUFACTURER_CAROUSEL,
+                'label' => __('Manufacturer Strip — every part manufacturer, in one row'),
+            ],
+            [
                 'value' => SectionType::CASCADE_SEARCH,
                 'label' => __('Part Finder — brand and model drill-down to the exact part'),
             ],

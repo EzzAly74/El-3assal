@@ -9,7 +9,19 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
     <type name="Magento\Customer\Controller\Account\EditPost">
         <!--
-          FIRST, and the sort order is the whole point of it.
+          OUTERMOST. A cleared email becomes the account's phone placeholder
+          (or the change is withdrawn, or refused) before anything below reads
+          the posted value — so the availability check and core both see the
+          email that will actually be saved, never an empty one core can only
+          fail on after stamping the session cutoff. See the class header.
+        -->
+        <plugin name="spartrak_revert_cleared_email_to_placeholder"
+                type="Spartrak\CustomerAccount\Plugin\Customer\RevertClearedEmailToPlaceholder"
+                sortOrder="3"/>
+
+        <!--
+          EARLY, and the sort order is the whole point of it (second only to
+          the cleared-email plugin above, which decides what the posted email is).
 
           An email another account already uses is refused by core at the
           save — which is AFTER processChangeEmailRequest() has stamped
@@ -18,8 +30,8 @@
           truncated to its first line. This answers before core is entered at
           all, so no watermark is written and nothing has to be undone.
 
-          It is the only `around` here, and an `around` at the LOWEST sort
-          order is the outermost link in the chain: when it declines to call
+          It is an `around` at a LOW sort order, so it wraps everything after
+          it in the chain: when it declines to call
           the next plugin, neither of the two below runs either. That is
           deliberate — a request this one refuses never happened as far as the
           rest of the chain is concerned, so neither of them can be left

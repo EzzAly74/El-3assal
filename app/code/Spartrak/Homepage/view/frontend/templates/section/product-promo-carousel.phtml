@@ -124,13 +124,18 @@ $ctaUrl = $block->getViewAllUrl();
         <div class="spartrak-home-split__rail-side">
             <?= /* @noEscape */ $block->getHeadHtml() ?>
 
-            <ul class="spartrak-home-split__track" data-carousel-track>
-                <?php foreach ($products as $index => $product) : ?>
-                    <li class="spartrak-home-split__item" data-carousel-slide>
-                        <?= /* @noEscape */ $block->renderCard($product, $block->getCardIndex((int) $index)) ?>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
+            <div class="spartrak-rail-frame">
+                <?php if ($isCarousel) : ?>
+                    <?= /* @noEscape */ $block->getRailArrowsHtml() ?>
+                <?php endif; ?>
+                <ul class="spartrak-home-split__track" data-carousel-track>
+                    <?php foreach ($products as $index => $product) : ?>
+                        <li class="spartrak-home-split__item" data-carousel-slide>
+                            <?= /* @noEscape */ $block->renderCard($product, $block->getCardIndex((int) $index)) ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
 
             <?php /*
               Figma 595:15477 — the scroll indicator. Identical markup to the

@@ -1,0 +1,241 @@
+<?php
+/**
+ * Copyright © Magento, Inc. All rights reserved.
+ * See COPYING.txt for license details.
+ */
+
+/**
+ * ===========================================================================
+ * SPARTRAK OVERRIDE OF Magento_Sales::order/view/info.phtml (Magento 2.4.8)
+ * ===========================================================================
+ * A VERBATIM COPY of core's template with ONE behavioural change, made in two
+ * places at the very bottom of the file and marked `SPARTRAK` in both. Every
+ * other line is core's, byte for byte, so a diff against
+ * vendor/magento/module-sales/view/adminhtml/templates/order/view/info.phtml
+ * is the whole change set. RE-DIFF IT ON EVERY MAGENTO UPGRADE.
+ *
+ * THE CHANGE: on a collect-from-branch or collect-from-station order, the
+ * "Shipping Address" column is not drawn, and when the billing address was
+ * itself filled in from the station the whole "Address Information" section is
+ * not drawn. The reasoning, the exact rule and why a pickup order carries a
+ * synthesised address at all are all in
+ * Spartrak\PickupLocation\ViewModel\OrderAddressVisibility.
+ *
+ * WHY A TEMPLATE COPY, WHICH CLAUDE.md SECTION 9 OTHERWISE WARNS AGAINST
+ * ---------------------------------------------------------------------------
+ * Because there is no smaller seam, and the alternatives are all worse:
+ *
+ *   - The section is markup inside this one file. It is not a child block, so
+ *     layout XML cannot reach it and there is nothing to `remove`.
+ *   - The only condition core exposes is `$order->getIsVirtual()`, read
+ *     straight off the shared Order model. Plugging that would change the
+ *     answer for the invoice, shipment and credit-memo screens too.
+ *   - Hiding it in admin CSS would leave the misleading address in the HTML
+ *     and would be the "CSS as a structural fix" the same section forbids.
+ *
+ * So this is Magento's own supported extension point for this screen, and the
+ * copy is kept faithful rather than tidied precisely so the diff stays one
+ * change. No business logic was added here either — the template asks a view
+ * model two yes/no questions, exactly as section 8 asks.
+ *
+ * @var \Magento\Sales\Block\Adminhtml\Order\View\Info $block
+ */
+$order = $block->getOrder();
+
+/**
+ * SPARTRAK: handed in by Spartrak_PickupLocation's sales_order_view.xml.
+ *
+ * @var \Spartrak\PickupLocation\ViewModel\OrderAddressVisibility $addressVisibility
+ */
+$addressVisibility = $block->getData('address_visibility');
+
+$baseCurrencyCode = (string)$order->getBaseCurrencyCode();
+$globalCurrencyCode = (string)$order->getGlobalCurrencyCode();
+$orderCurrencyCode = (string)$order->getOrderCurrencyCode();
+
+$orderAdminDate = $block->formatDate(
+    $block->getOrderAdminDate($order->getCreatedAt()),
+    \IntlDateFormatter::MEDIUM,
+    true
+);
+
+$orderStoreDate = $block->formatDate(
+    $order->getCreatedAt(),
+    \IntlDateFormatter::MEDIUM,
+    true,
+    $block->getTimezoneForStore($order->getStore())
+);
+
+$customerUrl = $block->getCustomerViewUrl();
+
+$allowedAddressHtmlTags = ['b', 'br', 'em', 'i', 'li', 'ol', 'p', 'strong', 'sub', 'sup', 'ul'];
+?>
+
+<section class="admin__page-section order-view-account-information">
+    <div class="admin__page-section-title">
+        <span class="title"><?= $block->escapeHtml(__('Order & Account Information')) ?></span>
+    </div>
+    <div class="admin__page-section-content">
+        <div class="admin__page-section-item order-information">
+            <?php /* Order Information */ ?>
+            <?php $confirmationEmailStatusMessage = $order->getEmailSent() ? __('The order confirmation email was sent') : __('The order confirmation email is not sent'); ?>
+            <div class="admin__page-section-item-title">
+                <span class="title">
+                    <?php if ($block->getNoUseOrderLink()) : ?>
+                        <?= $block->escapeHtml(__('Order # %1', $order->getRealOrderId())) ?> (<span><?= $block->escapeHtml($confirmationEmailStatusMessage) ?></span>)
+                    <?php else : ?>
+                        <a href="<?= $block->escapeUrl($block->getViewUrl($order->getId())) ?>"><?= $block->escapeHtml(__('Order # %1', $order->getRealOrderId())) ?></a>
+                        <span>(<?= $block->escapeHtml($confirmationEmailStatusMessage) ?>)</span>
+                    <?php endif; ?>
+                </span>
+            </div>
+            <div class="admin__page-section-item-content">
+                <table class="admin__table-secondary order-information-table">
+                <tr>
+                    <th><?= $block->escapeHtml(__('Order Date')) ?></th>
+                    <td><?= $block->escapeHtml($orderAdminDate) ?></td>
+                </tr>
+                <?php if ($orderAdminDate != $orderStoreDate) : ?>
+                    <tr>
+                        <th><?= $block->escapeHtml(__('Order Date (%1)', $block->getTimezoneForStore($order->getStore()))) ?></th>
+                        <td><?= $block->escapeHtml($orderStoreDate) ?></td>
+                    </tr>
+                <?php endif;?>
+                <tr>
+                    <th><?= $block->escapeHtml(__('Order Status')) ?></th>
+                    <td><span id="order_status"><?= $block->escapeHtml($order->getStatusLabel()) ?></span></td>
+                </tr>
+                <?= $block->getChildHtml() ?>
+                <?php if ($block->isSingleStoreMode() == false) : ?>
+                    <tr>
+                        <th><?= $block->escapeHtml(__('Purchased From')) ?></th>
+                        <td><?= $block->escapeHtml($block->getOrderStoreName(), ['br']) ?></td>
+                    </tr>
+                <?php endif; ?>
+                <?php if ($order->getRelationChildId()) : ?>
+                    <tr>
+                        <th><?= $block->escapeHtml(__('Link to the New Order')) ?></th>
+                        <td>
+                            <a href="<?= $block->escapeUrl($block->getViewUrl($order->getRelationChildId())) ?>">
+                                <?= $block->escapeHtml($order->getRelationChildRealId()) ?>
+                            </a>
+                        </td>
+                    </tr>
+                <?php endif; ?>
+                <?php if ($order->getRelationParentId()) : ?>
+                    <tr>
+                        <th><?= $block->escapeHtml(__('Link to the Previous Order')) ?></th>
+                        <td>
+                            <a href="<?= $block->escapeUrl($block->getViewUrl($order->getRelationParentId())) ?>">
+                                <?= $block->escapeHtml($order->getRelationParentRealId()) ?>
+                            </a>
+                        </td>
+                    </tr>
+                <?php endif; ?>
+                <?php if ($order->getRemoteIp() && $block->shouldDisplayCustomerIp()) : ?>
+                    <tr>
+                        <th><?= $block->escapeHtml(__('Placed from IP')) ?></th>
+                        <td><?= $block->escapeHtml($order->getRemoteIp()); ?><?= $order->getXForwardedFor() ? ' (' . $block->escapeHtml($order->getXForwardedFor()) . ')' : ''; ?></td>
+                    </tr>
+                <?php endif; ?>
+                <?php if ($globalCurrencyCode !== $baseCurrencyCode) : ?>
+                    <tr>
+                        <th><?= $block->escapeHtml(__('%1 / %2 rate:', $globalCurrencyCode, $baseCurrencyCode)) ?></th>
+                        <td><?= $block->escapeHtml($order->getBaseToGlobalRate()) ?></td>
+                    </tr>
+                <?php endif; ?>
+                <?php if ($baseCurrencyCode !== $orderCurrencyCode && $globalCurrencyCode !== $orderCurrencyCode) : ?>
+                    <tr>
+                        <th><?= $block->escapeHtml(__('%1 / %2 rate:', $orderCurrencyCode, $baseCurrencyCode)) ?></th>
+                        <td><?= $block->escapeHtml($order->getBaseToOrderRate()) ?></td>
+                    </tr>
+                <?php endif; ?>
+            </table>
+            </div>
+        </div>
+
+        <div class="admin__page-section-item order-account-information">
+            <?php /* Account Information */ ?>
+            <div class="admin__page-section-item-title">
+                <span class="title"><?= $block->escapeHtml(__('Account Information')) ?></span>
+                <div class="actions">
+                    <?php if ($customerUrl) : ?>
+                        <a href="<?= /* @noEscape */ $customerUrl ?>" target="_blank">
+                            <?= $block->escapeHtml(__('Edit Customer')) ?>
+                        </a>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <div class="admin__page-section-item-content">
+                <table class="admin__table-secondary order-account-information-table">
+                    <tr>
+                        <th><?= $block->escapeHtml(__('Customer Name')) ?></th>
+                        <td>
+                            <?php if ($customerUrl) : ?>
+                                <a href="<?= $block->escapeUrl($customerUrl) ?>" target="_blank">
+                                    <span><?= $block->escapeHtml($order->getCustomerName()) ?></span>
+                                </a>
+                            <?php else : ?>
+                                <?= $block->escapeHtml($order->getCustomerName()) ?>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th><?= $block->escapeHtml(__('Email')) ?></th>
+                        <td><a href="mailto:<?= $block->escapeHtmlAttr($order->getCustomerEmail()) ?>"><?= $block->escapeHtml($order->getCustomerEmail()) ?></a></td>
+                    </tr>
+                    <?php if ($groupName = $block->getCustomerGroupName()) : ?>
+                        <tr>
+                            <th><?= $block->escapeHtml(__('Customer Group')) ?></th>
+                            <td><?= $block->escapeHtml($groupName) ?></td>
+                        </tr>
+                    <?php endif; ?>
+                    <?php foreach ($block->getCustomerAccountData() as $data) : ?>
+                        <tr>
+                            <th><?= $block->escapeHtml($data['label']) ?></th>
+                            <td><?= $block->escapeHtml($data['value'], ['br']) ?></td>
+                        </tr>
+                    <?php endforeach;?>
+                    <?= $block->getChildHtml('extra_customer_info') ?>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<?php /* SPARTRAK: the section is skipped entirely when neither address on this
+         order describes anywhere a person is — i.e. a pickup order whose
+         billing was filled in from the station too. See the view model. */ ?>
+<?php if ($addressVisibility === null || $addressVisibility->isSectionVisible($order)) : ?>
+<section class="admin__page-section order-addresses">
+    <div class="admin__page-section-title">
+        <span class="title"><?= $block->escapeHtml(__('Address Information')) ?></span>
+    </div>
+    <div class="admin__page-section-content">
+        <div class="admin__page-section-item order-billing-address">
+            <?php /* Billing Address */ ?>
+            <div class="admin__page-section-item-title">
+                <span class="title"><?= $block->escapeHtml(__('Billing Address')) ?></span>
+                <div class="actions"><?= /* @noEscape */ $block->getAddressEditLink($order->getBillingAddress()); ?></div>
+            </div>
+            <address class="admin__page-section-item-content"><?= $block->escapeHtml($block->getFormattedAddress($order->getBillingAddress()), $allowedAddressHtmlTags); ?></address>
+        </div>
+        <?php /* SPARTRAK: `&& $addressVisibility->...` added to core's own
+                 virtual-order gate. A collection order's shipping address is
+                 the branch or station the shopper is travelling to, not an
+                 address a courier delivers to, and the "Pickup location"
+                 section below already names it. */ ?>
+        <?php if (!$block->getOrder()->getIsVirtual()
+            && ($addressVisibility === null || $addressVisibility->isShippingAddressVisible($order))) : ?>
+            <div class="admin__page-section-item order-shipping-address">
+                <?php /* Shipping Address */ ?>
+                <div class="admin__page-section-item-title">
+                    <span class="title"><?= $block->escapeHtml(__('Shipping Address')) ?></span>
+                    <div class="actions"><?= /* @noEscape */ $block->getAddressEditLink($order->getShippingAddress()); ?></div>
+                </div>
+                <address class="admin__page-section-item-content"><?= $block->escapeHtml($block->getFormattedAddress($order->getShippingAddress()), $allowedAddressHtmlTags); ?></address>
+            </div>
+        <?php endif; ?>
+    </div>
+</section>
+<?php endif; ?>

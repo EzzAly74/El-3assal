@@ -137,6 +137,7 @@ define([
                 .on('click.spartrakAuth', '[data-auth-open]', this._onOpenTriggerClick.bind(this));
 
             this._openFromLocationHash();
+            this._openRequiredStep();
         },
 
         /**
@@ -182,6 +183,21 @@ define([
                 window.history.replaceState(null, '', window.location.pathname + window.location.search);
             } else {
                 window.location.hash = '';
+            }
+        },
+
+        /**
+         * Fourth open trigger: a page that cannot be used until a step is done
+         * renders `[data-auth-require="<step>"]` (checkout, for an account
+         * with no phone — Spartrak_Checkout's phone-required.phtml). The step
+         * opens REQUIRED: close() refuses, so no close button, Escape or
+         * backdrop click can dismiss it, and finishing reloads this same page.
+         */
+        _openRequiredStep: function () {
+            var gate = $('[data-auth-require]').first();
+
+            if (gate.length) {
+                this.open(String(gate.data('authRequire')), null, true);
             }
         },
 
@@ -273,8 +289,13 @@ define([
          *        null and the modal simply reloads - see
          *        Spartrak\CustomerAuth\ViewModel\PostLoginDestinations for why
          *        a key rather than a URL.
+         * @param {Boolean} [required] the step cannot be dismissed — see
+         *        _openRequiredStep
          */
-        open: function (stepId, destinationKey) {
+        open: function (stepId, destinationKey, required) {
+            this._required = Boolean(required);
+            this.element.toggleClass('spartrak-auth--required', this._required);
+
             // Set on EVERY open, including the ones with no destination, so a
             // previous open cannot leave a stale redirect behind - the header's
             // sign-in link must never inherit checkout's return trip.
@@ -305,6 +326,10 @@ define([
             // page that is about to reload out from under them.
             if (this._session.busy || this._finishing) {
                 return; // never abandon an in-flight auth request mid-write
+            }
+
+            if (this._required) {
+                return; // a required step is left only by completing it
             }
 
             this.element.removeAttr('data-open').attr('aria-hidden', 'true');
@@ -447,7 +472,11 @@ define([
             }).fail(function (jqXHR) {
                 self._showError(form, self._messageFor(jqXHR), jqXHR.responseJSON || {});
             }).always(function () {
-                self._setBusy(form, false);
+                // A chained call (see _runChain) owns the busy state until it
+                // settles; releasing it here would re-enable the form mid-save.
+                if (!self._chaining) {
+                    self._setBusy(form, false);
+                }
             });
         },
 
@@ -535,6 +564,15 @@ define([
                 );
             }
 
+            // data-auth-chain: a second endpoint this step's success feeds,
+            // e.g. the OTP that proves a number, then the save that uses that
+            // proof. One step for the shopper, two calls to the server.
+            if (form.data('authChain')) {
+                this._runChain(form, form.data('authChain'), next);
+
+                return;
+            }
+
             // An already-signed-in shopper double-submitting the modal is
             // reported by the backend rather than treated as an error.
             if (next === 'finish' || response.already_signed_in) {
@@ -544,6 +582,61 @@ define([
             }
 
             this._goto(next);
+        },
+
+        /**
+         * POST the phone and verification token the previous call produced to
+         * a second endpoint, then advance or finish exactly as a step would.
+         * The token stays in widget state, never in the DOM (see _payload).
+         *
+         * @param {jQuery} form
+         * @param {String} endpointKey a key of options.endpoints
+         * @param {String} next
+         */
+        _runChain: function (form, endpointKey, next) {
+            var url = this.options.endpoints[endpointKey],
+                self = this;
+
+            if (!url) {
+                this._showError(form, $t('This form is not configured correctly. Please refresh the page.'));
+
+                return;
+            }
+
+            this._chaining = true;
+            this._setBusy(form, true);
+
+            $.ajax({
+                url: url,
+                type: 'POST',
+                dataType: 'json',
+                data: {
+                    form_key: this._formKey(),
+                    phone: this._session.phone,
+                    verification_token: this._session.token
+                }
+            }).done(function (response) {
+                if (!response || response.success !== true) {
+                    self._showError(form, (response && response.message) || $t('Something went wrong. Please try again.'));
+
+                    return;
+                }
+
+                self._applyFormKey(response);
+
+                if (next === 'finish') {
+                    self._finish(response, form);
+
+                    return;
+                }
+
+                self._goto(next);
+            }).fail(function (jqXHR) {
+                self._showError(form, self._messageFor(jqXHR), jqXHR.responseJSON || {});
+            }).always(function () {
+                self._chaining = false;
+                self._setBusy(form, false);
+            });
         },
 
         /**
@@ -601,7 +694,9 @@ define([
          */
         _applyLoadingLede: function (form) {
             var lede = this.element.find('[data-auth-loading-lede]').first(),
-                endpoint = form && form.length ? form.data('authEndpoint') : null,
+                // A chained step finishes on its chained call, which is the
+                // journey the shopper is in (verify-then-save is a phone save).
+                endpoint = form && form.length ? (form.data('authChain') || form.data('authEndpoint')) : null,
                 copy;
 
             if (!lede.length || !endpoint) {
@@ -615,7 +710,8 @@ define([
             copy = {
                 login: lede.data('ledeLogin'),
                 register: lede.data('ledeSignup'),
-                passwordReset: lede.data('ledeReset')
+                passwordReset: lede.data('ledeReset'),
+                phoneChange: lede.data('ledePhone')
             }[endpoint];
 
             if (copy) {

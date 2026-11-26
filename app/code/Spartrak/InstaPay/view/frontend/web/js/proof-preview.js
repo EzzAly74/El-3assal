@@ -42,7 +42,7 @@
  * ===========================================================================
  * HEIC IS WHY THERE IS AN UNDECODABLE STATE
  * ===========================================================================
- * ProofStorage accepts JPG and HEIC, and HEIC is what an iPhone produces by
+ * ProofStorage accepts JPG, PNG and HEIC, and HEIC is what an iPhone produces by
  * default — the single most likely way this feature is used. No desktop browser
  * decodes it. So the preview is attempted and, when the decode fails, the slot
  * says the file is attached and cannot be previewed, keeping the name and both

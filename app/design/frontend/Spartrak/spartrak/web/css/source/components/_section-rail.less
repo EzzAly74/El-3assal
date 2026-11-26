@@ -190,60 +190,10 @@
   display: none;
 }
 
-// --- Carousel prev/next in the header (Figma 595:15118) --------------------
-.spartrak-home-section__nav {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.spartrak-home-section__nav-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-bg-field);
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-
-  &::before {
-    content: "";
-    .spartrak-icon("chevron-right.svg"; 20px; var(--color-icon-default));
-  }
-
-  &:hover {
-    background-color: var(--color-border-default);
-  }
-
-  // A control that cannot move any further is disabled by the widget rather
-  // than hidden, so the row does not reflow as a shopper scrolls.
-  &[disabled] {
-    opacity: 0.4;
-    cursor: default;
-  }
-}
-
-// Direction-aware chevrons: "prev" always points against the reading
-// direction and "next" with it, in both locales, from one asset.
-.spartrak-home-section__nav-button--prev::before {
-  transform: scaleX(-1);
-}
-.spartrak-home-section__nav-button--next::before {
-  transform: none;
-}
-
-[dir="rtl"] {
-  .spartrak-home-section__nav-button--prev::before {
-    transform: none;
-  }
-  .spartrak-home-section__nav-button--next::before {
-    transform: scaleX(-1);
-  }
-}
+// --- Carousel prev/next (Figma 595:14823 / 1538:11246) ---------------------
+// The button and both placements (header, and over the rail) live in
+// _rail-arrows.less, shared with the category page bundle.
+@import "_rail-arrows.less";
 
 // ===========================================================================
 // FOCUS-RING HEADROOM INSIDE THE RAILS

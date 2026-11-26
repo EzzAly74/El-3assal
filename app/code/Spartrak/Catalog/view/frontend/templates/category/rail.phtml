@@ -17,12 +17,11 @@
  * browser does not provide — click-and-drag with a held mouse — and if the
  * widget never loads, nothing here breaks.
  *
- * NO ARROWS, NO DOTS, NO PROGRESS BAR, deliberately. Figma's Categories
- * Header (507:5235) carries the title and nothing else, and the list itself
- * (507:5241, 1392 wide inside a 1344 measure) is drawn deliberately running
- * off the inline-end edge — the bleed IS the scroll affordance. The homepage
- * rails draw a progress bar because Figma draws them one; this one does not,
- * so it does not get one.
+ * PREV/NEXT ARROWS, NO DOTS, NO PROGRESS BAR. The arrows are the homepage
+ * rails' own (section/rail-arrows.phtml, Figma 1538:11246), centred on the
+ * track, added at the client's request so every rail pages the same way. The
+ * widget hides them while the tiles all fit (`data-carousel-static`), so
+ * they appear only when there is something to scroll to.
  *
  * The widget is requested only when there is more than one tile: with a
  * single child there is nothing to scroll, so the page never downloads it.
@@ -69,6 +68,10 @@ $headingId = $block->getHeadingId();
         </h2>
     </div>
 
+    <div class="spartrak-rail-frame">
+    <?php if ($isCarousel) : ?>
+        <?= /* @noEscape */ $block->getRailArrowsHtml() ?>
+    <?php endif; ?>
     <ul class="spartrak-cat-rail__track" data-carousel-track>
         <?php foreach ($tiles as $tile) : ?>
             <li class="spartrak-cat-rail__item" data-carousel-slide>
@@ -89,4 +92,5 @@ $headingId = $block->getHeadingId();
             </li>
         <?php endforeach; ?>
     </ul>
+    </div>
 </section>

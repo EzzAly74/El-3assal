@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ONE PHONE COLUMN IN THE CUSTOMER GRID (reported: "phones duplications").
+
+  The grid drew two:
+    Phone          core's billing_telephone — whatever was typed into the
+                   customer's DEFAULT BILLING ADDRESS at checkout, in local
+                   format, and free to repeat across accounts (two customers
+                   ordering to the same office show the same number);
+    Phone Number   `phone_number`, the number the customer signs in with —
+                   E.164, verified by OTP, unique per account.
+
+  So the same customer could show two different numbers, and two customers
+  could show the same one. The sign-in number is the customer's identity on
+  this store and the one support searches by; the address telephone belongs
+  to the address and is still shown, edited and searchable there (the
+  Addresses tab of the customer, and the grid's keyword search, which still
+  indexes it). The billing column is therefore removed from the listing —
+  disabled rather than hidden, so a saved grid view cannot bring it back.
+-->
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <columns name="customer_columns">
+        <column name="billing_telephone">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="componentDisabled" xsi:type="boolean">true</item>
+                </item>
+            </argument>
+        </column>
+    </columns>
+</listing>

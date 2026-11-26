@@ -11,6 +11,7 @@ use Spartrak\Homepage\Block\Section\Banner as BannerSection;
 use Spartrak\Homepage\Block\Section\BrandCarousel as BrandCarouselSection;
 use Spartrak\Homepage\Block\Section\CascadeSearch as CascadeSearchSection;
 use Spartrak\Homepage\Block\Section\CategoryTiles as CategoryTilesSection;
+use Spartrak\Homepage\Block\Section\ManufacturerCarousel as ManufacturerCarouselSection;
 use Spartrak\Homepage\Block\Section\ProductCarousel as ProductCarouselSection;
 use Spartrak\Homepage\Block\Section\ProductPromoCarousel as ProductPromoCarouselSection;
 
@@ -77,6 +78,10 @@ class SectionRenderers
         ],
         SectionType::BRAND_CAROUSEL => [
             BrandCarouselSection::class,
+            'Spartrak_Homepage::section/brand-carousel.phtml',
+        ],
+        SectionType::MANUFACTURER_CAROUSEL => [
+            ManufacturerCarouselSection::class,
             'Spartrak_Homepage::section/brand-carousel.phtml',
         ],
         SectionType::CASCADE_SEARCH => [

@@ -49,6 +49,13 @@
                                 <resource id="Spartrak_PickupLocation::consignment"
                                           title="Record station driver and vehicle"
                                           translate="title" sortOrder="95"/>
+                                <!-- Its own resource: attaching a document is
+                                     open to every channel and every order, so
+                                     it should not be granted by the station
+                                     dispatcher's role, nor require it. -->
+                                <resource id="Spartrak_PickupLocation::method_document"
+                                          title="Attach delivery document"
+                                          translate="title" sortOrder="96"/>
                             </resource>
                         </resource>
                     </resource>

@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!--
+  The additional number as a column of the customer's address grid
+  (Customers > edit > Addresses), directly after core's Phone (sortOrder 93).
+
+  The grid's collection already selects every column of customer_address_entity
+  (Magento\Customer\Model\ResourceModel\Address\Grid\Collection, main_table.*),
+  so this is a column declaration only — no collection or data-provider change.
+
+  No inline editor, unlike core's Phone: edits go through the address form,
+  where Model\Validator\PhoneNumbers explains a rejected number in context.
+-->
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <columns name="customer_address_columns">
+        <column name="additional_phone" sortOrder="94">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Additional phone</label>
+            </settings>
+        </column>
+    </columns>
+</listing>

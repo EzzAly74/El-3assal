@@ -48,27 +48,33 @@
  *   - the sort DIRECTION toggle (Magento's sort-asc/sort-desc anchor). The
  *     design's sort control is a single dropdown with no direction control.
  *
- * THE THREE CHIPS, AND WHAT IS AND IS NOT REAL ABOUT THEM
+ * THE THREE CHIPS ARE REMOVED (2026-09-21)
  * ---------------------------------------------------------------------
- * Figma names them "الأكثر مبيعا" (best selling), "الأكثر بحثا" (most
- * searched) and "خصومات مميزه" (special discounts). None of the three is a
- * native Magento sort option.
+ * Figma draws three quick-sort chips at 569:13646 — "الأكثر مبيعا" (best
+ * selling), "الأكثر بحثا" (most searched) and "خصومات مميزه" (special
+ * discounts). NONE of the three is a native Magento sort option, and none had
+ * been registered on this storefront, so every one of them rendered in an
+ * inert `--pending` state: pixel-identical to a live chip, and silent on
+ * click. Three buttons on the category toolbar that did nothing.
  *
- * An earlier revision of this file rendered a chip ONLY when its sort key
- * already existed in getAvailableOrders(), which on this catalog meant the
- * row was empty and the design's most recognisable control was missing from
- * the page. All three now render, always, exactly as drawn — but a chip whose
- * sort key does not exist yet is emitted as a NON-INTERACTIVE <span>, not as
- * an <a> pointing at a product_list_order value the toolbar would ignore.
+ * The markup, the $quickSortMap that fed it and the loop that built it are
+ * all gone from this file. What remains untouched, so restoring is a paste
+ * rather than a rebuild:
+ *   - `.spartrak-chip`, `--active` and `--pending` in components/_plp.less
+ *   - the three gradient icons in web/images/icons/
+ *     (fire-simple.svg, trend-up.svg, lightning.svg)
+ *   - the three labels in i18n/ar_EG.csv
  *
- * That distinction is the whole point and must not be "tidied" into a link:
- *   - a link that silently does nothing is a broken control, and it is
- *     announced to a screen reader and to a crawler as a real destination;
- *   - a <span aria-disabled="true"> looks identical, is honest about being
- *     inert, is skipped by keyboard navigation and adds no crawlable URL.
+ * THE FULL PRE-REMOVAL FILE IS KEPT AT
+ *     _backups/toolbar.phtml.before-chip-removal.txt
+ * in the repository root — deliberately outside the theme, so it is never
+ * deployed into pub/static. Copy the `.spartrak-toolbar__quick` block, the
+ * $quickSortMap and the $quickSorts loop back out of it to restore.
  *
- * The moment a sort key is registered — see below — its chip becomes a real
- * link on the next request with no change to this file.
+ * WHEN THEY COME BACK, keep the wired/unwired distinction that file records:
+ * a chip whose sort key does not exist must be an inert <span>, never an <a>.
+ * A link that silently does nothing is a broken control, and it is announced
+ * to a screen reader and to a crawler as a real destination.
  *
  * MAKING THEM REAL. All three are computable from data Magento already keeps:
  *   bestsellers    sales_bestsellers_aggregated_* (Magento_Sales' own
@@ -91,24 +97,6 @@ $collectionSize = (int) $block->getCollection()->getSize();
 // Real search term, used for the results heading. Present only on
 // catalogsearch pages; a category page has no `q`.
 $searchTerm = trim((string) $block->getRequest()->getParam('q', ''));
-
-/**
- * Quick-sort chips (Figma 569:13646). The map is the DESIGN's intent; the
- * filter below is what keeps it honest. Order matters: the first entry is
- * the inline-start-most chip, which under RTL is the rightmost — matching
- * Figma, where "الأكثر مبيعا" sits furthest right.
- *
- * `icon` values are the exact gradient SVGs Figma exports for these three
- * chips; all three were byte-compared against the copies already in this
- * theme's web/images/icons/ and match, so no new asset was added:
- *   fire-simple.svg == 569:13663 (1277 B)   trend-up.svg == 569:13656 (1720 B)
- *   lightning.svg   == 569:13650 (1503 B)
- */
-$quickSortMap = [
-    'bestsellers' => ['label' => __('Best selling'), 'icon' => 'fire-simple.svg'],
-    'most_viewed' => ['label' => __('Most searched'), 'icon' => 'trend-up.svg'],
-    'special_price' => ['label' => __('Special offers'), 'icon' => 'lightning.svg'],
-];
 
 $availableOrders = (array) $block->getAvailableOrders();
 $currentOrder = (string) $block->getCurrentOrder();
@@ -139,16 +127,6 @@ $sortUrl = static function ($orderKey, $direction) use ($block) {
     ]);
 };
 
-/*
- * Every chip in the design is rendered. `wired` records whether the toolbar
- * actually knows the sort key behind it, and that single flag is what decides
- * <a> vs inert <span> below — see the header for why the distinction matters.
- */
-$quickSorts = [];
-foreach ($quickSortMap as $orderKey => $chip) {
-    $chip['wired'] = array_key_exists($orderKey, $availableOrders);
-    $quickSorts[$orderKey] = $chip;
-}
 
 /*
  * NOTHING IS CONFIGURED ON THE PAGER FROM HERE ANY MORE.
@@ -196,50 +174,9 @@ foreach ($quickSortMap as $orderKey => $chip) {
             </span>
         </p>
 
-        <?php /* Row 2 — quick-sort chips + the sort control (Figma 569:13640). */ ?>
+        <?php /* Row 2 — the sort control (Figma 569:13640). The quick-sort
+                 chips this row also carried were removed; see the header. */ ?>
         <div class="spartrak-toolbar__controls">
-            <div class="spartrak-toolbar__quick">
-                <?php foreach ($quickSorts as $orderKey => $chip) : ?>
-                    <?php
-                    $isActive = $chip['wired'] && $currentOrder === $orderKey;
-                    // One shared inner body, so a wired and an unwired chip
-                    // are pixel-identical and can never drift apart.
-                    $chipIcon = $block->escapeUrl($block->getViewFileUrl('images/icons/' . $chip['icon']));
-                    $chipClass = 'spartrak-chip'
-                        . ($isActive ? ' spartrak-chip--active' : '')
-                        . ($chip['wired'] ? '' : ' spartrak-chip--pending');
-                    ?>
-                    <?php if ($chip['wired']) : ?>
-                        <a class="<?= $block->escapeHtmlAttr($chipClass) ?>"
-                           href="<?= $block->escapeUrl($sortUrl($orderKey, 'desc')) ?>"
-                           <?= $isActive ? 'aria-current="true"' : '' ?>>
-                    <?php else : ?>
-                        <?php /*
-                          NOT a link and NOT a disabled <button>. There is no
-                          destination to point at yet, so an <a> would be a
-                          broken control announced as a real one; and a
-                          <button disabled> would still be a form control the
-                          design does not draw, greyed by the UA. A span with
-                          aria-disabled is inert, keyboard-skipped, crawler-
-                          invisible and visually identical to the real thing.
-                        */ ?>
-                        <span class="<?= $block->escapeHtmlAttr($chipClass) ?>" aria-disabled="true">
-                    <?php endif; ?>
-                            <img class="spartrak-chip__icon"
-                                 src="<?= /* @noEscape */ $chipIcon ?>"
-                                 alt=""
-                                 width="16"
-                                 height="16"
-                                 loading="lazy"
-                                 decoding="async" />
-                            <span class="spartrak-chip__label"><?= $block->escapeHtml($chip['label']) ?></span>
-                    <?php if ($chip['wired']) : ?>
-                        </a>
-                    <?php else : ?>
-                        </span>
-                    <?php endif; ?>
-                <?php endforeach; ?>
-            </div>
 
             <?php if (count($availableOrders) > 1) : ?>
                 <?php /*

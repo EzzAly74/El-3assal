@@ -17,6 +17,7 @@ use Spartrak\PickupLocation\Api\ConsignmentRepositoryInterface;
 use Spartrak\PickupLocation\Api\Data\ConsignmentInterface;
 use Spartrak\PickupLocation\Model\ConsignmentPolicy;
 use Spartrak\PickupLocation\Model\ConsignmentRequirements;
+use Spartrak\PickupLocation\Model\CustomDepot;
 use Spartrak\PickupLocation\Model\DeliveryStatus;
 use Spartrak\PickupLocation\Model\LocationCatalog;
 use Spartrak\PickupLocation\Model\PaymentApproval;
@@ -47,6 +48,7 @@ class Consignment extends AbstractOrder
         private readonly LocationCatalog $locations,
         private readonly PaymentApproval $paymentApproval,
         private readonly ConsignmentPolicy $policy,
+        private readonly CustomDepot $customDepot,
         array $data = []
     ) {
         parent::__construct($context, $registry, $adminHelper, $data);
@@ -103,7 +105,68 @@ class Consignment extends AbstractOrder
          * station resolves it, and the panel then obeys the policy like
          * any other.
          */
-        return $this->policy->requiresConsignment($order) || !$this->hasDestination();
+        return $this->policy->requiresConsignment($order)
+            || !$this->hasDestination()
+            // A depot the CUSTOMER typed at checkout (Model\CustomDepot): no
+            // network record says whether a driver goes there, so the panel
+            // stays open for the dispatcher to record the station — and a
+            // driver, if one goes — with every field optional.
+            || $this->isCustomDepot();
+    }
+
+    /**
+     * Was this order's depot typed by the customer at checkout ("اضف موقف")
+     * rather than chosen from the depot list?
+     */
+    public function isCustomDepot(): bool
+    {
+        $order = $this->getOrder();
+
+        return $order !== null && $this->customDepot->isCustom($order->getShippingAddress());
+    }
+
+    /**
+     * Must the driver, phone, plate, origin and photo be filled before this
+     * order can go out? Only when the depot's network carries with a named
+     * driver — the same Model\ConsignmentPolicy answer the dispatch gate
+     * uses. A customer-added depot has no network record, so the answer is
+     * no: the fields are offered and optional.
+     */
+    public function requiresDriver(): bool
+    {
+        return $this->policy->requiresConsignment($this->getOrder());
+    }
+
+    /**
+     * May "To station" be TYPED rather than chosen from the depot list?
+     *
+     * For a customer-added depot — the station is by definition not in the
+     * list — and for an order whose station never reached it at all. Every
+     * other order keeps the list-only rule (see Save::applyDestination()).
+     */
+    public function allowsFreeTextDestination(): bool
+    {
+        return $this->isCustomDepot() || !$this->hasDestination();
+    }
+
+    /**
+     * A typed destination already recorded here (one with no depot id), to
+     * prefill the free-text fields.
+     *
+     * @return array{name: string, address: string}
+     */
+    public function getFreeTextDestination(): array
+    {
+        $consignment = $this->getConsignment();
+
+        if ($consignment === null || !$consignment->hasDestination() || $consignment->getDestinationId() !== null) {
+            return ['name' => '', 'address' => ''];
+        }
+
+        return [
+            'name' => (string) $consignment->getDestinationName(),
+            'address' => (string) $consignment->getDestinationAddress(),
+        ];
     }
 
     /**
@@ -136,7 +199,10 @@ class Consignment extends AbstractOrder
      */
     public function isReady(): bool
     {
-        return $this->isPaymentApproved() && $this->requirements->isSatisfied($this->getConsignment());
+        // With no driver required, nothing on this panel stands between a
+        // paid order and dispatch — the gate agrees (ConsignmentPolicy).
+        return $this->isPaymentApproved()
+            && (!$this->requiresDriver() || $this->requirements->isSatisfied($this->getConsignment()));
     }
 
     /**
@@ -144,7 +210,7 @@ class Consignment extends AbstractOrder
      */
     public function getMissingFields(): array
     {
-        return $this->requirements->getMissing($this->getConsignment());
+        return $this->requiresDriver() ? $this->requirements->getMissing($this->getConsignment()) : [];
     }
 
     /**

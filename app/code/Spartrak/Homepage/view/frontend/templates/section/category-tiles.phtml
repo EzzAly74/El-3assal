@@ -240,16 +240,10 @@ $hasTitle = $block->getTitle() !== '';
             </ul>
 
             <?php if (count($tiles) > 1) : ?>
-                <div class="spartrak-home-tiles__nav">
-                    <button type="button"
-                            class="spartrak-home-tiles__nav-button spartrak-home-tiles__nav-button--prev"
-                            data-carousel-prev
-                            aria-label="<?= $block->escapeHtmlAttr(__('Previous')) ?>"></button>
-                    <button type="button"
-                            class="spartrak-home-tiles__nav-button spartrak-home-tiles__nav-button--next"
-                            data-carousel-next
-                            aria-label="<?= $block->escapeHtmlAttr(__('Next')) ?>"></button>
-                </div>
+                <?php /* Figma 1538:11206 — the shared arrows over the rail,
+                         centred on it; .spartrak-home-tiles__rail-wrap is
+                         already the positioned box around exactly the rail. */ ?>
+                <?= /* @noEscape */ $block->getRailArrowsHtml() ?>
             <?php endif; ?>
         </div>
 

@@ -42,18 +42,17 @@
  * script — and it is why the accompanying widget is about fifteen lines.
  *
  * ===========================================================================
- * FIELD ORDER: FIGMA'S, WITH ONE DELIBERATE CORRECTION
+ * FIELD ORDER AND LABELS: THE BUSINESS'S, AHEAD OF FIGMA
  * ===========================================================================
- * Figma orders the four dropdowns النوع, الماركة, الموديل, المحرك — Type,
- * Brand, Model, Assembly. But the cascade is a real dependency chain: level_2
- * (Assembly / المحرك) is what populates level_3 (Model / الموديل). Rendering
- * Model above the Assembly that fills it would show a dropdown above the
- * control it depends on.
+ * The merchant's spec (2026-11-24, replacing 2026-11-02) sets one order and
+ * one wording for this dialog and the homepage card alike: Brand, Model, Part
+ * Type, Part Subassembly, Part Name — no field required.
  *
- * So the order here is Type, Brand, Assembly, Model — Figma's, with the last
- * two swapped to follow the data. Every label and placeholder is the
- * translation that already exists for these exact fields, and they match
- * Figma's strings word for word.
+ * Figma 573:22900 has NOT been updated for it: it still draws four fields
+ * under the old labels. The fifth (Model) is therefore not drawn here yet; it
+ * is the same Dropdown component (573:22927) repeated with the same 16px gap,
+ * which is how the frame builds the other four. Re-check against Figma once
+ * the designer adds it.
  *
  * @var \Spartrak\Catalog\Block\Category\QuickSearch $block
  */
@@ -64,10 +63,12 @@ if (!$block->hasContent()) {
 
 $brands = $block->getBrands();
 $topCategories = $block->getTopCategories();
+$hasModelField = $block->hasModelField();
 
 $config = [
     'spartrakCascadeSearch' => [
         'optionsUrl' => $block->getOptionsUrl(),
+        'modelOptionsUrl' => $hasModelField ? $block->getModelOptionsUrl() : '',
         'brandUrls' => json_decode($block->getBrandUrlMap(), true) ?: new stdClass(),
     ],
 ];
@@ -125,43 +126,25 @@ $titleId = $dialogId . '-title';
         </div>
 
         <?php /*
-          THE RED ASTERISK IS A MARKER, NOT A VALIDATOR.
+          NO REQUIRED MARKERS. Figma 659:27383 draws a red asterisk on every
+          label, but no field is required — any one of the five is a valid
+          search — so a "required" marker would misstate how the form works.
 
-          Figma 659:27383 draws one on every label. It is `aria-hidden` and
-          no field carries `required`, deliberately: the cascade still submits
-          on a partial selection, so telling assistive technology the field is
-          required would be a straight lie about how the form behaves. If the
-          finder is ever made to enforce all four levels, add `required` to
-          the selects and drop the aria-hidden in the same change - not
-          before.
+          BRAND IS ALWAYS OPEN and Model opens once Brand is chosen; Part Type
+          is always open and the category levels after it are a chain (each
+          disabled until the one before it is chosen and has children), all
+          narrowed to the chosen brand and model. This markup ships that
+          initial state — Brand and Part Type enabled.
+
+          ALL FIVE ARE ALWAYS DRAWN, as Figma draws them. Disabled, never
+          hidden: revealing a field would grow the dialog and push the ones
+          after it down under the shopper's pointer.
         */ ?>
         <div class="spartrak-quick-search__fields">
-            <?php if ($topCategories) : ?>
-                <div class="spartrak-quick-search__field">
-                    <label class="spartrak-quick-search__label" for="spartrak-qs-level-1">
-                        <?= $block->escapeHtml(__('Type')) ?>
-                        <span class="spartrak-quick-search__req" aria-hidden="true">*</span>
-                    </label>
-                    <select class="spartrak-quick-search__select"
-                            id="spartrak-qs-level-1"
-                            name="level_1"
-                            data-finder-level="1">
-                        <option value=""><?= $block->escapeHtml(__('Choose the type')) ?></option>
-                        <?php foreach ($topCategories as $category) : ?>
-                            <option value="<?= (int) $category['value'] ?>"
-                                    data-url="<?= $block->escapeUrl($category['url']) ?>">
-                                <?= $block->escapeHtml($category['label']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-            <?php endif; ?>
-
             <?php if ($brands) : ?>
                 <div class="spartrak-quick-search__field">
                     <label class="spartrak-quick-search__label" for="spartrak-qs-brand">
                         <?= $block->escapeHtml(__('Brand')) ?>
-                        <span class="spartrak-quick-search__req" aria-hidden="true">*</span>
                     </label>
                     <select class="spartrak-quick-search__select"
                             id="spartrak-qs-brand"
@@ -177,45 +160,67 @@ $titleId = $dialogId . '-title';
                 </div>
             <?php endif; ?>
 
-            <?php if ($topCategories) : ?>
-                <?php /*
-                  Levels 2 and 3 start empty, disabled and hidden. The widget
-                  fills and reveals each one only when the level above it is
-                  chosen AND actually has children, so a shopper is never
-                  handed an empty dropdown to click into.
+            <?php if ($hasModelField) : ?>
+                <div class="spartrak-quick-search__field">
+                    <label class="spartrak-quick-search__label" for="spartrak-qs-model">
+                        <?= $block->escapeHtml(__('Model')) ?>
+                    </label>
+                    <select class="spartrak-quick-search__select"
+                            id="spartrak-qs-model"
+                            name="model"
+                            data-finder-model
+                            disabled>
+                        <option value=""><?= $block->escapeHtml(__('Choose the model')) ?></option>
+                    </select>
+                </div>
+            <?php endif; ?>
 
-                  That is why the dialog is 2 fields tall on open and grows —
-                  Figma draws all four filled because it is showing the end
-                  state, not the first frame.
-                */ ?>
-                <div class="spartrak-quick-search__field" data-finder-field="2" hidden>
+            <?php if ($topCategories) : ?>
+                <div class="spartrak-quick-search__field">
+                    <label class="spartrak-quick-search__label" for="spartrak-qs-level-1">
+                        <?= $block->escapeHtml(__('Part Type')) ?>
+                    </label>
+                    <select class="spartrak-quick-search__select"
+                            id="spartrak-qs-level-1"
+                            name="level_1"
+                            data-finder-level="1">
+                        <option value=""><?= $block->escapeHtml(__('Choose the part type')) ?></option>
+                        <?php foreach ($topCategories as $category) : ?>
+                            <option value="<?= (int) $category['value'] ?>"
+                                    data-url="<?= $block->escapeUrl($category['url']) ?>">
+                                <?= $block->escapeHtml($category['label']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="spartrak-quick-search__field">
                     <label class="spartrak-quick-search__label" for="spartrak-qs-level-2">
-                        <?= $block->escapeHtml(__('Assembly')) ?>
-                        <span class="spartrak-quick-search__req" aria-hidden="true">*</span>
+                        <?= $block->escapeHtml(__('Part Subassembly')) ?>
                     </label>
                     <select class="spartrak-quick-search__select"
                             id="spartrak-qs-level-2"
                             name="level_2"
                             data-finder-level="2"
                             disabled>
-                        <option value=""><?= $block->escapeHtml(__('Choose the assembly')) ?></option>
+                        <option value=""><?= $block->escapeHtml(__('Choose the part subassembly')) ?></option>
                     </select>
                 </div>
 
-                <div class="spartrak-quick-search__field" data-finder-field="3" hidden>
+                <div class="spartrak-quick-search__field">
                     <label class="spartrak-quick-search__label" for="spartrak-qs-level-3">
-                        <?= $block->escapeHtml(__('Model')) ?>
-                        <span class="spartrak-quick-search__req" aria-hidden="true">*</span>
+                        <?= $block->escapeHtml(__('Part Name')) ?>
                     </label>
                     <select class="spartrak-quick-search__select"
                             id="spartrak-qs-level-3"
                             name="level_3"
                             data-finder-level="3"
                             disabled>
-                        <option value=""><?= $block->escapeHtml(__('Choose the right model')) ?></option>
+                        <option value=""><?= $block->escapeHtml(__('Choose the part name')) ?></option>
                     </select>
                 </div>
             <?php endif; ?>
+
         </div>
 
         <?php /* Figma 573:22960 / 719:25825 — full-width, square, action/primary. */ ?>

@@ -164,6 +164,89 @@
     </ol>
     <!-- /ko -->
 
+    <!--
+      Figma 1540:12499 — the depot the shopper added themselves. Its own
+      row, below the listed ones and outside the search (the search filters
+      the store's list; this is not part of it). Same radio group as the rows
+      above: `checkedValue` is the reserved custom id, so choosing between it
+      and a listed depot is one native radio choice.
+    -->
+    <!-- ko if: isDepot() && customDepot() -->
+    <div class="spartrak-pickup__custom">
+        <label class="spartrak-pickup-card spartrak-pickup-card--depot spartrak-pickup-card--custom"
+               css="{ 'spartrak-pickup-card--selected': selectedLocationId() === customDepotId }">
+            <input type="radio" class="spartrak-pickup-card__input" name="spartrak_pickup_location"
+                id="spartrak-pickup-custom" ko-checked="selectedLocationId" checkedValue="customDepotId" />
+
+            <span class="spartrak-pickup-card__icon" aria-hidden="true"></span>
+
+            <span class="spartrak-pickup-card__body">
+                <span class="spartrak-pickup-card__name" text="customDepot().name"></span>
+                <span class="spartrak-pickup-card__address">
+                    <span text="customDepot().region"></span>
+                    <span aria-hidden="true"> — </span>
+                    <span text="customDepot().details"></span>
+                </span>
+            </span>
+
+            <span class="spartrak-pickup-card__chip spartrak-pickup-card__chip--custom" translate="'Custom depot'"></span>
+        </label>
+
+        <!-- A sibling of the label, not inside it: a second control inside
+             a <label> would compete with the radio for the label's click
+             and its accessible name. Placed over the row's inline end. -->
+        <button type="button" class="spartrak-pickup-card__remove"
+                click="removeCustomDepot"
+                attr="{ 'aria-label': $t('Remove this depot') }"></button>
+    </div>
+    <!-- /ko -->
+
+    <!-- Figma 1538:11272 — "اضف موقف", until a depot has been added. -->
+    <!-- ko if: isDepot() && !customDepot() -->
+    <button type="button" class="spartrak-pickup__add" click="openCustomDepot">
+        <span class="spartrak-pickup__add-icon" aria-hidden="true"></span>
+        <span translate="'Add a depot'"></span>
+    </button>
+    <!-- /ko -->
+
+    <!--
+      Figma 1538:11811 — the modal's form. Hidden in place and lifted into
+      the shared checkout modal by initCustomDepotModal(); the buttons are
+      the modal's own footer.
+    -->
+    <div class="spartrak-custom-depot" data-bind="afterRender: initCustomDepotModal">
+        <div class="spartrak-custom-depot__field">
+            <label class="spartrak-custom-depot__label" for="spartrak-custom-depot-name">
+                <span translate="'Depot name'"></span>
+                <span class="spartrak-custom-depot__required" aria-hidden="true">*</span>
+            </label>
+            <input type="text" id="spartrak-custom-depot-name" class="spartrak-custom-depot__input"
+                maxlength="100" required autocomplete="off"
+                attr="{ placeholder: $t('Please enter the depot name') }" textInput="draftName" />
+        </div>
+
+        <div class="spartrak-custom-depot__field">
+            <label class="spartrak-custom-depot__label" for="spartrak-custom-depot-region">
+                <span translate="'Governorate'"></span>
+                <span class="spartrak-custom-depot__required" aria-hidden="true">*</span>
+            </label>
+            <select id="spartrak-custom-depot-region" class="spartrak-custom-depot__input spartrak-custom-depot__select"
+                required
+                data-bind="options: regions, optionsText: 'name', optionsValue: 'id',
+                           optionsCaption: $t('Choose the governorate'), value: draftRegionId"></select>
+        </div>
+
+        <div class="spartrak-custom-depot__field">
+            <label class="spartrak-custom-depot__label" for="spartrak-custom-depot-details">
+                <span translate="'Depot details'"></span>
+                <span class="spartrak-custom-depot__required" aria-hidden="true">*</span>
+            </label>
+            <textarea id="spartrak-custom-depot-details" class="spartrak-custom-depot__input spartrak-custom-depot__textarea"
+                maxlength="500" required
+                attr="{ placeholder: $t('Please write the address in detail') }" textInput="draftDetails"></textarea>
+        </div>
+    </div>
+
     <!-- ko ifnot: hasResults() -->
     <p class="spartrak-pickup__empty">
         <!-- ko if: isDepot() && isEmptySearch() -->

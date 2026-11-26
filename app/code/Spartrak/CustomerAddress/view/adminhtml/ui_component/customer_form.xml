@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!--
+  ===========================================================================
+  THE ADDITIONAL NUMBER ON THE CUSTOMER PAGE'S DEFAULT ADDRESSES
+  ===========================================================================
+  Reported: Customers > edit > Addresses showed "T: 01149576594" and nothing
+  else, although the address carries additional_phone.
+
+  Those two panels do NOT go through the configurable address template
+  (customer/address_templates, see etc/config.xml). They are a hardcoded
+  Knockout template, Magento_Customer/default-address, that prints a fixed list
+  of fields — so no configuration could ever add a line to them.
+
+  This merge changes only the `template` of the two components, pointing them at
+  this module's copy, which is core's file with the one T2 line added. Merged
+  by name onto core's own customer_form.xml; nothing else is redeclared.
+-->
+<form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <fieldset name="address">
+        <container name="customer_default_billing_address_wrapper">
+            <component name="customer_default_billing_address_content"
+                       template="Spartrak_CustomerAddress/default-address"/>
+        </container>
+        <container name="customer_default_shipping_address_wrapper">
+            <component name="customer_default_shipping_address_content"
+                       template="Spartrak_CustomerAddress/default-address"/>
+        </container>
+    </fieldset>
+</form>

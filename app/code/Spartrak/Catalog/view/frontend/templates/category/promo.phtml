@@ -48,12 +48,28 @@ if (!$block->canShow()) {
     return;
 }
 
-$desktopUrl = $block->getDesktopImageUrl();
-$mobileUrl = $block->getMobileImageUrl();
-$primaryUrl = $desktopUrl !== '' ? $desktopUrl : $mobileUrl;
-$hasDistinctMobile = $desktopUrl !== '' && $mobileUrl !== '' && $mobileUrl !== $desktopUrl;
+/*
+ * WebP renditions with a srcset — the same ViewModel\CategoryImage::picture()
+ * the hero uses. An SVG or remote file comes back as the original URL with an
+ * empty srcset.
+ */
+$picture = $block->getPicture();
 
-$dimensions = $block->getDesktopDimensions();
+if ($picture === null) {
+    return;
+}
+
+$img = $picture['img'];
+$mobile = $picture['mobile'];
+
+/*
+ * The reserved box: the rendition's own size when there is one (same aspect
+ * ratio as the source, and the Resizer already read it), otherwise the
+ * original file's header, as before.
+ */
+$dimensions = $img['width'] !== null
+    ? [$img['width'], $img['height']]
+    : $block->getDesktopDimensions();
 
 /*
  * The ALIAS ('quick_search', the layout's `as` attribute), not the block name.
@@ -102,12 +118,30 @@ $dialogHtml = trim((string) $block->getChildHtml('quick_search'));
             */ ?>
             aria-label="<?= $block->escapeHtmlAttr(__('Quick search')) ?>">
         <picture class="spartrak-cat-promo__picture">
-            <?php if ($hasDistinctMobile) : ?>
-                <source media="<?= $block->escapeHtmlAttr($block->getMobileMedia()) ?>"
-                        srcset="<?= $block->escapeUrl($mobileUrl) ?>">
+            <?php if ($mobile !== null) : ?>
+                <?php if ($mobile['srcset'] !== '') : ?>
+                    <?php /*
+                      Its own width/height: the phone upload has its own
+                      ratio, and without these the box would be reserved at
+                      the DESKTOP ratio and shift when the phone file lands.
+                    */ ?>
+                    <source media="<?= $block->escapeHtmlAttr($block->getMobileMedia()) ?>"
+                            srcset="<?= $block->escapeHtmlAttr($mobile['srcset']) ?>"
+                            sizes="100vw"
+                            width="<?= (int) $mobile['width'] ?>"
+                            height="<?= (int) $mobile['height'] ?>">
+                <?php else : ?>
+                    <source media="<?= $block->escapeHtmlAttr($block->getMobileMedia()) ?>"
+                            srcset="<?= $block->escapeUrl($mobile['url']) ?>">
+                <?php endif; ?>
             <?php endif; ?>
+            <?php /* sizes="100vw": full bleed, like the hero. */ ?>
             <img class="spartrak-cat-promo__image"
-                 src="<?= $block->escapeUrl($primaryUrl) ?>"
+                 src="<?= $block->escapeUrl($img['url']) ?>"
+                 <?php if ($img['srcset'] !== '') : ?>
+                     srcset="<?= $block->escapeHtmlAttr($img['srcset']) ?>"
+                     sizes="100vw"
+                 <?php endif; ?>
                  alt="<?= $block->escapeHtmlAttr($block->getAlt()) ?>"
                  <?php if ($dimensions !== null) : ?>
                      width="<?= (int) $dimensions[0] ?>"

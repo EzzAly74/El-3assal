@@ -1,0 +1,130 @@
+<?xml version="1.0"?>
+<!--
+  One brand's model list. The models field is Magento's own searchable
+  multi-select (ui-select): the model attribute has thousands of options, so a
+  plain <select multiple> would be unusable, and this needs no custom JS.
+-->
+<form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <argument name="data" xsi:type="array">
+        <item name="js_config" xsi:type="array">
+            <item name="provider" xsi:type="string">spartrak_catalog_brandmodel_form.spartrak_catalog_brandmodel_form_data_source</item>
+        </item>
+        <item name="label" xsi:type="string" translate="true">Brand models</item>
+        <item name="template" xsi:type="string">templates/form/collapsible</item>
+    </argument>
+
+    <settings>
+        <buttons>
+            <button name="back" class="Magento\Backend\Block\Widget\Button">
+                <label translate="true">Back</label>
+                <class>back</class>
+                <url path="*/*/"/>
+            </button>
+            <button name="save_and_continue" class="Magento\Backend\Block\Widget\Button">
+                <label translate="true">Save and Continue Edit</label>
+                <data_attribute>
+                    <item name="mage-init" xsi:type="array">
+                        <item name="buttonAdapter" xsi:type="array">
+                            <item name="actions" xsi:type="array">
+                                <item name="0" xsi:type="array">
+                                    <item name="targetName" xsi:type="string">spartrak_catalog_brandmodel_form.spartrak_catalog_brandmodel_form</item>
+                                    <item name="actionName" xsi:type="string">save</item>
+                                    <item name="params" xsi:type="array">
+                                        <item name="0" xsi:type="boolean">true</item>
+                                        <item name="1" xsi:type="array">
+                                            <item name="back" xsi:type="string">edit</item>
+                                        </item>
+                                    </item>
+                                </item>
+                            </item>
+                        </item>
+                    </item>
+                </data_attribute>
+            </button>
+            <button name="save" class="Magento\Backend\Block\Widget\Button">
+                <label translate="true">Save</label>
+                <class>primary</class>
+                <data_attribute>
+                    <item name="mage-init" xsi:type="array">
+                        <item name="buttonAdapter" xsi:type="array">
+                            <item name="actions" xsi:type="array">
+                                <item name="0" xsi:type="array">
+                                    <item name="targetName" xsi:type="string">spartrak_catalog_brandmodel_form.spartrak_catalog_brandmodel_form</item>
+                                    <item name="actionName" xsi:type="string">save</item>
+                                </item>
+                            </item>
+                        </item>
+                    </item>
+                </data_attribute>
+            </button>
+        </buttons>
+        <namespace>spartrak_catalog_brandmodel_form</namespace>
+        <dataScope>data</dataScope>
+        <deps>
+            <dep>spartrak_catalog_brandmodel_form.spartrak_catalog_brandmodel_form_data_source</dep>
+        </deps>
+    </settings>
+
+    <dataSource name="spartrak_catalog_brandmodel_form_data_source">
+        <argument name="data" xsi:type="array">
+            <item name="js_config" xsi:type="array">
+                <item name="component" xsi:type="string">Magento_Ui/js/form/provider</item>
+            </item>
+        </argument>
+        <settings>
+            <submitUrl path="spartrak_catalog/brandmodel/save"/>
+        </settings>
+        <aclResource>Spartrak_Catalog::brand_models</aclResource>
+        <dataProvider class="Spartrak\Catalog\Ui\BrandModel\FormDataProvider" name="spartrak_catalog_brandmodel_form_data_source">
+            <settings>
+                <requestFieldName>brand</requestFieldName>
+                <primaryFieldName>brand_option_id</primaryFieldName>
+            </settings>
+        </dataProvider>
+    </dataSource>
+
+    <fieldset name="general">
+        <settings>
+            <label translate="true">Models of this brand</label>
+        </settings>
+
+        <field name="brand_option_id" formElement="hidden">
+            <settings>
+                <dataType>number</dataType>
+            </settings>
+        </field>
+
+        <field name="brand_label" formElement="input" sortOrder="10">
+            <settings>
+                <label translate="true">Brand</label>
+                <disabled>true</disabled>
+                <dataType>text</dataType>
+            </settings>
+        </field>
+
+        <field name="model_option_ids" component="Magento_Ui/js/form/element/ui-select" formElement="multiselect" sortOrder="20">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="filterOptions" xsi:type="boolean">true</item>
+                    <item name="multiple" xsi:type="boolean">true</item>
+                    <item name="showCheckbox" xsi:type="boolean">true</item>
+                    <item name="disableLabel" xsi:type="boolean">true</item>
+                    <item name="chipsEnabled" xsi:type="boolean">true</item>
+                </item>
+            </argument>
+            <settings>
+                <elementTmpl>ui/grid/filters/elements/ui-select</elementTmpl>
+                <label translate="true">Models</label>
+                <dataType>text</dataType>
+                <notice translate="true">The part finder lists only these models for this brand. A linked model can only be saved on a product together with one of its linked brands. Leave empty and the finder lists every model this brand's products carry.</notice>
+            </settings>
+            <formElements>
+                <multiselect>
+                    <settings>
+                        <options class="Spartrak\Catalog\Ui\BrandModel\ModelOptions"/>
+                    </settings>
+                </multiselect>
+            </formElements>
+        </field>
+    </fieldset>
+</form>

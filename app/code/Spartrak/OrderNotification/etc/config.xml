@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <sales_email>
+            <spartrak_order_alert>
+                <!-- Off until an admin enters the address: an alert with no
+                     recipient is not a default worth shipping. -->
+                <enabled>0</enabled>
+                <identity>sales</identity>
+                <template>sales_email_spartrak_order_alert_template</template>
+            </spartrak_order_alert>
+        </sales_email>
+    </default>
+</config>

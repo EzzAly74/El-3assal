@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!-- Every minute: a pending alert reaches the team within about a minute of the order. -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
+    <group id="default">
+        <job name="spartrak_order_alert_send" instance="Spartrak\OrderNotification\Cron\SendOrderAlerts" method="execute">
+            <schedule>* * * * *</schedule>
+        </job>
+    </group>
+</config>

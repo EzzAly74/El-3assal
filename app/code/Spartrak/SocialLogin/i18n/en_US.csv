@@ -1,0 +1,8 @@
+"Google sign-in was cancelled.","Google sign-in was cancelled."
+"Your Google sign-in expired. Please try again.","Your Google sign-in expired. Please try again."
+"We could not sign you in with Google. Please try again.","We could not sign you in with Google. Please try again."
+"Your Google account has no verified email address, so it cannot be used to sign in here.","Your Google account has no verified email address, so it cannot be used to sign in here."
+"Google sign-in failed: %1","Google sign-in failed: %1"
+"Google sign-in failed: malformed ID token.","Google sign-in failed: malformed ID token."
+"Google sign-in failed: the ID token %1 check did not pass.","Google sign-in failed: the ID token %1 check did not pass."
+"The account is locked.","The account is locked."

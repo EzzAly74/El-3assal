@@ -266,12 +266,35 @@ define([], function () {
 
             Array.prototype.forEach.call(rows, function (row, i) {
                 var label = row.querySelector('[data-range-label]'),
+                    count = row.querySelector('[data-range-count]'),
                     from = bounds[i][0],
                     to = bounds[i][1],
                     chosen = from + '-' + to === cfg.applied;
 
                 if (label) {
                     label.textContent = labels[i];
+                }
+
+                /*
+                 * THE COUNT IS EMPTIED, NOT UPDATED.
+                 *
+                 * The pills are rendered server-side by
+                 * PriceHistogram::getRangeCounts() for the bounds the page was
+                 * loaded with. This function is rewriting the rows for bounds
+                 * the shopper is still typing, and there is no number on the
+                 * client for those — so the old one now belongs to a label
+                 * that no longer exists. "تحت 600" carrying the count for
+                 * "تحت 500" is a wrong answer stated confidently; blank is an
+                 * honest one.
+                 *
+                 * They come back on the next load, which is the point at which
+                 * the server can count the new bands. Deliberately not fetched
+                 * live: that would be a debounced request per keystroke and a
+                 * controller to serve it, for a number that is only actionable
+                 * once the shopper commits anyway.
+                 */
+                if (count) {
+                    count.textContent = '';
                 }
 
                 row.setAttribute('href', rangeHref(from, to, low, high));

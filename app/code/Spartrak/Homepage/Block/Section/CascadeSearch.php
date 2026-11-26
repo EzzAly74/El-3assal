@@ -50,12 +50,25 @@ class CascadeSearch extends AbstractSection
         return $this->cascadeOptions->hasOptions();
     }
 
+    public function hasModelField(): bool
+    {
+        return $this->cascadeOptions->hasModelField();
+    }
+
     /**
-     * The endpoint the widget calls for levels 3 and 4.
+     * The endpoint the widget calls for category levels 2 and 3.
      */
     public function getOptionsUrl(): string
     {
         return $this->getUrl('spartrak-homepage/ajax/cascadeOptions');
+    }
+
+    /**
+     * The endpoint the widget calls for the Model field's options.
+     */
+    public function getModelOptionsUrl(): string
+    {
+        return $this->getUrl('spartrak-homepage/ajax/modelOptions');
     }
 
     /**

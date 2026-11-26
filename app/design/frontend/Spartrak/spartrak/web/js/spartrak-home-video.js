@@ -151,14 +151,116 @@ define([
       };
     },
 
+    /**
+     * Play, then pause, then play again — the way a video control behaves
+     * everywhere else.
+     *
+     * ===========================================================================
+     * WHAT THIS REPLACED
+     * ===========================================================================
+     * It used to call _mount() unconditionally. The first press therefore
+     * started the video and EVERY LATER PRESS REBUILT THE PLAYER, so the
+     * control read as "play" for ever and pressing it during playback threw
+     * the shopper back to 00:00. Reported as "it should act as play in
+     * youtube, when playing it should be pause".
+     *
+     * Three states now, in the order they are reached:
+     *
+     *   no iframe yet   mount it, with autoplay. This is still the first and
+     *                   only moment anything is requested from a third party.
+     *   playing         post `pause` to the existing player.
+     *   paused          post `play` to the existing player.
+     *
+     * The frame's own `data-video-playing` attribute is the state, so the
+     * markup and the behaviour cannot disagree, and the CSS that reveals the
+     * player over the poster keys off the same attribute it always did.
+     *
+     * @private
+     */
     _onPlay: function (event) {
       event.preventDefault();
 
-      var frame = this._frameOf(event);
+      var frame = this._frameOf(event),
+        button = $(event.currentTarget),
+        iframe;
 
-      if (frame.length) {
-        this._mount(frame);
+      if (!frame.length) {
+        return;
       }
+
+      iframe = frame.find("iframe")[0];
+
+      if (!iframe) {
+        // FIRST PRESS. The player does not exist yet, so this is a mount
+        // with autoplay rather than a command — a command would have
+        // nothing to reach.
+        this._mount(frame);
+        this._setPlaying(frame, button, true);
+
+        return;
+      }
+
+      if (frame.attr("data-video-playing") !== undefined) {
+        // Only flip the button when the command was actually delivered.
+        // A player still booting drops it, and a button that says
+        // "paused" over a video that is playing is worse than a press
+        // that did nothing.
+        if (this._command(frame, iframe, "pause")) {
+          this._setPlaying(frame, button, false);
+        }
+
+        return;
+      }
+
+      if (this._command(frame, iframe, "play")) {
+        this._setPlaying(frame, button, true);
+      }
+    },
+
+    /**
+     * Post one command to a frame's player.
+     *
+     * The provider vocabulary lives in js/spartrak-video-source, which is
+     * also where the security boundary is — this file never composes a
+     * message or names an origin.
+     *
+     * @return {Boolean} whether the command was delivered
+     * @private
+     */
+    _command: function (frame, iframe, action) {
+      var source = this._sourceOf(frame);
+
+      return source ? videoSource.control(iframe, source, action) : false;
+    },
+
+    /**
+     * Record playback state in the one place both the CSS and the next
+     * click read it from, and keep the control's accessible name honest
+     * about what pressing it will do next.
+     *
+     * NO NEW GLYPH. Figma draws this control in its idle state only — there
+     * is no pause mark anywhere in 595:14821 — and CLAUDE.md section 3
+     * forbids inventing one. So the playing state is shown the way this very
+     * control group already shows an engaged toggle, which
+     * components/_homepage-sections.less states outright for the mute
+     * button: "an engaged toggle reads as filled rather than as a different
+     * glyph — one asset, two states".
+     *
+     * @private
+     */
+    _setPlaying: function (frame, button, playing) {
+      if (playing) {
+        frame.attr("data-video-playing", "");
+      } else {
+        frame.removeAttr("data-video-playing");
+      }
+
+      button
+        .attr("aria-pressed", playing ? "true" : "false")
+        .attr(
+          "aria-label",
+          playing ? $.mage.__("Pause video") : $.mage.__("Play video"),
+        );
     },
 
     /**
@@ -287,14 +389,29 @@ define([
     },
 
     /**
-     * Flip the button, and rebuild the player only if one already exists.
-     * Before playback the new state is simply read off the button when
-     * play is finally pressed, so nothing is loaded to change a setting.
+     * Mute and unmute, without restarting the video.
      *
-     * STILL `_onToggle` AND NOT `_onMute`: it is written against
-     * `aria-pressed` on whatever was clicked, not against the mute button,
-     * so it is the generic half of the pair. Mute is its only caller now
-     * that the captions control is gone.
+     * ===========================================================================
+     * WHAT THIS REPLACED
+     * ===========================================================================
+     * It used to flip `aria-pressed` and then call _mount() — a new iframe with
+     * a different `mute` parameter, which is a new player from 00:00. That is
+     * exactly the report: "when pressing it video restarted". This file's own
+     * header presented it as an unavoidable consequence of embedding a provider
+     * iframe; it is not. See videoSource.control() for why driving the existing
+     * player costs nothing at all.
+     *
+     * BEFORE PLAYBACK nothing is posted, because there is no player yet. The
+     * button simply records the choice and _stateOf() reads it back when play
+     * is finally pressed, so the video starts muted or unmuted as asked — which
+     * is the one part of the old behaviour that was already right.
+     *
+     * The button is only flipped once the command has been delivered, so a
+     * control that says "unmuted" always means a player that is.
+     *
+     * STILL `_onToggle` AND NOT `_onMute`: it is written against `aria-pressed`
+     * on whatever was clicked, so it stays the generic half of the pair. Mute
+     * is its only caller now that the captions control is gone.
      *
      * @private
      */
@@ -302,16 +419,22 @@ define([
       event.preventDefault();
 
       var button = $(event.currentTarget),
-        frame = this._frameOf(event);
+        frame = this._frameOf(event),
+        wasMuted = button.attr("aria-pressed") === "true",
+        iframe = frame.length ? frame.find("iframe")[0] : null;
 
-      button.attr(
-        "aria-pressed",
-        button.attr("aria-pressed") === "true" ? "false" : "true",
-      );
-
-      if (frame.length && frame.find("iframe").length) {
-        this._mount(frame);
+      if (
+        iframe &&
+        !this._command(frame, iframe, wasMuted ? "unmute" : "mute")
+      ) {
+        // The player is there but did not take the command — it is still
+        // booting. Leave the button alone rather than lie about the state.
+        return;
       }
+
+      button
+        .attr("aria-pressed", wasMuted ? "false" : "true")
+        .attr("aria-label", wasMuted ? $.mage.__("Mute") : $.mage.__("Unmute"));
     },
 
     /**

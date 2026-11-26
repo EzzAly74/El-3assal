@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!--
+  The default sheet: the values a merchant edits in bulk — names and
+  descriptions, prices and specials, status, weight, and the catalogue's own
+  spec attributes. An attribute missing from a given install is skipped, not
+  an error (ColumnSet::forExport()), so this default is safe anywhere.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <catalog>
+            <spartrak_excel>
+                <product_attributes>name,price,special_price,special_from_date,special_to_date,status,weight,brand,manufacturer,origin,oversize,cylinders,short_description,description,meta_title,meta_description</product_attributes>
+            </spartrak_excel>
+        </catalog>
+    </default>
+</config>

@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!--
+  Storefront route for the one customer-facing endpoint this module has: the
+  method document on the shopper's own order (Controller\Order\Document).
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:App/etc/routes.xsd">
+    <router id="standard">
+        <route id="spartrak_pickup" frontName="spartrak_pickup">
+            <module name="Spartrak_PickupLocation"/>
+        </route>
+    </router>
+</config>

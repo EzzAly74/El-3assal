@@ -129,5 +129,9 @@
 "Please enter a password with at most %1 characters.","يجب ألا تزيد كلمة المرور عن %1 حرف."
 "The password needs at least %1 characters. Create a new password and try again.","يجب أن تحتوي كلمة المرور على %1 حرف على الأقل. اختر كلمة مرور جديدة وحاول مرة أخرى."
 "The password can't begin or end with a space. Verify the password and try again.","لا يمكن أن تبدأ كلمة المرور أو تنتهي بمسافة. تأكد من كلمة المرور وحاول مرة أخرى."
-"Minimum of different classes of characters in password is %1. Classes of characters: Lower Case, Upper Case, Digits, Special Characters.","يجب أن تحتوي كلمة المرور على %1 من أنواع الحروف المختلفة. الأنواع هي: حروف صغيرة، حروف كبيرة، أرقام، رموز خاصة."
 
+"Add your phone number","أضف رقم موبايلك"
+"Add your phone number to complete your account details and continue to checkout.","أضف رقم موبايلك لإكمال بيانات حسابك والمتابعة لإتمام الطلب."
+"Your phone number is being saved. Please don't close this page.","جاري حفظ رقم موبايلك. من فضلك لا تغلق هذه الصفحة."
+"This customer signs in with their phone number and has no email address, so the phone number cannot be removed.","هذا العميل يسجل الدخول برقم هاتفه وليس لديه بريد إلكتروني، لذلك لا يمكن حذف رقم الهاتف."
+"Phone number %1 already belongs to another customer.","رقم الهاتف %1 مسجل بالفعل لعميل آخر."

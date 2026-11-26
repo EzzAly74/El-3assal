@@ -179,12 +179,22 @@ abstract class AbstractSection extends Template
     }
 
     /**
+     * The prev/next pair laid over the rail (section/rail-arrows.phtml), for
+     * a rail whose arrows are not in the header. Same fetchView() reasoning
+     * as getHeadHtml().
+     */
+    public function getRailArrowsHtml(): string
+    {
+        return $this->fetchView($this->getTemplateFile('Spartrak_Homepage::section/rail-arrows.phtml'));
+    }
+
+    /**
      * Whether the shared header carries this section's prev/next buttons.
      *
-     * Figma puts them there for every product rail (595:15118, 595:14588,
-     * 595:14823) and NOT for the tile section, which keeps its arrows over
-     * the artwork instead. Default false; the carousel block turns it on only
-     * when there is actually more than one item to move between.
+     * Figma keeps them there only for the product showcase (595:14823); every
+     * other rail has them over the track (getRailArrowsHtml()). Default false;
+     * the carousel block turns it on only when there is actually more than one
+     * item to move between.
      */
     public function showsCarouselNav(): bool
     {

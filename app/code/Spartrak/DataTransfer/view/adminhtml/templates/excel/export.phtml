@@ -1,0 +1,134 @@
+<?php
+/**
+ * System > Data Transfer > Excel Export.
+ *
+ * Two plain forms in the admin's own markup (no custom CSS or JavaScript), each
+ * shown only to a role allowed to use it. Both download the .xlsx straight
+ * away: unlike core's System > Data Transfer > Export, nothing is queued and
+ * no cron job is involved.
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/** @var \Spartrak\DataTransfer\ViewModel\ExcelExport $viewModel */
+$viewModel = $block->getData('view_model');
+$storeViews = $viewModel->getStoreViews();
+?>
+<div class="message message-notice">
+    <?= $escaper->escapeHtml(__(
+        'These Excel files download immediately and support Arabic fully (right-to-left sheets, Arabic headers '
+        . 'for an Arabic admin). To bring edited products back in, use Excel Product Import.'
+    )) ?>
+</div>
+
+<?php if ($viewModel->canExportProducts()) : ?>
+    <form class="form"
+          action="<?= $escaper->escapeUrl($block->getUrl('spartrak_datatransfer/excel/products')) ?>"
+          method="post">
+        <?= $block->getBlockHtml('formkey') ?>
+        <fieldset class="fieldset admin__fieldset">
+            <legend class="admin__legend legend">
+                <span><?= $escaper->escapeHtml(__('Products')) ?></span>
+            </legend>
+
+            <div class="admin__field field">
+                <label class="admin__field-label label" for="spartrak-excel-product-store">
+                    <span><?= $escaper->escapeHtml(__('Values from')) ?></span>
+                </label>
+                <div class="admin__field-control control">
+                    <select id="spartrak-excel-product-store" name="store_id" class="admin__control-select">
+                        <option value="0"><?= $escaper->escapeHtml(__('Default values (all store views)')) ?></option>
+                        <?php foreach ($storeViews as $storeId => $label) : ?>
+                            <option value="<?= (int) $storeId ?>"><?= $escaper->escapeHtml($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="admin__field-note">
+                        <?= $escaper->escapeHtml(__(
+                            'Choose a store view (for example the Arabic one) to export and edit that store\'s own '
+                            . 'texts. The default sheet also carries prices, status and stock.'
+                        )) ?>
+                    </p>
+                </div>
+            </div>
+
+            <div class="admin__field field">
+                <div class="admin__field-control control">
+                    <button type="submit" class="action-default primary">
+                        <span><?= $escaper->escapeHtml(__('Export products to Excel')) ?></span>
+                    </button>
+                </div>
+            </div>
+        </fieldset>
+    </form>
+<?php endif; ?>
+
+<?php if ($viewModel->canExportOrders()) : ?>
+    <form class="form"
+          action="<?= $escaper->escapeUrl($block->getUrl('spartrak_datatransfer/excel/orders')) ?>"
+          method="post">
+        <?= $block->getBlockHtml('formkey') ?>
+        <fieldset class="fieldset admin__fieldset">
+            <legend class="admin__legend legend">
+                <span><?= $escaper->escapeHtml(__('Orders')) ?></span>
+            </legend>
+
+            <div class="admin__field field">
+                <label class="admin__field-label label" for="spartrak-excel-order-from">
+                    <span><?= $escaper->escapeHtml(__('From date')) ?></span>
+                </label>
+                <div class="admin__field-control control">
+                    <input type="date" id="spartrak-excel-order-from" name="date_from" class="admin__control-text">
+                </div>
+            </div>
+
+            <div class="admin__field field">
+                <label class="admin__field-label label" for="spartrak-excel-order-to">
+                    <span><?= $escaper->escapeHtml(__('To date')) ?></span>
+                </label>
+                <div class="admin__field-control control">
+                    <input type="date" id="spartrak-excel-order-to" name="date_to" class="admin__control-text">
+                </div>
+            </div>
+
+            <div class="admin__field field">
+                <label class="admin__field-label label" for="spartrak-excel-order-status">
+                    <span><?= $escaper->escapeHtml(__('Status')) ?></span>
+                </label>
+                <div class="admin__field-control control">
+                    <select id="spartrak-excel-order-status" name="status[]" class="admin__control-multiselect" multiple size="6">
+                        <?php foreach ($viewModel->getOrderStatuses() as $code => $label) : ?>
+                            <option value="<?= $escaper->escapeHtmlAttr($code) ?>"><?= $escaper->escapeHtml($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="admin__field-note"><?= $escaper->escapeHtml(__('Leave unselected for every status.')) ?></p>
+                </div>
+            </div>
+
+            <div class="admin__field field">
+                <label class="admin__field-label label" for="spartrak-excel-order-store">
+                    <span><?= $escaper->escapeHtml(__('Store view')) ?></span>
+                </label>
+                <div class="admin__field-control control">
+                    <select id="spartrak-excel-order-store" name="store_id" class="admin__control-select">
+                        <option value="0"><?= $escaper->escapeHtml(__('All store views')) ?></option>
+                        <?php foreach ($storeViews as $storeId => $label) : ?>
+                            <option value="<?= (int) $storeId ?>"><?= $escaper->escapeHtml($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <div class="admin__field field">
+                <div class="admin__field-control control">
+                    <button type="submit" class="action-default primary">
+                        <span><?= $escaper->escapeHtml(__('Export orders to Excel')) ?></span>
+                    </button>
+                    <p class="admin__field-note"><?= $escaper->escapeHtml(__(
+                        'One row per ordered item, with the order, customer, delivery or pickup, payment and product details.'
+                    )) ?></p>
+                </div>
+            </div>
+        </fieldset>
+    </form>
+<?php endif; ?>

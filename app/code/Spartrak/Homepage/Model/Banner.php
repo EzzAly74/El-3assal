@@ -35,17 +35,20 @@ class Banner extends AbstractModel implements IdentityInterface
     }
 
     /**
-     * Invalidates on BOTH its own tag and its section's.
+     * Invalidates on its own tag, the bare banner tag, and its section's.
      *
      * The homepage renders banners through their section, so a page that
      * showed this banner was tagged with the section — editing one banner has
      * to drop that page too, not just anything tagged with this banner id.
+     * The bare tag is the one a model save cleans from the application cache
+     * (see Section::getIdentities), and Block\Sections carries it, so a new
+     * banner shows up without a cache:flush.
      *
      * @return string[]
      */
     public function getIdentities(): array
     {
-        $identities = [self::CACHE_TAG . '_' . $this->getId()];
+        $identities = [self::CACHE_TAG, self::CACHE_TAG . '_' . $this->getId()];
 
         if ($this->getSectionId() !== null) {
             $identities[] = Section::CACHE_TAG . '_' . $this->getSectionId();

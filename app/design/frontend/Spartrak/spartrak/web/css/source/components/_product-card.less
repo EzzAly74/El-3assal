@@ -402,15 +402,15 @@
   text-overflow: ellipsis;
 }
 
-.spartrak-card__name:hover {
-  color: var(--color-action-primary);
-}
-
 // Porto's global `a:visited` repaints links a different navy at (0,1,1),
 // which outranks a bare class. Pinned with the component's own token — the
 // same finding as the mega-nav and homepage passes.
 .spartrak-card__name:visited {
   color: var(--color-text-primary);
+}
+
+.spartrak-card__name:hover {
+  color: var(--color-action-primary);
 }
 
 // ---------------------------------------------------------------------------

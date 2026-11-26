@@ -133,6 +133,21 @@ class Promo extends CategoryView
         return $this->getImageResolver()->dimensions($this->getCurrentCategory(), PromoAttributes::ATTR_IMAGE);
     }
 
+    /**
+     * The band's <picture>, as WebP renditions with a srcset — see
+     * ViewModel\CategoryImage::picture(). Null when no artwork is set.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getPicture(): ?array
+    {
+        return $this->getImageResolver()->picture(
+            $this->getCurrentCategory(),
+            PromoAttributes::ATTR_IMAGE,
+            PromoAttributes::ATTR_IMAGE_MOBILE
+        );
+    }
+
     public function canShow(): bool
     {
         return $this->getDesktopImageUrl() !== '' || $this->getMobileImageUrl() !== '';

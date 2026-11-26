@@ -27,5 +27,9 @@
     <extension_attributes for="Magento\Checkout\Api\Data\ShippingInformationInterface">
         <attribute code="spartrak_pickup_type" type="string"/>
         <attribute code="spartrak_pickup_id" type="int"/>
+        <!-- A depot the shopper added themselves (see Model\CustomDepot). -->
+        <attribute code="spartrak_custom_depot_name" type="string"/>
+        <attribute code="spartrak_custom_depot_details" type="string"/>
+        <attribute code="spartrak_custom_depot_region_id" type="int"/>
     </extension_attributes>
 </config>

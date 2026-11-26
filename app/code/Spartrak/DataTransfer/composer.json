@@ -1,0 +1,26 @@
+{
+    "name": "spartrak/module-data-transfer",
+    "description": "Admin Excel (.xlsx) product export/import through Magento's native import engine — with product photos matched by SKU, previewed and imported in all four image roles — and a detailed per-item order export. Arabic-first: UTF-8, right-to-left sheets, localized headers, Arabic-Indic digit normalization. No third-party spreadsheet library.",
+    "type": "magento2-module",
+    "require": {
+        "php": "~8.2.0||~8.3.0||~8.4.0",
+        "ext-zip": "*",
+        "ext-xmlreader": "*",
+        "ext-xmlwriter": "*",
+        "ext-gd": "*",
+        "magento/framework": "*",
+        "magento/module-backend": "*",
+        "magento/module-catalog": "*",
+        "magento/module-catalog-import-export": "*",
+        "magento/module-import-export": "*",
+        "magento/module-indexer": "*",
+        "magento/module-media-storage": "*",
+        "magento/module-theme": "*",
+        "magento/module-sales": "*",
+        "magento/module-ui": "*"
+    },
+    "autoload": {
+        "files": ["registration.php"],
+        "psr-4": {"Spartrak\\DataTransfer\\": ""}
+    }
+}

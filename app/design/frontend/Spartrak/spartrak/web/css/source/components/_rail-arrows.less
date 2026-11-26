@@ -1,0 +1,142 @@
+// ===========================================================================
+// Spartrak — carousel prev/next arrows (one component, every rail)
+// ===========================================================================
+// The 40px pill in bg/field holding a 20px chevron (Figma 1538:11247), and the
+// two ways a rail places it:
+//
+//   - in the section header, beside the title (Figma 595:14823, the product
+//     showcase) — `.spartrak-home-section__nav` inside head.phtml;
+//   - over the rail itself, one arrow on each inline edge, centred on the
+//     track (Figma 1538:11246 / 1538:11222 / 1538:11206 / 1538:11238) —
+//     `.spartrak-rail-arrows`, rendered by section/rail-arrows.phtml.
+//
+// Split out of _section-rail.less so the category page (spartrak-plp.less) can
+// carry the same arrows without importing the homepage rail shell. LESS
+// imports each file once per bundle, so a bundle that reaches this file twice
+// still emits it once.
+//
+// Needs foundations/_icons.less (the chevron mask) and
+// foundations/_breakpoints.less, which every bundle importing this file
+// imports first.
+
+.spartrak-home-section__nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.spartrak-home-section__nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-field);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &::before {
+    content: "";
+    .spartrak-icon("chevron-right.svg"; 20px; var(--color-icon-default));
+  }
+
+  &:hover {
+    background-color: var(--color-border-default);
+  }
+
+  // A control that cannot move any further is disabled by the widget rather
+  // than hidden, so the row does not reflow as a shopper scrolls.
+  //
+  // `pointer-events: auto` undoes lib-button()'s `[disabled] { pointer-events:
+  // none }` (lib/web/css/source/lib/_buttons.less, applied to every <button>
+  // by _resets.less). With it, a press on a disabled arrow fell THROUGH the
+  // button to whatever sat underneath — on the brand rail that is the first
+  // or last brand's <a>, so tapping a dead arrow opened a brand page. A
+  // disabled button fires no click, so catching the pointer here is inert.
+  &[disabled] {
+    opacity: 0.4;
+    cursor: default;
+    pointer-events: auto;
+  }
+}
+
+// `data-carousel-static` is set by spartrak-home-carousel.js when the track
+// does not overflow (everything already fits), so there is nowhere for the
+// arrows to go and they are removed rather than shown as two dead controls.
+// It is written on every layout update, so a resize that makes the rail
+// overflow again brings them back.
+[data-carousel-static] .spartrak-home-section__nav,
+[data-carousel-static] .spartrak-home-section__nav-button {
+  display: none;
+}
+
+// Direction-aware chevrons: "prev" always points against the reading
+// direction and "next" with it, in both locales, from one asset.
+.spartrak-home-section__nav-button--prev::before {
+  transform: scaleX(-1);
+}
+.spartrak-home-section__nav-button--next::before {
+  transform: none;
+}
+
+[dir="rtl"] {
+  .spartrak-home-section__nav-button--prev::before {
+    transform: none;
+  }
+  .spartrak-home-section__nav-button--next::before {
+    transform: scaleX(-1);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Arrows over the rail
+// ---------------------------------------------------------------------------
+// `.spartrak-rail-frame` wraps exactly the scrolling track, so 50% of it IS
+// the track's vertical centre — no card height is restated here, and a rail
+// whose cards change size keeps its arrows centred.
+//
+// Each arrow is centred on the frame's inline edge (half of the 40px button
+// outside it), as Figma places them on the flash-deals panel and the category
+// stage. A rail whose cards start further in sets --spartrak-rail-arrows-inset.
+//
+// Logical insets only: prev sits on the inline-START edge (the right in
+// Arabic), next on the END, from the same rule in both directions.
+.spartrak-rail-frame {
+  position: relative;
+  min-width: 0;
+}
+
+.spartrak-rail-arrows {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: var(--spartrak-rail-arrows-inset, -20px);
+  z-index: 2;
+  justify-content: space-between;
+  gap: 0;
+  transform: translateY(-50%);
+  // The strip spans the whole rail; only the two buttons take the pointer,
+  // so the cards between them stay clickable and draggable.
+  pointer-events: none;
+
+  .spartrak-home-section__nav-button {
+    pointer-events: auto;
+  }
+}
+
+// A phone has the native swipe on every rail (the header arrows are hidden
+// there for the same reason, _section-rail.less), so two 40px targets laid
+// over the cards would only cover them.
+@media (max-width: @breakpoint-header-collapse) {
+  .spartrak-rail-arrows {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spartrak-home-section__nav-button {
+    transition: none;
+  }
+}

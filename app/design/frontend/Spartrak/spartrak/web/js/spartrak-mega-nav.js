@@ -121,8 +121,8 @@ define([
       // The same backdrop for a category's own panel. See note (1) for
       // why these do not touch the CTA's aria-expanded.
       this._on(categories, {
-        mouseenter: this._showScrim,
-        focusin: this._showScrim,
+        mouseenter: this._openCategory,
+        focusin: this._openCategory,
         mouseleave: this._hideScrim,
       });
 
@@ -194,6 +194,55 @@ define([
         .find(".spartrak-mega-nav__shop-by-categories")
         .attr("aria-expanded", "false");
       this._hideScrim();
+    },
+
+    _openCategory: function (event) {
+      this._placeFlyout(event.currentTarget);
+      this._showScrim();
+    },
+
+    /**
+     * ===================================================================
+     * (5) A CATEGORY PANEL OPENS UNDER ITS OWN CATEGORY (Figma 817:22303)
+     * ===================================================================
+     * The panel is a content-sized 532px card, drawn with its inline-start
+     * edge under the hovered item's inline-start edge. It cannot be
+     * positioned from the item in CSS: the item must stay `position:
+     * static` so the panel escapes the scrolling row's clip (see
+     * _mega-nav.less), which makes the CARD its containing block.
+     *
+     * So the item's offset from the card is measured here, once per open,
+     * and handed to CSS as `--spartrak-flyout-offset`. It is clamped so
+     * the panel never leaves the card: an item near the card's inline end
+     * gets a panel that stops at the card's edge instead of running off
+     * the page. Without JS the panel opens at the card's inline start —
+     * the CSS default — which is still a working menu.
+     *
+     * Read on open, not on load, because the row scrolls and the window
+     * resizes: the item's x is only known at the moment it is hovered.
+     * Two rect reads and one custom property; no layout loop.
+     */
+    _placeFlyout: function (item) {
+      var flyout = item.querySelector(".spartrak-mega-nav__flyout--category"),
+        card = this.element[0];
+
+      if (!flyout) {
+        return;
+      }
+
+      var cardRect = card.getBoundingClientRect(),
+        itemRect = item.getBoundingClientRect(),
+        isRtl = window.getComputedStyle(card).direction === "rtl",
+        // Offsets are measured from the card's PADDING edge — the edge
+        // `inset-inline-start: 0` resolves against.
+        offset = isRtl
+          ? cardRect.right - card.clientLeft - itemRect.right
+          : itemRect.left - cardRect.left - card.clientLeft,
+        room = card.clientWidth - flyout.offsetWidth;
+
+      offset = Math.max(0, Math.min(offset, Math.max(0, room)));
+
+      flyout.style.setProperty("--spartrak-flyout-offset", Math.round(offset) + "px");
     },
 
     _showScrim: function () {

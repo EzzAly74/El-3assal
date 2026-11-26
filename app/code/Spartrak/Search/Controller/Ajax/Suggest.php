@@ -46,8 +46,11 @@ use Spartrak\Search\Model\SuggestionProvider;
  * a key that carries EVERY dimension the output actually varies on —
  * store, currency and customer group (prices are group-specific, and serving
  * one group's prices to another would be a correctness bug, not a
- * performance win). Tagged with the catalog so a product save clears it
- * regardless of the configured lifetime.
+ * performance win). Tagged with CACHE_TAG, which is cleaned whenever the
+ * search index changes (Plugin\Indexer\ExpireSuggestionsOnIndexWrite), so a
+ * product that reaches the index appears in the panel regardless of the
+ * configured lifetime. The generic catalog tag alone is not enough: an admin
+ * product save never cleans it.
  *
  * The endpoint is GET-only and read-only: no form key, no CSRF surface.
  */
@@ -61,6 +64,12 @@ class Suggest implements HttpGetActionInterface
     private const QUERY_PARAM = 'q';
 
     private const CACHE_PREFIX = 'spartrak_search_suggest_';
+
+    /**
+     * Cleaned whenever the search index changes
+     * (Plugin\Indexer\ExpireSuggestionsOnIndexWrite).
+     */
+    public const CACHE_TAG = 'spartrak_search_suggest';
 
     public function __construct(
         private readonly RequestInterface $request,
@@ -109,7 +118,7 @@ class Suggest implements HttpGetActionInterface
         $html = $this->render($queryText);
 
         if ($lifetime > 0) {
-            $this->cache->save($html, $cacheKey, [CatalogProduct::CACHE_TAG], $lifetime);
+            $this->cache->save($html, $cacheKey, [self::CACHE_TAG, CatalogProduct::CACHE_TAG], $lifetime);
         }
 
         return $result->setContents($html);

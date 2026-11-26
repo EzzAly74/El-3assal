@@ -16,4 +16,77 @@
                 type="Spartrak\Catalog\Plugin\Swatches\SvgVariations"
                 sortOrder="10"/>
     </type>
+
+    <!--
+      PRODUCT CODES SEARCH AS WHOLE CODES, THE WAY SKU DOES (reported:
+      searching SFT-13991 also returned SFT-13990). Both halves are core's own
+      SKU mechanism, pointed at Item Code and Item Code 2:
+
+        index   Model\Search\IndexCodesAsWholeTokens gives the fields core's
+                `sku` analyzer, so a code is one token, not the words sft + 13990;
+        prefix  `sku_prefix_search` on the partial_search match, so a code
+                typed part-way (SFT-139) still lists every code starting with it.
+
+      Global scope: the index mapping is written by the indexer (cron, CLI,
+      admin) and the search request is built on the storefront.
+    -->
+    <type name="Magento\OpenSearch\Model\SearchClient">
+        <arguments>
+            <argument name="fieldsMappingPreprocessors" xsi:type="array">
+                <item name="spartrak_index_codes_as_whole_tokens" xsi:type="object">Spartrak\Catalog\Model\Search\IndexCodesAsWholeTokens</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Spartrak\Catalog\Model\Search\IndexCodesAsWholeTokens">
+        <arguments>
+            <argument name="fields" xsi:type="array">
+                <item name="item_code" xsi:type="string">item_code</item>
+                <item name="item_code_2" xsi:type="string">item_code_2</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\CatalogSearch\Model\Search\Request\MatchQueriesModifier">
+        <arguments>
+            <argument name="queries" xsi:type="array">
+                <item name="partial_search" xsi:type="array">
+                    <item name="item_code" xsi:type="array">
+                        <item name="analyzer" xsi:type="string">sku_prefix_search</item>
+                    </item>
+                    <item name="item_code_2" xsi:type="array">
+                        <item name="analyzer" xsi:type="string">sku_prefix_search</item>
+                    </item>
+                </item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+      The "تصفح حسب المصنع" homepage strip: the SAME swatch navigation the
+      brand strip and the header use, pointed at Magento's built-in
+      `manufacturer` attribute (a Visual Swatch select). Its own cache key comes
+      from the attribute code, so the two lists never mix.
+    -->
+    <virtualType name="Spartrak\Catalog\ViewModel\ManufacturerNavigation"
+                 type="Spartrak\Catalog\ViewModel\BrandNavigation">
+        <arguments>
+            <argument name="attributeCode" xsi:type="string">manufacturer</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- Brand -> model links (etc/db_schema.xml spartrak_brand_model). -->
+    <preference for="Spartrak\Catalog\Api\BrandModelLinksInterface"
+                type="Spartrak\Catalog\Model\BrandModel\Links"/>
+
+    <!--
+      The product Excel sheet refuses a row that pairs a linked model with a
+      brand it is not linked to — the same rule the admin product form enforces
+      (etc/adminhtml/events.xml).
+    -->
+    <type name="Spartrak\DataTransfer\Model\Product\Importer">
+        <arguments>
+            <argument name="rowValidators" xsi:type="array">
+                <item name="spartrak_brand_model_pair" xsi:type="object">Spartrak\Catalog\Model\BrandModel\ProductRowValidator</item>
+            </argument>
+        </arguments>
+    </type>
 </config>

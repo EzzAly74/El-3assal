@@ -46,6 +46,16 @@
                    name="spartrak.order.consignment"
                    after="spartrak.order.pickup"
                    template="Spartrak_PickupLocation::order/consignment.phtml"/>
+            <!--
+              The optional document on the order's method (e.g. بوليصة التأمين).
+              Every channel, so it is not gated like the consignment above, and
+              it comes after it: the driver is the operational fact, the
+              document is paperwork attached to whichever method this is.
+            -->
+            <block class="Spartrak\PickupLocation\Block\Adminhtml\Order\View\MethodDocument"
+                   name="spartrak.order.method_document"
+                   after="spartrak.order.consignment"
+                   template="Spartrak_PickupLocation::order/method-document.phtml"/>
         </referenceContainer>
     </body>
 </page>

@@ -99,9 +99,7 @@ unrecorded payment by accident.
 
 Read through `Model\PaymentTiming`. Its consumers today are
 `Spartrak\PickupLocation`'s `Model\PaymentApproval` (the panel, and the
-controller behind it) and `Observer\StampPackedOnPaymentApproval`, which stops
-treating an invoice as "payment accepted, now pack" on an order where the
-invoice means the journey has *finished*.
+controller behind it).
 
 Like the presentation rows, it lives under **Checkout** rather than under each
 method's own group, for the reason recorded at the top of `etc/adminhtml/system.xml`:

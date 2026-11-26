@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="spartrak_social" translate="label" sortOrder="510" showInDefault="1" showInWebsite="1" showInStore="1">
+            <label>Social Sign-in</label>
+            <tab>customer</tab>
+            <resource>Spartrak_SocialLogin::config</resource>
+
+            <group id="google" translate="label comment" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>Google</label>
+                <comment><![CDATA[Create an OAuth client of type "Web application" in Google Cloud Console (APIs &amp; Services &gt; Credentials). Add every store view's callback as an Authorized redirect URI: <code>{store base URL}social-auth/google/callback/</code>, for example <code>https://example.com/ar/social-auth/google/callback/</code> and <code>https://example.com/en/social-auth/google/callback/</code>.]]></comment>
+                <field id="enabled" translate="label" type="select" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Enable Sign in with Google</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="client_id" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="1">
+                    <label>Client ID</label>
+                    <validate>required-entry</validate>
+                    <depends>
+                        <field id="enabled">1</field>
+                    </depends>
+                </field>
+                <field id="client_secret" translate="label" type="obscure" sortOrder="30" showInDefault="1" showInWebsite="1">
+                    <label>Client Secret</label>
+                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                    <validate>required-entry</validate>
+                    <depends>
+                        <field id="enabled">1</field>
+                    </depends>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

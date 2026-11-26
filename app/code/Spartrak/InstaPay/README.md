@@ -35,7 +35,7 @@ Neither is hardcoded anywhere in the checkout — see `Spartrak_Payment`.
 2. `method-renderer/instapay.js` redirects them to `/instapay/transfer`. **No
    order exists yet** — the quote survives all the way to step 4.
 3. That page shows the merchant's transfer number and masked account name, and
-   takes their phone number plus a JPG/JPEG/HEIC screenshot. A thumbnail of the
+   takes their phone number plus a JPG/JPEG/PNG/HEIC screenshot. A thumbnail of the
    chosen file is drawn from the browser's own copy of it
    (`web/js/proof-preview.js`), so they can see WHICH screenshot is attached
    before they commit — the mistake this screen invites is picking the wrong one

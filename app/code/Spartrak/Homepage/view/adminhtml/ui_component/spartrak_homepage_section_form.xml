@@ -56,6 +56,7 @@
       product_video_carousel     yes      -      -      -    yes      -
       product_promo_carousel     yes     yes     -      -    yes      -
       brand_carousel              -       -      -      -    yes      -
+      manufacturer_carousel       -       -      -      -    yes      -
       cascade_search              -       -      -      -     -      yes
 -->
 <form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
@@ -440,6 +441,67 @@
                             </item>
                             <item name="5" xsi:type="array">
                                 <item name="value" xsi:type="string">brand_carousel</item>
+                                <item name="actions" xsi:type="array">
+                                    <item name="0" xsi:type="array">
+                                        <item name="target" xsi:type="string">spartrak_homepage_section_form.spartrak_homepage_section_form.product_settings</item>
+                                        <item name="callback" xsi:type="string">set</item>
+                                        <item name="params" xsi:type="array">
+                                            <item name="0" xsi:type="string">visible</item>
+                                            <item name="1" xsi:type="boolean">false</item>
+                                        </item>
+                                    </item>
+                                    <item name="1" xsi:type="array">
+                                        <item name="target" xsi:type="string">spartrak_homepage_section_form.spartrak_homepage_section_form.promo_panel</item>
+                                        <item name="callback" xsi:type="string">set</item>
+                                        <item name="params" xsi:type="array">
+                                            <item name="0" xsi:type="string">visible</item>
+                                            <item name="1" xsi:type="boolean">false</item>
+                                        </item>
+                                    </item>
+                                    <item name="2" xsi:type="array">
+                                        <item name="target" xsi:type="string">spartrak_homepage_section_form.spartrak_homepage_section_form.category_picks</item>
+                                        <item name="callback" xsi:type="string">set</item>
+                                        <item name="params" xsi:type="array">
+                                            <item name="0" xsi:type="string">visible</item>
+                                            <item name="1" xsi:type="boolean">false</item>
+                                        </item>
+                                    </item>
+                                    <item name="3" xsi:type="array">
+                                        <item name="target" xsi:type="string">spartrak_homepage_section_form.spartrak_homepage_section_form.general.banner_hint</item>
+                                        <item name="callback" xsi:type="string">set</item>
+                                        <item name="params" xsi:type="array">
+                                            <item name="0" xsi:type="string">visible</item>
+                                            <item name="1" xsi:type="boolean">false</item>
+                                        </item>
+                                    </item>
+                                    <item name="4" xsi:type="array">
+                                        <item name="target" xsi:type="string">spartrak_homepage_section_form.spartrak_homepage_section_form.general.link_url</item>
+                                        <item name="callback" xsi:type="string">set</item>
+                                        <item name="params" xsi:type="array">
+                                            <item name="0" xsi:type="string">visible</item>
+                                            <item name="1" xsi:type="boolean">true</item>
+                                        </item>
+                                    </item>
+                                    <item name="5" xsi:type="array">
+                                        <item name="target" xsi:type="string">spartrak_homepage_section_form.spartrak_homepage_section_form.general.subtitle_ar</item>
+                                        <item name="callback" xsi:type="string">set</item>
+                                        <item name="params" xsi:type="array">
+                                            <item name="0" xsi:type="string">visible</item>
+                                            <item name="1" xsi:type="boolean">false</item>
+                                        </item>
+                                    </item>
+                                    <item name="6" xsi:type="array">
+                                        <item name="target" xsi:type="string">spartrak_homepage_section_form.spartrak_homepage_section_form.general.subtitle_en</item>
+                                        <item name="callback" xsi:type="string">set</item>
+                                        <item name="params" xsi:type="array">
+                                            <item name="0" xsi:type="string">visible</item>
+                                            <item name="1" xsi:type="boolean">false</item>
+                                        </item>
+                                    </item>
+                                </item>
+                            </item>
+                            <item name="7" xsi:type="array">
+                                <item name="value" xsi:type="string">manufacturer_carousel</item>
                                 <item name="actions" xsi:type="array">
                                     <item name="0" xsi:type="array">
                                         <item name="target" xsi:type="string">spartrak_homepage_section_form.spartrak_homepage_section_form.product_settings</item>

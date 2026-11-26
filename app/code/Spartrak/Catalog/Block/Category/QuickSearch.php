@@ -109,6 +109,20 @@ class QuickSearch extends Template
         return $this->getUrl('spartrak-homepage/ajax/cascadeOptions');
     }
 
+    public function hasModelField(): bool
+    {
+        return $this->cascadeOptions->hasModelField();
+    }
+
+    /**
+     * The endpoint the widget calls for the Model field — the homepage's
+     * route, for the same reason as getOptionsUrl().
+     */
+    public function getModelOptionsUrl(): string
+    {
+        return $this->getUrl('spartrak-homepage/ajax/modelOptions');
+    }
+
     /**
      * Fallback destination for a submit that names a brand but no category, as
      * a JSON map the widget reads.

@@ -38,15 +38,15 @@
   ===========================================================================
   3. AXIS B FOLLOWS AXIS A: PAYMENT ACCEPTED MOVES THE ORDER
   ===========================================================================
-  §2's transition table says station 0 -> station 1 happens on payment
-  acceptance, automatically. Nothing implemented it: the customer's rail was
-  right only because it falls back to `state === processing`, while the order
-  itself never moved and the admin's status field still read "Processing" beside
-  fully invoiced items — which §10 lists as a corrected defect and which was in
-  fact only half corrected.
-
-  `sales_order_invoice_register` fires inside Invoice::register() with the order
-  in the payload and before it is saved, so the stamp rides the same write.
+  Payment accepted moves Pending Approval -> Processing. That needs no observer
+  any more: `Processing` is core's own `processing` status, which is state
+  `processing`'s default, so Handler\State::check() stamps it on the same save
+  that registers the invoice. The `sales_order_invoice_register` observer that
+  used to stamp `spartrak_packed` here was removed on 2026-10-19 — under the
+  business's workflow (Model\DeliveryStatus) approval leads to Processing, and
+  Ready for Shipment is a separate, later, human step. Pending Approval is not
+  legal in `processing`, so Plugin\Sales\KeepFulfilmentStage does not put it
+  back.
 
   ===========================================================================
   4. AXIS A FOLLOWS AXIS B: COLLECTION COMPLETES THE ORDER
@@ -64,15 +64,13 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
     <event name="sales_order_save_before">
         <observer name="spartrak_pickup_require_consignment_before_dispatch"
-                  instance="Spartrak\PickupLocation\Observer\RequireConsignmentBeforeDispatch"/>
-    </event>
+                  instance="Spartrak\PickupLocation\Observer\RequireConsignmentBeforeDispatch"/>    </event>
     <event name="sales_model_service_quote_submit_before">
+        <!-- "اضف موقف": the shopper's own depot, as an admin note on the order. -->
+        <observer name="spartrak_pickup_note_custom_depot"
+                  instance="Spartrak\PickupLocation\Observer\NoteCustomDepotOnOrder"/>
         <observer name="spartrak_pickup_complete_snapshot_on_placement"
                   instance="Spartrak\PickupLocation\Observer\CompletePickupSnapshotOnPlacement"/>
-    </event>
-    <event name="sales_order_invoice_register">
-        <observer name="spartrak_pickup_stamp_packed_on_payment_approval"
-                  instance="Spartrak\PickupLocation\Observer\StampPackedOnPaymentApproval"/>
     </event>
     <event name="sales_order_save_commit_after">
         <observer name="spartrak_pickup_complete_order_on_collection"

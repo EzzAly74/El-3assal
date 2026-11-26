@@ -201,6 +201,24 @@ define([], function () {
         params.modestbranding = 1;
         params.mute = state.muted ? 1 : 0;
         params.cc_load_policy = state.captions ? 1 : 0;
+        // ===============================================================
+        // THE SWITCH THAT MAKES control() BELOW POSSIBLE
+        // ===============================================================
+        // YouTube only listens for postMessage commands on an embed that
+        // asked for the JS API. It is a CAPABILITY FLAG and nothing else —
+        // on its own it changes no playback behaviour, loads no extra
+        // script and sends no extra request; it only tells the player to
+        // accept `{event: "command"}` messages from its embedder.
+        //
+        // Without it, pausing or muting an already-playing video means
+        // rebuilding the iframe with different parameters, which restarts
+        // the video from zero. That restart was the reported defect.
+        //
+        // `origin` is YouTube's documented companion to it: the player
+        // rejects commands whose sender does not match, so the channel is
+        // scoped to this storefront rather than open to any frame.
+        params.enablejsapi = 1;
+        params.origin = window.location.origin;
 
         if (state.fullscreen === false) {
           params.fs = 0;
@@ -227,6 +245,115 @@ define([], function () {
       }
 
       return params;
+    },
+
+    /**
+     * Drive an ALREADY MOUNTED player, without rebuilding it.
+     *
+     * ===========================================================================
+     * WHY THIS EXISTS — AND WHY IT COSTS NOTHING
+     * ===========================================================================
+     * Reported: the showcase's mute button "not works well and when pressing it
+     * video restarted", and its play button never becomes a pause.
+     *
+     * Both had the same cause. The homepage card drove the player purely through
+     * URL PARAMETERS, so changing any setting meant a new `src` — and a new
+     * `src` is a new player, from zero. js/spartrak-home-video said so in its own
+     * header and accepted it, on the grounds that driving a player properly
+     * "needs that provider's player API loaded, which is exactly the third-party
+     * weight this file exists to keep off the homepage."
+     *
+     * THE SECOND HALF OF THAT IS NOT TRUE, and it is the whole fix. Both
+     * providers accept commands over `postMessage` directly on the iframe that
+     * is already there. No SDK, no `iframe_api`, no `player.js` — not one extra
+     * byte, not one extra request. The facade's entire reason for existing is
+     * preserved: nothing is loaded from a third party until the shopper presses
+     * play, and nothing further is loaded after that either.
+     *
+     * ===========================================================================
+     * IT IS SAFE IN BOTH DIRECTIONS
+     * ===========================================================================
+     * The target origin is a HARDCODED constant per provider, never anything
+     * derived from merchant input — so a command can only ever be delivered to
+     * the provider we composed the embed from, and never to some other frame
+     * that happens to be there. Nothing is READ back: this posts commands and
+     * listens for nothing, so no cross-origin message can influence this page.
+     *
+     * ===========================================================================
+     * WHAT A CALLER MUST KNOW
+     * ===========================================================================
+     * Commands sent before the player has finished booting are dropped by the
+     * player. That is not a problem in practice because every caller reaches
+     * this only to change a video that is ALREADY playing — the first play is
+     * still a mount with `autoplay`, not a command. A dropped command leaves the
+     * player exactly as it was, which is why this returns a boolean rather than
+     * throwing: the caller can keep its own buttons in step with what it asked
+     * for, and the worst case is one press that does nothing rather than a
+     * video that jumps back to the start.
+     *
+     * @param {HTMLIFrameElement} iframe - the mounted player.
+     * @param {{type: String, id: String}} source - from parse().
+     * @param {String} action - one of play, pause, mute, unmute.
+     * @return {Boolean} whether a command was posted.
+     */
+    control: function (iframe, source, action) {
+      var YOUTUBE_ORIGIN = "https://www.youtube-nocookie.com",
+        VIMEO_ORIGIN = "https://player.vimeo.com",
+        // YouTube names these as player-object methods; Vimeo as a
+        // `method` plus an optional `value`. Kept as two tables rather
+        // than one abstraction, because they are two vocabularies and
+        // pretending otherwise is how the wrong verb gets sent.
+        YOUTUBE_FUNC = {
+          play: "playVideo",
+          pause: "pauseVideo",
+          mute: "mute",
+          unmute: "unMute",
+        },
+        VIMEO_MESSAGE = {
+          play: { method: "play" },
+          pause: { method: "pause" },
+          // `setVolume` rather than `setMuted`: it is the call every
+          // version of the Vimeo player has honoured, where `setMuted`
+          // is newer and silently ignored by older embeds.
+          mute: { method: "setVolume", value: 0 },
+          unmute: { method: "setVolume", value: 1 },
+        },
+        target,
+        message;
+
+      if (!iframe || !iframe.contentWindow || !source) {
+        return false;
+      }
+
+      if (source.type === "youtube") {
+        if (!YOUTUBE_FUNC[action]) {
+          return false;
+        }
+
+        target = YOUTUBE_ORIGIN;
+        message = {
+          event: "command",
+          func: YOUTUBE_FUNC[action],
+          args: [],
+        };
+      } else {
+        if (!VIMEO_MESSAGE[action]) {
+          return false;
+        }
+
+        target = VIMEO_ORIGIN;
+        message = VIMEO_MESSAGE[action];
+      }
+
+      try {
+        iframe.contentWindow.postMessage(JSON.stringify(message), target);
+      } catch (e) {
+        // A frame that has been torn down between the click and here.
+        // Reported to the caller, never to the console of a storefront.
+        return false;
+      }
+
+      return true;
     },
   };
 });

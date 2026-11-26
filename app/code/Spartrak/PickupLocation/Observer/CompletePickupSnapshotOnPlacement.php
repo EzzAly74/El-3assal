@@ -30,7 +30,11 @@ use Spartrak\PickupLocation\Model\PickupType;
  *   2. Plugin\Checkout\ApplyPickupLocation resolves it and writes four columns
  *      onto the QUOTE address
  *   3. Magento's `sales_convert_quote_address` fieldset copies them to the
- *      ORDER address (etc/fieldset.xml)
+ *      ORDER address (etc/fieldset.xml) — through Spartrak_Checkout's
+ *      Plugin\Quote\CarryFieldsetToOrderAddress, without which core's
+ *      converter dropped them on every order and this observer was silently
+ *      rebuilding every listed-depot order (and could not rebuild a
+ *      customer-added one, which has no id)
  *   4. the order is saved
  *
  * Every link is sound and each is the right mechanism. But the CHANNEL comes

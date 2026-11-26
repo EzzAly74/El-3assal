@@ -26,7 +26,7 @@ use Spartrak\Homepage\Model\LocaleContext;
  *   - the same admin-managed vocabulary (the `brand` attribute's options, in
  *     the admin's own option order — nothing hardcoded);
  *   - the same logos (each option's visual swatch image);
- *   - the same destination URL, built by that class's buildFilterUrl();
+ *   - the same destination URL, built by Spartrak\Catalog\Model\AttributeFilterUrl;
  *   - the same per-store cache, so this rail adds NO queries to a page the
  *     header has already warmed.
  *

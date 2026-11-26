@@ -85,7 +85,9 @@
 // that number, never own it, because _category-top.less applies its exact
 // negative to take the hero and tile bands full bleed out of the same
 // .page-main this rule pads.
-
+main#maincontent {
+  background: white;
+}
 .catalog-category-view,
 .catalogsearch-result-index {
   .page-main {
@@ -129,11 +131,21 @@
    right under RTL (as designed) and to the left for an LTR store — the
    2columns-left layout this page already uses.
 
-   Porto also drops two overlay elements straight into .columns
-   (.sidebar-overlay for the mobile drawer, #ln_overlay for Mageplaza's
-   AJAX spinner). They are real, working elements, but as flex children
-   they would each claim a column, so they are taken out of flow here
-   rather than removed.
+   NEITHER OVERLAY IS RULED ON HERE ANY MORE, AND .sidebar-additional IS
+   GONE WITH THEM. All three rules were dead on these two routes and were
+   deleted 2026-09-21:
+
+     - `.sidebar-overlay` is injected only by Porto's `catalog_view_config`
+       block, which this theme removes on both routes, so it never enters
+       the DOM here.
+     - `#ln_overlay` is emitted INSIDE `#layered-filter-block`, so a `>`
+       child combinator on `.columns` could never have matched it. It is
+       still hidden outright further down this file.
+     - `.sidebar-additional`'s container is never emitted either (Porto and
+       this theme between them remove all three of its occupants), and
+       Porto's own 2columns-left page layout nests it INSIDE
+       `.sidebar-content` rather than as a sibling â so its `flex`/`order`
+       were inert even on the pages that do render it.
    ------------------------------------------------------------------- */
 /* SCOPED TO THE TWO ROUTES, exactly as section 1 above is.
 
@@ -180,40 +192,183 @@
     padding: 0;
     order: 1;
   }
+}
+/* MAGEPLAZA'S AJAX VEIL IS HIDDEN HERE, AND IT HAS TO BE.
+   `#ln_overlay` is a real div — both Mageplaza layered-nav templates emit it
+   unconditionally — and it is a 300%-tall, 500%-wide white sheet at z-index
+   555. The ONLY thing keeping it off the page was `display: none` inside each
+   extension's own _module.less.
 
-  &.page-layout-2columns-left .columns .sidebar-additional {
-    flex: 0 0 296px;
-    width: 296px;
-    padding: 0;
-    order: 3;
-  }
+   This theme silences both of those files (see the deliberately-empty shims
+   under Mageplaza_LayeredNavigation/ and Mageplaza_AjaxLayer/), so without
+   this rule the veil paints over the whole catalogue. It is not hypothetical:
+   blanking the first of those two shipped exactly that bug.
 
-  &.page-layout-2columns-left .columns > .sidebar-overlay,
-  &.page-layout-2columns-left .columns > #ln_overlay {
-    position: absolute;
-  }
+   `display: none` and not a visibility/opacity trick, because that is what
+   the extension's own CSS did and what its show()/hide() pair expects. The
+   project loader replaces the veil's JOB — js/mageplaza-ajax-loader-mixin.js
+   swaps startLoader/stopLoader for the Spartrak loader (CLAUDE.md section 10,
+   one loading treatment) — so nothing ever reveals this element again, and it
+   stays in the DOM only because removing it would mean overriding two more
+   third-party templates to delete one div. */
+#ln_overlay {
+  display: none;
 }
 
 .toolbar select {
   border: none !important;
 }
 
-/* Porto's page layout wraps the sidebar's blocks in .sidebar-content, and
-   its sidebar-sticky script (Smartwave_Porto/templates/html/
-   sidebar_sticky.phtml, gated by porto_settings/general/sidebar_sticky)
-   wraps THAT in .pin-wrapper and writes inline width/height onto both.
-   Neither wrapper should introduce geometry of its own. NOTE: the inline
-   styles that script writes cannot be undone from CSS without
-   !important — turn `Sidebar Sticky` off in the Porto admin section to
-   stop them being written at all. Figma's sidebar is a plain column, not
-   a sticky one, and dropping the script also drops a scroll handler that
-   reads offsets on every frame. */
+/* Porto's page layout wraps the sidebar's blocks in a `div.sidebar-content`.
+   That wrapper should introduce no geometry of its own — the column's width
+   and the scroll cap both live on `.sidebar-main` (section 2 below).
+
+   It used to be wrapped in turn by a `.pin-wrapper` div, created by Porto's
+   sidebar-sticky script. That script is unwired (Smartwave_Porto/layout/
+   default.xml records why), so `.pin-wrapper` no longer enters the DOM and
+   is no longer named here or anywhere else in this file. */
 .catalog-category-view,
 .catalogsearch-result-index {
-  &.page-layout-2columns-left .columns .sidebar-main .sidebar-content,
-  &.page-layout-2columns-left .columns .sidebar-main .pin-wrapper {
+  &.page-layout-2columns-left .columns .sidebar-main .sidebar-content {
     display: block;
     max-width: 100%;
+  }
+}
+
+/* THE SIDEBAR MUST NOT DRIVE THE PAGE HEIGHT.
+   ===================================================================
+   `.columns` above is `align-items: flex-start`, so neither column
+   stretches and the row takes the height of whichever is TALLER. Once the
+   catalogue grew enough attributes for the filter list to out-measure the
+   product grid, the page stopped ending at the last product and left a
+   tall blank column beside it.
+
+   The fix is to bound what the sidebar CONTRIBUTES rather than what it IS.
+   The cap and the scrolling sit on `.sidebar-content`, so the column can
+   then be stretched to the grid's height without feeding its own length
+   back into the row. The rule below carries the full account, including
+   why the two earlier attempts failed.
+
+   PINNED AGAIN, DELIBERATELY. A pass on 2026-09-21 dropped
+   `position: sticky` on the reasoning that the column "should read as an
+   ordinary part of the page and scroll away with it". That was reversed
+   the same day, by request: now that the track runs the full height of the
+   grid, the panel travels down with the shopper and comes to rest at the
+   last product, which is the behaviour the filters are wanted to have.
+
+   DESKTOP ONLY, and that is load-bearing. Below 768px section 7 turns
+   `.sidebar-main` into a `position: fixed` full-screen drawer and gives
+   `.sidebar-content` a `height: 100%` scroller of its own; either the cap
+   or the sticky leaking into that range would break it. Section 2's own
+   header records the last time an unscoped `.sidebar-main` rule did
+   exactly that to the account page. */
+@media (min-width: (@breakpoint-header-collapse + 1px)) {
+  .catalog-category-view,
+  .catalogsearch-result-index {
+    /* THE SIDEBAR IS THE TRACK; .sidebar-content IS THE PANEL THAT MOVES.
+       ==================================================================
+       Splitting those two jobs across the two elements is the whole of this
+       section, and neither half works without the other.
+
+       WHAT CAME BEFORE. Porto's `themeSticky` ran on this page until
+       2026-09-21. It wrapped `.sidebar-content` in a `.pin-wrapper`,
+       measured the entire filter list and froze the number onto that wrapper
+       as an INLINE `height` â 3295.23px on a live category â then took the
+       content out of flow. An inline height outranks any stylesheet, so
+       `.columns` sized itself to 3295px whatever this file said, and the
+       page ran on past the last product into a tall blank column. The script
+       is unwired for real now: an explicit remove="true" in
+       Smartwave_Porto/layout/default.xml, because omitting the declaration
+       was a no-op â theme layout files MERGE with the ancestor theme's
+       rather than replacing them.
+
+       Two passes were spent fighting that inline height from CSS, and both
+       are instructive:
+
+         1. Cap `.sidebar-main` to the viewport and make IT the scroller.
+            Correct as far as it went, but it leaves the filters a
+            one-viewport stub beside a grid many viewports tall.
+         2. Add `align-self: stretch` + `block-size: 0` on top. This cannot
+            work at all: per CSS Flexible Box §8.3 `stretch` applies only
+            when the cross-size property computes to `auto`, so the explicit
+            `block-size` DISABLES the stretch instead of completing it, and
+            the sidebar was simply 0 tall.
+
+       HOW IT WORKS NOW.
+
+         - `.sidebar-content` carries the cap and the scrolling, so the
+           sidebar's CONTRIBUTION to the flex line is bounded at one viewport
+           however many attributes the catalogue grows. That is what keeps
+           the filter list from driving page height, and it is the job the
+           cap on `.sidebar-main` used to do.
+
+         - `.sidebar-main` then takes `align-self: stretch` and NO cross-size
+           of its own, so it grows to the flex line â which, once its own
+           contribution is bounded, is the PRODUCT GRID's height. That is the
+           travel track.
+
+         - `.sidebar-content` is `position: sticky`, and a sticky box is
+           constrained by its PARENT's padding box. So the panel pins while
+           the grid scrolls past it and comes to rest at the last product,
+           which is exactly where the column should end.
+
+       DO NOT GIVE `.sidebar-main` A `height` OR `block-size`. Any explicit
+       cross-size silently cancels the stretch (§8.3 again) and the track
+       collapses â that is precisely the bug pass 2 shipped.
+
+       Residual, and accepted: a category whose grid is shorter than one
+       viewport still leaves the sidebar the taller column, bounded at the
+       cap. Porto's own `.column.main { min-height: 300px }` floors the other
+       side of that. */
+    &.page-layout-2columns-left .columns .sidebar-main {
+      align-self: stretch;
+    }
+
+    &.page-layout-2columns-left .columns .sidebar-main .sidebar-content {
+      position: sticky;
+      /* BREATHING ROOM, NOT HEADER CLEARANCE. Nothing overlaps this column
+         at these widths: `.spartrak-header`'s `position: sticky` lives
+         inside `@media (max-width: @breakpoint-header-collapse)` in
+         components/_utility-header.less, so the header is only sticky on
+         mobile, where this whole block does not apply. 24 top and 24 bottom
+         is the same 48px the old cap already set aside. */
+      inset-block-start: 24px;
+      /* `vh` first and `dvh` second: on a browser with collapsing chrome
+         `vh` is the LARGE viewport and over-measures, `dvh` is the live one,
+         and the first line is simply the fallback for a browser that does
+         not know the second. */
+      max-block-size: ~"calc(100vh - 48px)";
+      max-block-size: ~"calc(100dvh - 48px)";
+      overflow-y: auto;
+      // Scrolled to its end, the panel must not then start scrolling the
+      // page behind it.
+      overscroll-behavior: contain;
+
+      /* NO VISIBLE SCROLLBAR. The filter panel is meant to read as part of
+         the page rather than as a widget with its own chrome â a second bar
+         beside the window's own is what gives away that the column is a
+         separate scroller.
+
+         The same two-line idiom this theme already uses on every rail
+         (_category-top.less, _account.less, _section-rail.less), in the
+         `display: none` form rather than the `width/height: 0` variant
+         because that form does not have to name an axis.
+
+         PRESENTATIONAL ONLY â it hides the bar, it does not disable
+         scrolling. Wheel, trackpad, touch and keyboard all still move it.
+         Accessibility rests on the contents: this container holds filter
+         links and inputs, so tabbing through them makes the browser scroll
+         each into view, which reaches the whole range with no scrollbar and
+         no `tabindex`. Deliberately NO `tabindex` on the container â
+         browsers only make an `overflow: auto` element focusable when it has
+         no focusable children, so adding one here would insert a redundant
+         tab stop before every filter (CLAUDE.md section 15). */
+      scrollbar-width: none;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+    }
   }
 }
 
@@ -681,13 +836,24 @@
   order: 0;
 }
 
-/* Figma 569:14161: 24px above and 24px below each divider, i.e. 48px
-   between filter groups with a dashed rule at the midpoint. */
+/* Figma 569:14161 draws 24px above and 24px below each divider — 48px
+   between groups, with a dashed rule at the midpoint.
+
+   HALVED TO 24px, DELIBERATELY. Figma drew this sidebar with a handful of
+   groups; this catalogue now has enough attributes that 48px of pure
+   whitespace per gap was a large part of why the filter column out-measured
+   the product grid (twelve groups is over 500px of nothing). 24px keeps the
+   groups clearly separated and the dashed divider still centred, and gives
+   roughly half that height back.
+
+   A divergence from the design rather than an oversight, recorded here so
+   it is not "corrected" back: the frame it came from never had this many
+   groups to space out. */
 #layered-filter-block .filter-options {
   order: 1;
   display: flex;
   flex-direction: column;
-  gap: 48px;
+  gap: 24px;
   margin: 0;
   padding: 0;
 }
@@ -703,11 +869,16 @@
    stroke-dasharray "2 2". A repeating gradient reproduces that 2-on/2-off
    pattern exactly and costs no request — `border-style: dashed` would not
    (browsers pick their own dash length). */
+/* HALF THE GROUP GAP, and it has to stay half of it. This sits in the gap
+   above each group, so the offset is the midpoint of `.filter-options`'
+   `gap` — 24px when that gap was 48. The gap is now 24 (see the note there),
+   so this is 12. Change one and the divider stops being centred: at -24 in a
+   24px gap it would land flush against the group above instead. */
 #layered-filter-block .filter-options-item + .filter-options-item::before {
   content: "";
   position: absolute;
   inset-inline: 0;
-  inset-block-start: -24px;
+  inset-block-start: -12px;
   height: 1px;
   background-image: repeating-linear-gradient(
     to right,
@@ -819,6 +990,81 @@
   list-style: none;
 }
 
+/* --- Long option lists: "عرض المزيد" ------------------------------- */
+/* NO FIGMA REFERENCE. The design's sidebar has a handful of values per
+   group; this catalogue now has groups with dozens, and a couple of those
+   out-measure the product grid on their own. The template renders
+   everything past the eighth option with `--overflow` and adds a toggle.
+
+   THE DEFAULT IS VISIBLE, AND THAT IS THE WHOLE NO-JS CONTRACT.
+   Options are hidden ONLY when the list carries `.spartrak-filter-list`,
+   which the template adds only when there is an overflow, AND the toggle
+   has not expanded it. The button itself ships `hidden` and is un-hidden by
+   js/spartrak-filter-more.js. So if that script never runs, the button
+   never appears and these rows are never hidden — the group degrades to the
+   full list it was before rather than to options that exist but cannot be
+   reached. Do not invert this to hide-by-default. */
+#layered-filter-block
+  .filter-options-content
+  .items.spartrak-filter-list
+  .spartrak-filter-list__overflow {
+  display: none;
+}
+
+#layered-filter-block
+  .filter-options-content
+  .items.spartrak-filter-list--expanded
+  .spartrak-filter-list__overflow {
+  display: block;
+}
+
+/* Reads as a quiet action, not a filter option: no radio, brand colour, and
+   the remaining count beside it so the shopper knows what they are opening.
+   16px from the last row, matching the list's own gap. */
+#layered-filter-block .spartrak-filter-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-action-primary);
+  font-family: var(--font-arabic);
+  font-size: var(--text-14);
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: start;
+  cursor: pointer;
+}
+
+#layered-filter-block .spartrak-filter-more:hover .spartrak-filter-more__label {
+  text-decoration: underline;
+}
+
+/* CLAUDE.md section 15 — a real control keeps a visible focus ring. */
+#layered-filter-block .spartrak-filter-more:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+/* The count of what is still hidden. Parenthesised in CSS rather than in the
+   template so the number stays a bare translatable integer. */
+#layered-filter-block .spartrak-filter-more__count::before {
+  content: "(";
+}
+
+#layered-filter-block .spartrak-filter-more__count::after {
+  content: ")";
+}
+
+/* Once expanded there is nothing left hidden to count. */
+#layered-filter-block
+  .spartrak-filter-more[aria-expanded="true"]
+  .spartrak-filter-more__count {
+  display: none;
+}
+
 /* Option row (569:14206). Mageplaza's DOM is [input, a[label, count]],
    which under RTL already resolves to the Figma order without any
    reordering: the control at the inline-start (right) edge, the label
@@ -867,6 +1113,21 @@
   font-size: var(--text-12);
   font-weight: 500;
   line-height: 1.3;
+}
+
+/* AN EMPTY PILL IS NOT A PILL.
+   The three derived price rows always render their `.count` element, because
+   js/spartrak-price-range.js has to empty it the moment the shopper edits a
+   bound — the labels rewrite live and a server-rendered number cannot follow
+   them. The padding and background alone still draw a 16px grey lozenge, so
+   without this the rows would sprout blank blobs while being typed into.
+
+   `:empty` rather than a modifier class: it needs no cooperation from the two
+   places that blank it (PHP renders nothing when it has no count, JS writes
+   ''), and it cannot fall out of step with them. It never matches on the other
+   filter rows, which only render a count when they have one. */
+#layered-filter-block .count:empty {
+  display: none;
 }
 
 #layered-filter-block .filter-count-label {
@@ -1078,8 +1339,42 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  /* `height` ALONE DOES NOT HOLD THIS BOX OPEN.
+     Its parent (#layered-filter-block .ln_slider_container, just above) is a
+     flex column, so this is a flex ITEM, and a flex item's default
+     `flex-shrink: 1` lets the browser compress it below its `height` whenever
+     the column is short on room — `height` is only a hint once flex layout is
+     resolving a shortage.
+
+     In the mobile drawer that shortage is real, and the box was measured
+     collapsing from 80px to 44px. The BARS keep their own declared heights
+     (--spartrak-bar-height, written per bar by price-histogram.phtml), so with
+     `align-items: flex-end` and the `overflow: hidden` below, the tall ones
+     were cropped flat across the top and the 80px and 40px columns became
+     indistinguishable — the chart stopped carrying any information.
+
+     `flex: none` is `flex-shrink: 0` (plus grow 0, basis auto), so the 80px
+     stands in any container. Same idiom, for the same reason, as
+     .spartrak-filter-drawer__head / __foot further down this file. */
+  flex: none;
   height: 80px;
   margin-block-end: -12px;
+  /* THE SAME 12px THE TRACK IS INSET BY, AND IT HAS TO BE THE SAME NUMBER.
+     The bars and the slider are ONE axis read two ways: the handles mark a
+     position along it, the bars colour the buckets under them. So a handle at
+     50% has to land over the middle of the bar it lights, which only holds
+     while both boxes are the same width.
+
+     js/spartrak-price-histogram.js decides WHICH bars to light from the
+     VALUES (`(low - axisMin) / axisSpan * total`), never from pixels, so a
+     width mismatch would not miscolour anything — it would do something
+     harder to spot, and worse: the colouring would stay correct while the
+     handles visibly drifted off the boundary they were colouring to.
+
+     Change one of these two insets and you must change the other. */
+  margin-inline: 12px;
+  /* Kept deliberately: it clips a bar that would exceed the box, and it is
+     what makes the -12px overlap into the track read as a clean edge. */
   overflow: hidden;
 }
 
@@ -1105,6 +1400,35 @@
   position: relative;
   height: 2px;
   margin-block: 11px;
+  /* THE 12px IS HALF A HANDLE, AND IT IS WHAT STOPS THE END HANDLES
+     HANGING OUT OF THE COLUMN.
+     ==================================================================
+     A handle is 24px and is CENTRED on its anchor by the
+     `margin-inline-start: -12px` below, so at the extremes — `right: 0%`
+     and `right: 100%`, which is where an unfiltered slider always sits —
+     exactly half of each one lands outside the track box. Against the
+     sidebar's inline padding that read as the two handles spilling past
+     the filter column.
+
+     Pulling the track in by 12px a side puts that overhang back inside
+     the parent: the handle's outer edge now stops flush with where the
+     track used to end.
+
+     WHY NOT CLAMP THE HANDLES INSTEAD. Tucking them with
+     `:first-of-type`/`:last-of-type` offsets would move them at EVERY
+     value, not just at the ends, so a handle would no longer sit on the
+     price it reports. And the percentages are written inline by jQuery
+     UI on every repaint (_refreshValue), so any CSS that fought them
+     would be overwritten on the first drag. Insetting the TRACK changes
+     only the box those honest percentages are measured against, which is
+     why it needs no JavaScript and stays correct under drag.
+
+     `margin-inline` — LOGICAL, to match the handle's own
+     `margin-inline-start` and the RTL anchoring in
+     js/spartrak-price-slider-rtl.js. A symmetric inset would survive a
+     physical property here, but a physical one would be the odd rule out
+     in a bidirectional component (CLAUDE.md section 16). */
+  margin-inline: 12px;
   border: 0;
   border-radius: 0;
   background: var(--color-border-default);
@@ -1154,6 +1478,22 @@
   background-size: 6px 10px;
   box-shadow: inset 0 0 0 2px var(--color-action-primary);
   cursor: pointer;
+  /* THIS IS WHAT MAKES THE HANDLE DRAGGABLE ON A TOUCH SCREEN.
+     Without it the handle could be TAPPED but not dragged — a tap is not a
+     pan, so it reached the widget, while a drag did not.
+
+     jQuery UI's slider is mouse-only; Mageplaza shims `touchPunch` onto it
+     (Mageplaza_Core/js/jquery.ui.touch-punch.min) to re-dispatch touch events
+     as synthetic mouse ones. But touchPunch only ever sees a gesture the
+     browser has not already claimed, and by default a drag beginning on this
+     handle is a candidate for panning its scroll container — which, inside
+     the filter DRAWER, is an `overflow-y: auto` panel that wins every time.
+
+     `none` says the gestures on this element belong to script. Scoped to the
+     24px handle alone, deliberately: the track, the sidebar and the drawer
+     keep their native scrolling, so the drawer still scrolls from anywhere
+     that is not the handle itself. */
+  touch-action: none;
 }
 
 #layered-filter-block .ui-slider .ui-slider-handle:focus-visible {
@@ -1482,8 +1822,7 @@
     /* Figma 864:20532 — the white panel: bg/surface, 16px inline padding,
        8px at the foot. Full height so the filter list can be long, and its
        own scroll container so the page behind it does not move. */
-    &.page-layout-2columns-left .columns .sidebar-main .sidebar-content,
-    &.page-layout-2columns-left .columns .sidebar-main .pin-wrapper {
+    &.page-layout-2columns-left .columns .sidebar-main .sidebar-content {
       display: flex;
       flex-direction: column;
       box-sizing: border-box;
@@ -1505,12 +1844,7 @@
       &.page-layout-2columns-left
       .columns
       .sidebar-main
-      .sidebar-content,
-    .spartrak-filters-open
-      &.page-layout-2columns-left
-      .columns
-      .sidebar-main
-      .pin-wrapper {
+      .sidebar-content {
       transform: none;
     }
   }
@@ -1518,17 +1852,43 @@
   /* ---------------------------------------------------------------
        HEADER — Figma 864:20534
        --------------------------------------------------------------- */
+  /* ORDER IS SET HERE BECAUSE THE DOM ORDER IS NOT THE SAME ON BOTH ROUTES.
+     ==================================================================
+     `.sidebar-content` is already a flex column (just above), and these
+     three are its children: head, the filter list, foot.
+
+     The layout XML asks for head first and foot last with `before="-"` /
+     `after="-"`, and on a CATEGORY page it gets them. On
+     /catalogsearch/result it does not: those attributes are resolved
+     against the siblings present when that handle merges, and the filter
+     block arrives there from a different handle (`catalogsearch.leftnav`
+     rather than `catalog.leftnav`) which merges later. The served HTML
+     comes out head -> foot -> filters, so the foot's `position: sticky;
+     bottom: 0` had nothing below it to stick past and the "اعرض النتائج"
+     button sat at the TOP of the drawer on search while staying correctly
+     at the bottom on a category.
+
+     A `<move>` in the layout is the structural answer and is in place, but
+     it cannot be the guarantee: it is resolved by the same merge machinery
+     that produced the discrepancy, and this is a mobile drawer where the
+     two ends of the panel are not negotiable. Three `order` values on a
+     column that is already flex cost nothing and cannot be undone by a
+     handle merging in a different sequence.
+
+     NO ACCESSIBILITY COST HERE, which is the usual objection to `order`:
+     both of these carry `aria-hidden="true"` in their templates, so they
+     are outside the accessibility tree and no reading order is being
+     contradicted. (That `aria-hidden` wraps a focusable button is its own
+     pre-existing problem, and a separate one.) */
   .spartrak-filter-drawer__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
     flex: none;
+    order: -1;
     padding-block: 8px;
-    /* Stays put while the filter list scrolls under it. */
-    position: sticky;
-    top: 0;
-    z-index: 2;
+    position: relative;
     background: var(--color-bg-surface);
   }
 
@@ -1581,13 +1941,16 @@
   .spartrak-filter-drawer__foot {
     display: block;
     flex: none;
+    /* LAST, whatever the served DOM order is — see the note on __head. */
+    order: 1;
     /* Pinned to the bottom of the panel while the list scrolls behind,
            so "اعرض النتائج" is reachable without scrolling to the end of
            every filter group. */
     position: sticky;
     bottom: 0;
-    padding-block: 8px;
     background: var(--color-bg-surface);
+    z-index: 1;
+    border-radius: 16px;
   }
 
   /* action/primary, radius 12, py 16, 18px bold — note the radius: the
@@ -1715,8 +2078,7 @@
   .catalog-category-view,
   .catalogsearch-result-index {
     &.page-layout-2columns-left .columns .sidebar-main,
-    &.page-layout-2columns-left .columns .sidebar-main .sidebar-content,
-    &.page-layout-2columns-left .columns .sidebar-main .pin-wrapper {
+    &.page-layout-2columns-left .columns .sidebar-main .sidebar-content {
       transition: none;
       transform: none;
     }
@@ -1727,7 +2089,7 @@
   }
 }
 @media screen and (min-width: 768px) {
-    .filter-options-content a {
-        display: flex !important;
-    }
+  .filter-options-content a {
+    display: flex !important;
+  }
 }

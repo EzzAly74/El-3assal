@@ -1,0 +1,108 @@
+<!--
+/**
+ * Copyright © ElAssal for Trading & Supply. All rights reserved.
+ */
+-->
+<!--@subject {{trans "New order #%increment_id — %grand_total" increment_id=$alert.increment_id grand_total=$alert.grand_total}} @-->
+<!--@vars {
+"var alert.increment_id":"Order Number",
+"var alert.created_at":"Order Date",
+"var alert.customer_name":"Customer Name",
+"var alert.customer_email":"Customer Email",
+"var alert.customer_phone":"Customer Phone",
+"var alert.grand_total":"Grand Total",
+"var alert.item_count":"Items Ordered",
+"var alert.payment_method":"Payment Method",
+"var alert.shipping_method":"Delivery Method",
+"var alert.status":"Order Status",
+"var formattedShippingAddress|raw":"Shipping Address",
+"var formattedBillingAddress|raw":"Billing Address",
+"layout handle=\"sales_email_order_items\" order_id=$order_id area=\"frontend\"":"Order Items Grid",
+"var direction":"Text Direction (rtl / ltr)",
+"var align":"Text Alignment (right / left)",
+"var store.frontend_name":"Store Frontend Name"
+} @-->
+
+{{template config_path="design/email/header_template"}}
+
+<table dir="{{var direction}}" style="width: 100%;">
+    <tr class="email-intro">
+        <td>
+            <h1 style="margin: 0 0 8px;">{{trans "New order #%increment_id" increment_id=$alert.increment_id}}</h1>
+            <p style="margin: 0 0 16px;">{{trans "A new order was placed on %store_name." store_name=$store.frontend_name}}</p>
+        </td>
+    </tr>
+    <tr class="email-summary">
+        <td>
+            <table class="order-details" dir="{{var direction}}" style="width: 100%; border-collapse: collapse;">
+                <tr>
+                    <th style="padding: 6px 0; text-align: {{var align}}; width: 40%;">{{trans "Order Date"}}</th>
+                    <td style="padding: 6px 0;">{{var alert.created_at}}</td>
+                </tr>
+                <tr>
+                    <th style="padding: 6px 0; text-align: {{var align}};">{{trans "Grand Total"}}</th>
+                    <td style="padding: 6px 0;"><strong>{{var alert.grand_total}}</strong></td>
+                </tr>
+                <tr>
+                    <th style="padding: 6px 0; text-align: {{var align}};">{{trans "Items Ordered"}}</th>
+                    <td style="padding: 6px 0;">{{var alert.item_count}}</td>
+                </tr>
+                <tr>
+                    <th style="padding: 6px 0; text-align: {{var align}};">{{trans "Order Status"}}</th>
+                    <td style="padding: 6px 0;">{{var alert.status}}</td>
+                </tr>
+                <tr>
+                    <th style="padding: 6px 0; text-align: {{var align}};">{{trans "Customer"}}</th>
+                    <td style="padding: 6px 0;">
+                        {{var alert.customer_name}}
+                        {{if alert.is_guest}}({{trans "guest"}}){{/if}}
+                    </td>
+                </tr>
+                {{depend alert.customer_phone}}
+                <tr>
+                    <th style="padding: 6px 0; text-align: {{var align}};">{{trans "Phone"}}</th>
+                    <td style="padding: 6px 0;" dir="ltr">{{var alert.customer_phone}}</td>
+                </tr>
+                {{/depend}}
+                {{depend alert.customer_email}}
+                <tr>
+                    <th style="padding: 6px 0; text-align: {{var align}};">{{trans "Email"}}</th>
+                    <td style="padding: 6px 0;" dir="ltr">{{var alert.customer_email}}</td>
+                </tr>
+                {{/depend}}
+                <tr>
+                    <th style="padding: 6px 0; text-align: {{var align}};">{{trans "Payment Method"}}</th>
+                    <td style="padding: 6px 0;">{{var alert.payment_method}}</td>
+                </tr>
+                {{depend alert.is_not_virtual}}
+                <tr>
+                    <th style="padding: 6px 0; text-align: {{var align}};">{{trans "Delivery Method"}}</th>
+                    <td style="padding: 6px 0;">{{var alert.shipping_method}}</td>
+                </tr>
+                {{/depend}}
+            </table>
+        </td>
+    </tr>
+    <tr class="email-information">
+        <td>
+            <table class="order-details" dir="{{var direction}}" style="width: 100%;">
+                <tr>
+                    {{depend alert.is_not_virtual}}
+                    <td class="address-details" style="vertical-align: top; padding-top: 16px;">
+                        <h3>{{trans "Shipping Address"}}</h3>
+                        <p>{{var formattedShippingAddress|raw}}</p>
+                    </td>
+                    {{/depend}}
+                    <td class="address-details" style="vertical-align: top; padding-top: 16px;">
+                        <h3>{{trans "Billing Address"}}</h3>
+                        <p>{{var formattedBillingAddress|raw}}</p>
+                    </td>
+                </tr>
+            </table>
+            {{layout handle="sales_email_order_items" order_id=$order_id area="frontend"}}
+            <p style="margin-top: 16px;">{{trans "Open Sales > Orders in the admin and search for order #%increment_id to process it." increment_id=$alert.increment_id}}</p>
+        </td>
+    </tr>
+</table>
+
+{{template config_path="design/email/footer_template"}}

@@ -1,0 +1,417 @@
+<?php
+/**
+ * Spartrak — PLP / search-results toolbar.
+ *
+ * Overrides Smartwave/porto's Magento_Catalog/templates/product/list/
+ * toolbar.phtml (the Magento\Catalog\Block\Product\ProductList\Toolbar
+ * template). Category browsing and search results share this one block, so
+ * this single file covers both.
+ *
+ * --- FIGMA PASS 2026-08-26, node 569:13635 ---------------------------
+ * Read live via the Figma MCP server (file 6FRlQfPIncVUvNiJLn2kbT). The
+ * design's toolbar is two stacked rows, 16px apart:
+ *
+ *   row 1  569:13636  results heading, pulled to the inline-start edge:
+ *                     [ 2,500+ ]  Heading/H2  arabic bold 24/1.3
+ *                     [ نتائج بحث منتجات "جون ديير" ]  Body/Small 14/1.5
+ *                     grey, with the search term itself bold + text/primary
+ *   row 2  569:13640  full width:
+ *            569:13646  three quick-sort chips at the inline-start edge,
+ *                       8px apart, each h40 / px16 / 1px border/default /
+ *                       square corners / Shadow-Input, Label/Large 14/1.3,
+ *                       with a 16px gradient icon AFTER the label in the
+ *                       LTR canvas (= at the inline-start under RTL)
+ *            569:13641  the sort control at the inline-end edge, h40 /
+ *                       px20 / same border + shadow, "الترتيب: الافتراضي"
+ *                       with a 16px chevron-down
+ *
+ * WHAT IS REUSED, NOT REBUILT
+ *   - the sort control WAS Magento's own [data-role="sorter"] <select>, with
+ *     only its chrome restyled. It is now a <details> disclosure of links,
+ *     because a native select's option LIST is drawn by the OS and no amount
+ *     of CSS can theme it — see the comment at the control itself. Sorting is
+ *     plain navigation now, so it no longer depends on the toolbar widget's
+ *     change handler (and works with JavaScript off);
+ *   - the pager is Magento's own Html\Pager child block, untouched, just
+ *     given its native anchor text so "Previous"/"Next" render as the words
+ *     the design shows (a translatable string, not CSS content);
+ *   - Porto's mobile filter-toggle anchor is carried over VERBATIM, inline
+ *     SVG included, because spartrak-plp-filter-toggle.js is already wired
+ *     to that exact element and Figma has no mobile PLP frame to replace it
+ *     with (do not swap in a different icon here on a guess);
+ *   - Porto's trailing infinite-loader script is kept unchanged.
+ *
+ * DELIBERATE OMISSIONS, per CLAUDE.md section 3 (Figma is the UI SSOT for
+ * this surface) — say the word and either comes straight back:
+ *   - the LIMITER ("products per page") and the VIEW-MODE switcher
+ *     (grid/list). Neither exists anywhere in the Figma PLP.
+ *   - the sort DIRECTION toggle (Magento's sort-asc/sort-desc anchor). The
+ *     design's sort control is a single dropdown with no direction control.
+ *
+ * THE THREE CHIPS, AND WHAT IS AND IS NOT REAL ABOUT THEM
+ * ---------------------------------------------------------------------
+ * Figma names them "الأكثر مبيعا" (best selling), "الأكثر بحثا" (most
+ * searched) and "خصومات مميزه" (special discounts). None of the three is a
+ * native Magento sort option.
+ *
+ * An earlier revision of this file rendered a chip ONLY when its sort key
+ * already existed in getAvailableOrders(), which on this catalog meant the
+ * row was empty and the design's most recognisable control was missing from
+ * the page. All three now render, always, exactly as drawn — but a chip whose
+ * sort key does not exist yet is emitted as a NON-INTERACTIVE <span>, not as
+ * an <a> pointing at a product_list_order value the toolbar would ignore.
+ *
+ * That distinction is the whole point and must not be "tidied" into a link:
+ *   - a link that silently does nothing is a broken control, and it is
+ *     announced to a screen reader and to a crawler as a real destination;
+ *   - a <span aria-disabled="true"> looks identical, is honest about being
+ *     inert, is skipped by keyboard navigation and adds no crawlable URL.
+ *
+ * The moment a sort key is registered — see below — its chip becomes a real
+ * link on the next request with no change to this file.
+ *
+ * MAKING THEM REAL. All three are computable from data Magento already keeps:
+ *   bestsellers    sales_bestsellers_aggregated_* (Magento_Sales' own
+ *                  aggregation, refreshed by its cron)
+ *   most_viewed    report_viewed_product_aggregated_* (Magento_Reports)
+ *   special_price  the native attribute, or price - final_price out of
+ *                  catalog_product_index_price
+ * Each needs (a) an afterGetAttributeUsedForSortByArray plugin on
+ * Magento\Catalog\Model\Config to register the option, and (b) something that
+ * applies the ordering — which, on a storefront running Elasticsearch, means
+ * indexing the value as a sortable field rather than bolting an ORDER BY onto
+ * a collection that has already been paginated by the search engine. That is
+ * a real piece of work with its own indexer, not a line in a template.
+ *
+ * @var $block \Magento\Catalog\Block\Product\ProductList\Toolbar
+ */
+
+$collectionSize = (int) $block->getCollection()->getSize();
+
+// Real search term, used for the results heading. Present only on
+// catalogsearch pages; a category page has no `q`.
+$searchTerm = trim((string) $block->getRequest()->getParam('q', ''));
+
+/**
+ * Quick-sort chips (Figma 569:13646). The map is the DESIGN's intent; the
+ * filter below is what keeps it honest. Order matters: the first entry is
+ * the inline-start-most chip, which under RTL is the rightmost — matching
+ * Figma, where "الأكثر مبيعا" sits furthest right.
+ *
+ * `icon` values are the exact gradient SVGs Figma exports for these three
+ * chips; all three were byte-compared against the copies already in this
+ * theme's web/images/icons/ and match, so no new asset was added:
+ *   fire-simple.svg == 569:13663 (1277 B)   trend-up.svg == 569:13656 (1720 B)
+ *   lightning.svg   == 569:13650 (1503 B)
+ */
+$quickSortMap = [
+    'bestsellers' => ['label' => __('Best selling'), 'icon' => 'fire-simple.svg'],
+    'most_viewed' => ['label' => __('Most searched'), 'icon' => 'trend-up.svg'],
+    'special_price' => ['label' => __('Special offers'), 'icon' => 'lightning.svg'],
+];
+
+$availableOrders = (array) $block->getAvailableOrders();
+$currentOrder = (string) $block->getCurrentOrder();
+
+/*
+ * SORT LINKS ARE BUILT WITH getPagerUrl(), NOT getOrderUrl().
+ *
+ * This used to read `$block->getOrderUrl($orderKey, 'desc')`, which looks like
+ * an API call and is not one: Magento\Catalog\Block\Product\ProductList\Toolbar
+ * has no getOrderUrl() in 2.4.8 (checked against the tag — this repo's vendor/
+ * is a skeleton and cannot be read). The call therefore fell through
+ * DataObject::__call to getData('order_url'), which is unset, so it returned
+ * NULL and every quick-sort chip rendered `href=""` — a link back to the
+ * current, unsorted page. Silent, because an empty href still looks like a
+ * working link and still navigates.
+ *
+ * getPagerUrl() (Toolbar.php:421) is the real method. It rebuilds the current
+ * URL with `_current => true`, so it preserves the search term, the active
+ * layered-nav filters and the page size, and overrides only the keys passed
+ * in. The keys come from the toolbar MODEL's constants rather than the literal
+ * strings 'product_list_order'/'product_list_dir', so they cannot drift from
+ * the values the toolbar's own JS config emits.
+ */
+$sortUrl = static function ($orderKey, $direction) use ($block) {
+    return (string) $block->getPagerUrl([
+        \Magento\Catalog\Model\Product\ProductList\Toolbar::ORDER_PARAM_NAME => $orderKey,
+        \Magento\Catalog\Model\Product\ProductList\Toolbar::DIRECTION_PARAM_NAME => $direction,
+    ]);
+};
+
+/*
+ * Every chip in the design is rendered. `wired` records whether the toolbar
+ * actually knows the sort key behind it, and that single flag is what decides
+ * <a> vs inert <span> below — see the header for why the distinction matters.
+ */
+$quickSorts = [];
+foreach ($quickSortMap as $orderKey => $chip) {
+    $chip['wired'] = array_key_exists($orderKey, $availableOrders);
+    $quickSorts[$orderKey] = $chip;
+}
+
+/*
+ * NOTHING IS CONFIGURED ON THE PAGER FROM HERE ANY MORE.
+ *
+ * This used to call setAnchorTextForPrevious()/setAnchorTextForNext() so core
+ * would print "السابق" / "التالي" inside the two pills. It did not work — both
+ * rendered with the CSS arrow and no words — and rather than keep guessing at
+ * core's conditions for honouring a setter applied from a template that runs
+ * before the pager renders, the words now live in the markup itself:
+ * Magento_Theme/templates/html/pager.phtml in this theme.
+ *
+ * The pager block is still NOT rendered here. list.phtml renders it once, on
+ * its own, below the grid where Figma puts it (node 569:14143).
+ */
+?>
+<?php if ($collectionSize) : ?>
+    <?php /*
+      `data-spartrak-nav-loader` OPTS THIS SUBTREE INTO THE PROJECT LOADER.
+      Sorting, changing the page size and the active-filter chips are all links
+      that reload the page with the grid rewritten, and a shopper IS waiting on
+      the result — so the overlay is raised for them. It is an opt-in and
+      nothing else on the page carries it; js/spartrak-nav-pending.js records
+      why the default is off and which other template applies it.
+    */ ?>
+    <div class="toolbar toolbar-products spartrak-toolbar" data-spartrak-nav-loader data-mage-init='<?= /* @noEscape */ $block->getWidgetOptionsJson() ?>'>
+
+
+        <?php /*
+          Row 1 — results heading (Figma 569:13636). DOM order is
+          [count, label] so that under dir=rtl the number lands at the
+          inline-start (right) edge with the sentence to its left, exactly
+          as the design renders, and mirrors cleanly for an LTR store.
+          The count is the collection's real size — no "+" flourish is
+          added, because that would misstate a real number.
+        */ ?>
+        <p class="spartrak-toolbar__head">
+            <strong class="spartrak-toolbar__count"><?= $block->escapeHtml(number_format($collectionSize)) ?></strong>
+            <span class="spartrak-toolbar__label">
+                <?php if ($searchTerm !== '') : ?>
+                    <?= $block->escapeHtml(__('Product search results for')) ?>
+                    &ldquo;<strong class="spartrak-toolbar__term"><?= $block->escapeHtml($searchTerm) ?></strong>&rdquo;
+                <?php else : ?>
+                    <?= $block->escapeHtml(__('products')) ?>
+                <?php endif; ?>
+            </span>
+        </p>
+
+        <?php /* Row 2 — quick-sort chips + the sort control (Figma 569:13640). */ ?>
+        <div class="spartrak-toolbar__controls">
+            <?php /*
+              ===================================================================
+              QUICK-SORT CHIPS — COMMENTED OUT 2026-09-21, TEMPORARILY
+              ===================================================================
+              None of the three sort keys (bestsellers / most_viewed /
+              special_price) is registered on this storefront, so every chip was
+              rendering in its `--pending` state: pixel-identical to a live chip,
+              and inert. Three buttons on the category toolbar that answer a
+              click with silence.
+
+              Commented rather than deleted, at the client's request, because
+              the chips are a real Figma control (569:13646) and are expected
+              back once the sort keys exist. Everything they need is still in
+              place and untouched:
+
+                - $quickSortMap and the $quickSorts loop above still build the
+                  data, so nothing below has to be rewritten to restore it;
+                - .spartrak-chip / --active / --pending are still in
+                  components/_plp.less;
+                - the three gradient icons are still in web/images/icons/;
+                - the three labels are still in i18n/ar_EG.csv.
+
+              TO RESTORE: delete this comment opener and the closing one after
+              the </div>, and nothing else. The chips come back exactly as they
+              were, and any key that has since been registered comes back WIRED
+              — as a real <a> — with no further change, because `$chip['wired']`
+              is still computed above.
+
+              The header's "MAKING THEM REAL" section lists what each key needs.
+
+              NOT removable in layout XML, which is why this is done here: the
+              chips are built inline in this template, not by a block of their
+              own, so there is no name for `<referenceBlock remove="true"/>` to
+              point at. Removing the toolbar block itself would take the results
+              count and the sort control down with it.
+
+              WHY `if (false)` AND NOT A BLOCK COMMENT. The markup below already
+              carries a C-style comment of its own — the note on the inert
+              <span> — and PHP block comments do not nest: the inner terminator
+              closes the outer comment, and everything after it parses as live
+              code. That is a real parse error, not a theoretical one; it is
+              what this file did on the first attempt at disabling this.
+
+              `if (false)` has no nesting to get wrong, keeps the markup visible
+              to linters and IDEs instead of hiding it inside a comment, and
+              reads as unambiguously disabled.
+            */ ?>
+            <?php if (false) : ?>
+            <div class="spartrak-toolbar__quick">
+                <?php foreach ($quickSorts as $orderKey => $chip) : ?>
+                    <?php
+                    $isActive = $chip['wired'] && $currentOrder === $orderKey;
+                    // One shared inner body, so a wired and an unwired chip
+                    // are pixel-identical and can never drift apart.
+                    $chipIcon = $block->escapeUrl($block->getViewFileUrl('images/icons/' . $chip['icon']));
+                    $chipClass = 'spartrak-chip'
+                        . ($isActive ? ' spartrak-chip--active' : '')
+                        . ($chip['wired'] ? '' : ' spartrak-chip--pending');
+                    ?>
+                    <?php if ($chip['wired']) : ?>
+                        <a class="<?= $block->escapeHtmlAttr($chipClass) ?>"
+                           href="<?= $block->escapeUrl($sortUrl($orderKey, 'desc')) ?>"
+                           <?= $isActive ? 'aria-current="true"' : '' ?>>
+                    <?php else : ?>
+                        <?php /*
+                          NOT a link and NOT a disabled <button>. There is no
+                          destination to point at yet, so an <a> would be a
+                          broken control announced as a real one; and a
+                          <button disabled> would still be a form control the
+                          design does not draw, greyed by the UA. A span with
+                          aria-disabled is inert, keyboard-skipped, crawler-
+                          invisible and visually identical to the real thing.
+                        */ ?>
+                        <span class="<?= $block->escapeHtmlAttr($chipClass) ?>" aria-disabled="true">
+                    <?php endif; ?>
+                            <img class="spartrak-chip__icon"
+                                 src="<?= /* @noEscape */ $chipIcon ?>"
+                                 alt=""
+                                 width="16"
+                                 height="16"
+                                 loading="lazy"
+                                 decoding="async" />
+                            <span class="spartrak-chip__label"><?= $block->escapeHtml($chip['label']) ?></span>
+                    <?php if ($chip['wired']) : ?>
+                        </a>
+                    <?php else : ?>
+                        </span>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; /* quick-sort chips — see the note above this block */ ?>
+
+            <?php if (count($availableOrders) > 1) : ?>
+                <?php /*
+                  THE SORT CONTROL IS A DISCLOSURE OF LINKS, NOT A <select>.
+
+                  It used to be `<select data-role="sorter">`, and the box around
+                  it was — and still is — pixel-correct against Figma 510:7206.
+                  What was wrong was the part CSS cannot reach: a native select's
+                  OPTION LIST is drawn by the operating system, so on macOS the
+                  panel came up as a blue-highlighted Aqua popup with none of this
+                  theme's type, colour or spacing. `appearance: none` styles the
+                  closed box only; there has never been a cross-browser way to
+                  style the open list, and the CSS-4 property that will
+                  (`appearance: base-select`) is Chrome-only.
+
+                  So the list becomes markup we own. Each option is a real <a> to
+                  the sorted URL, built by the $sortUrl helper above — which means
+                  SORTING WORKS WITH JAVASCRIPT OFF, and which is also what
+                  uncovered that the chips' hrefs were empty (see that comment).
+                  <details>/<summary> supplies the open/close state, the
+                  keyboard behaviour and the implicit aria-expanded natively, so
+                  the only script involved is the shared light-dismiss helper
+                  (close on outside click / Escape) that the language and currency
+                  switchers already use. No new JS module, no widget.
+
+                  getCurrentDirection() is carried through rather than hardcoding
+                  'desc' as the chips do: the chips ARE a direction ("best
+                  selling" is only meaningful descending), whereas changing the
+                  sort FIELD should not silently flip the order the shopper is
+                  already reading in.
+
+                  Dropping [data-role=sorter] leaves Magento's toolbar widget with
+                  nothing to bind — an empty jQuery set, so a no-op, not an error.
+                  Checked: no Mageplaza module references the sorter either, and
+                  AjaxLayer (which re-templates this page) binds toolbar LINKS,
+                  which is exactly what these now are.
+                */ ?>
+                <?php
+                $currentOrderLabel = $availableOrders[$currentOrder] ?? reset($availableOrders);
+                $currentDirection = (string) $block->getCurrentDirection();
+                ?>
+                <details class="spartrak-toolbar__sort spartrak-sorter"
+                         data-mage-init='{"spartrakDisclosure":{}}'>
+                    <summary class="spartrak-sorter__toggle">
+                        <span class="spartrak-sorter__text">
+                            <span class="spartrak-sorter__label"><?= $block->escapeHtml(__('Sort:')) ?></span>
+                            <span class="spartrak-sorter__current"><?= $block->escapeHtml(__($currentOrderLabel)) ?></span>
+                        </span>
+                        <span class="spartrak-sorter__chevron" aria-hidden="true"></span>
+                    </summary>
+                    <ul class="spartrak-sorter__panel">
+                        <?php foreach ($availableOrders as $orderKey => $orderLabel) : ?>
+                            <?php $isCurrentOrder = $currentOrder === (string) $orderKey; ?>
+                            <li class="spartrak-sorter__item">
+                                <a class="spartrak-sorter__option<?= $isCurrentOrder ? ' spartrak-sorter__option--current' : '' ?>"
+                                   href="<?= $block->escapeUrl($sortUrl($orderKey, $currentDirection)) ?>"
+                                   <?= $isCurrentOrder ? 'aria-current="true"' : '' ?>>
+                                    <?= $block->escapeHtml(__($orderLabel)) ?>
+                                </a>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </details>
+            <?php endif; ?>
+
+            <?php /*
+              THE MOBILE FILTER BUTTON — Figma 864:20389.
+
+              Porto ships this control as an <a href="#"> at the very TOP of
+              the toolbar, above the results heading. Two things are changed
+              and both are deliberate:
+
+                - it MOVES here, beside the sort control, because that is
+                  where the design puts it: one row of two equal controls
+                  under the quick-sort chips;
+                - it becomes a <button>. It opens a drawer rather than
+                  navigating, and `href="#"` on a control that never goes
+                  anywhere adds a history entry and a jump-to-top on every
+                  press.
+
+              Porto's own class names are KEPT so nothing else that keys off
+              them breaks, and its inline SVG is carried over verbatim — it is
+              the sliders glyph the design draws, and it already ships here.
+
+              Rendered unconditionally: the stylesheet shows it only below the
+              collapse breakpoint, so the desktop sidebar is untouched.
+            */ ?>
+            <?php /*
+              MOUNTED HERE, ON THE TRIGGER ITSELF.
+
+              It used to be mounted from layout as a data-mage-init attribute
+              on <body>, declared separately in the category and the search
+              layout XML. Two files had to keep a widget name in sync with
+              this template for the button to do anything, and when the chain
+              broke it broke silently. The behaviour now ships with the markup
+              it belongs to, and the search route picks it up for free because
+              both routes render this same toolbar.
+
+              The module delegates from `document`, so it does not care that
+              it is mounted on the trigger rather than on an ancestor of the
+              sidebar it opens.
+            */ ?>
+            <button type="button"
+                    class="porto-product-filters-toggle spartrak-toolbar__filter"
+                    data-mage-init='{"spartrakPlpFilterToggle":{}}'
+                    data-filter-drawer-open
+                    aria-haspopup="dialog"
+                    aria-expanded="false">
+                <svg data-name="Layer 3" id="Layer_3" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><line class="cls-1" x1="15" x2="26" y1="9" y2="9"></line><line class="cls-1" x1="6" x2="9" y1="9" y2="9"></line><line class="cls-1" x1="23" x2="26" y1="16" y2="16"></line><line class="cls-1" x1="6" x2="17" y1="16" y2="16"></line><line class="cls-1" x1="17" x2="26" y1="23" y2="23"></line><line class="cls-1" x1="6" x2="11" y1="23" y2="23"></line><path class="cls-2" d="M14.5,8.92A2.6,2.6,0,0,1,12,11.5,2.6,2.6,0,0,1,9.5,8.92a2.5,2.5,0,0,1,5,0Z"></path><path class="cls-2" d="M22.5,15.92a2.5,2.5,0,1,1-5,0,2.5,2.5,0,0,1,5,0Z"></path><path class="cls-3" d="M21,16a1,1,0,1,1-2,0,1,1,0,0,1,2,0Z"></path><path class="cls-2" d="M16.5,22.92A2.6,2.6,0,0,1,14,25.5a2.6,2.6,0,0,1-2.5-2.58,2.5,2.5,0,0,1,5,0Z"></path></svg>
+                <span class="spartrak-toolbar__filter-label"><?= $block->escapeHtml(__('Filter')) ?></span>
+                <span class="spartrak-toolbar__filter-chevron" aria-hidden="true"></span>
+            </button>
+        </div>
+    </div>
+<?php endif; ?>
+<script>
+    require([
+        'jquery'
+    ], function ($) {
+        'use strict';
+        if ($('.layered-filter-block-container').length == 0) {
+            $('.infinite-loader').hide();
+            $('.toolbar.toolbar-products').show();
+        }
+    });
+</script>

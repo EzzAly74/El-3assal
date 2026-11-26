@@ -37,8 +37,8 @@ use Magento\Framework\Setup\Patch\DataPatchInterface;
  */
 class AddPhoneAttributes implements DataPatchInterface
 {
-    private const ATTRIBUTE_PHONE_NUMBER = 'phone_number';
-    private const ATTRIBUTE_PHONE_VERIFIED_AT = 'phone_verified_at';
+    public const ATTRIBUTE_PHONE_NUMBER = 'phone_number';
+    public const ATTRIBUTE_PHONE_VERIFIED_AT = 'phone_verified_at';
 
     public function __construct(
         private readonly ModuleDataSetupInterface $moduleDataSetup,

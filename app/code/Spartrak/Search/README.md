@@ -87,11 +87,18 @@ Read-only and GET-only, so there is no CSRF surface.
 ## Caching
 
 The rendered fragment is cached under a key covering store, currency, customer
-group, both limits and the lower-cased query, tagged with
-`Magento\Catalog\Model\Product::CACHE_TAG`. Customer group is in the key because
+group, both limits and the lower-cased query. Customer group is in the key because
 prices are group-specific — serving one group's prices to another would be a
-correctness bug, not a performance win. A product save clears the panel
-regardless of the configured lifetime.
+correctness bug, not a performance win.
+
+It is tagged `spartrak_search_suggest`, and
+`Plugin\Indexer\ExpireSuggestionsOnIndexWrite` registers that tag in core's
+`CacheContext` whenever documents are written to or removed from the search
+index. Core's indexer plugins clean it once per batch (cron mview run, reindex
+on save, full reindex), so the panel never shows fewer products than the results
+page once the index has them. Tagging with `Product::CACHE_TAG` alone was not
+enough: an admin product save does not clean that generic tag, and with
+indexers on Update by Schedule the index only changes on the next cron run.
 
 ## Admin
 

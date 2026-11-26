@@ -60,6 +60,32 @@ define(["ko"], function (ko) {
         : null,
     );
 
+  /**
+   * ===================================================================
+   * A DEPOT THE SHOPPER ADDED THEMSELVES (Figma 1538:11332 / 1540:12040)
+   * ===================================================================
+   * { name, details, regionId, region } or null.
+   *
+   * It is NOT a depot record — it is never written to the depot table. It
+   * travels with this order only: onto the quote address at the shipping
+   * step, and from there into an order note for the admin
+   * (Spartrak\PickupLocation\Plugin\Checkout\ApplyPickupLocation and
+   * Observer\NoteCustomDepotOnOrder).
+   *
+   * Choosing it puts CUSTOM_DEPOT_ID in the one selection slot below, so
+   * everything that asks "has a location been chosen?" (the CTA gate, the
+   * rate reconciliation, the payload) keeps working without knowing
+   * custom depots exist. Seeded from the quote, like the slot itself.
+   */
+  var CUSTOM_DEPOT_ID = -1,
+    customDepot = ko.observable(
+      (config.depot && config.depot.custom) || null,
+    );
+
+  if (config.selected && config.selected.custom) {
+    selectedLocation({ type: "depot", id: CUSTOM_DEPOT_ID });
+  }
+
   // A quote that already carries a pickup location opens on that segment.
   if (config.selected && config.selected.type) {
     selectedMode(config.selected.type);
@@ -128,6 +154,16 @@ define(["ko"], function (ko) {
 
     select: function (type, id) {
       selectedLocation({ type: type, id: Number(id) });
+    },
+
+    CUSTOM_DEPOT_ID: CUSTOM_DEPOT_ID,
+    customDepot: customDepot,
+
+    /**
+     * True when the current choice is the shopper's own depot.
+     */
+    isCustomDepotSelected: function () {
+      return this.currentLocationId() === CUSTOM_DEPOT_ID && !!customDepot();
     },
   };
 });

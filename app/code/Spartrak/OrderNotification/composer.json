@@ -1,0 +1,19 @@
+{
+    "name": "spartrak/module-order-notification",
+    "description": "Emails a dashboard-configured address (validated server-side) when an order is placed: a staff alert in the order store's language (Arabic or English), queued at checkout in one INSERT and sent by cron so checkout is never slowed by mail delivery.",
+    "type": "magento2-module",
+    "require": {
+        "php": "~8.2.0||~8.3.0||~8.4.0",
+        "magento/framework": "*",
+        "magento/module-config": "*",
+        "magento/module-cron": "*",
+        "magento/module-email": "*",
+        "magento/module-quote": "*",
+        "magento/module-sales": "*",
+        "magento/module-store": "*"
+    },
+    "autoload": {
+        "files": ["registration.php"],
+        "psr-4": {"Spartrak\\OrderNotification\\": ""}
+    }
+}

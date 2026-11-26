@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<!--
+  ===========================================================================
+  THE SHOPPER'S ORDER NOTE, ON THE ADMIN ORDER SCREENS
+  ===========================================================================
+  Reported: "comment on order does not appear anywhere and it should appear
+  for admin."
+
+  Correct, and it was never lost - only never drawn. See
+  Block\Adminhtml\Order\View\CustomerNote for where the note is stored, why
+  `sales_order.customer_note` has held it all along, and why nothing in
+  Magento 2.4.8's order VIEW ever reads it back.
+
+  `order_info` is core's "Order & Account Information" block and its template
+  calls `$block->getChildHtml()` inside the Order Date / Order Status table.
+  Declaring the note as a CHILD of that block is therefore the whole
+  integration: no template override, no <move>, and no extra section on a
+  screen that already has several.
+
+  ===========================================================================
+  WHY `default` AND NOT `sales_order_view`
+  ===========================================================================
+  Core declares `order_info` on five admin handles - the order view, and the
+  view and create screens for invoices and credit memos. A delivery
+  instruction is at least as useful to whoever is raising the invoice or
+  packing the parcel as it is to whoever is reading the order, so it is
+  declared once here and appears on all five.
+
+  `referenceBlock` naming an element that is not on the current handle is a
+  no-op in Magento's layout merger, so the other admin screens pay one
+  ignored merge entry, cached with the rest of the layout.
+
+  The block emits nothing at all when the order has no note - most do not -
+  so there is no empty row to train staff to ignore.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceBlock name="order_info">
+            <block class="Spartrak\Checkout\Block\Adminhtml\Order\View\CustomerNote"
+                   name="spartrak.order.customer_note"
+                   template="Spartrak_Checkout::order/view/customer-note.phtml"/>
+        </referenceBlock>
+    </body>
+</page>
