@@ -340,6 +340,29 @@ final class DeliveryStatus
     }
 
     /**
+     * Have the goods left the building?
+     *
+     * The three forms of station two plus station three — every status that
+     * means the parcel is no longer in our hands, whichever channel carried it.
+     * Stated here, once, because the screens that ask it are spread across two
+     * modules and used to each keep their own list: the driver card named two
+     * of the four and therefore vanished on a `موقف` order whose admin had set
+     * `جاهز للاستلام من الموقف` rather than `شحنتك في الطريق اليك`.
+     *
+     * Not the whole answer on its own — an order invoiced and shipped the
+     * ordinary Magento way never passes through any of these, so callers also
+     * read the state. See ViewModel\OrderConsignment::isDispatched().
+     */
+    public static function isDispatchedStatus(?string $status): bool
+    {
+        return in_array(
+            $status,
+            [self::OUT_FOR_DELIVERY, self::READY_FOR_PICKUP, self::READY_AT_STATION, self::DELIVERED],
+            true
+        );
+    }
+
+    /**
      * Where a status sits in the workflow, 0-based, or null for one outside it
      * (core's pending, canceled, holded, fraud, closed...).
      *

@@ -4,6 +4,44 @@ Catalog extensions for the storefront: specification attributes, item codes,
 search tuning, category hero/promo, brand navigation, SVG swatches — and the
 **brand → model relation** described here.
 
+## One SKU, many models
+
+`model` is a **multiselect** (`Setup\Patch\Data\AllowManyModelsPerProduct`).
+A spare part is not made for one machine — the same pump fits the 80 and the
+1104 — and the attribute now says so.
+
+`brand` stays **single-valued**, deliberately: it is a Visual Swatch whose
+per-option logos drive the header pane, the homepage strip and the brand page
+(`ViewModel\BrandNavigation`), and Magento only offers swatches on a
+single-select. Making it a multiselect would take brand artwork away from the
+admin's own screen.
+
+What the conversion involves, and why, is in the patch's own header: the
+values move from `catalog_product_entity_int` to `catalog_product_entity_text`
+(`backend_type` **must** be `text` — that is what Magento's EAV filter indexer
+tests before it will index a multiselect), `backend_model` becomes core's
+`ArrayBackend`, and both the product-EAV and the search indexers are
+**invalidated**, not run. **A reindex is required before the filter and the
+part finder are correct.**
+
+> `AddPartSpecAttributes` records that a multiselect was tried and abandoned
+> because Elasticsearch would map it as a text field and every aggregation
+> would fail. That is true of
+> `Elasticsearch\…\FieldType\Resolver\CompositeResolver`, which this store does
+> not run: both 2.4.8 engines (`opensearch`, `elasticsearch8`) wire their field
+> mapper to `elasticsearch5FieldProvider`, whose resolver opens with
+> `KeywordType` — and that returns **keyword** for any `isComplexType()`
+> attribute, `multiselect` included. Keyword fields aggregate. The full class
+> list is in `AllowManyModelsPerProduct`.
+
+Nothing downstream needed changing for the extra values, and that is a
+property of the design rather than luck: Magento's EAV filter index writes
+**one row per option**, so the part finder's two queries
+(Spartrak_Homepage `CascadeModelIndex`, `CascadeCategoryIndex`) see a
+two-model product under both of its models with no new code, and the product
+sheet already had a `multiselect` column kind on both sides
+(`ProductValues`, `RowComparator`).
+
 ## Brand → model links
 
 Which `model` options belong to which `brand` option. Table
@@ -18,14 +56,24 @@ on delete.
   only be paired with those brands; a model with no links is unconstrained; a
   brand with no links shows, in the finder, every model its products carry. So
   the relation can be loaded gradually without breaking anything.
+- **With many models the rule is applied per model**, unchanged in substance:
+  a product is legal when *every* model it carries belongs to its brand.
+  `rejectedModels()` answers with the ones that do not — one indexed query for
+  the whole list — and both enforcement points name every offender in one
+  message, because correcting a sheet one model per upload is not a workflow.
 
 ### Where it applies
 
 | Surface | Effect |
 |---|---|
 | Part finder (homepage + category quick search) | Model lists the brand's linked models that have products (Spartrak_Homepage `Model\Cascade\ModelOptions`). |
-| Excel product import | Rows creating a product or changing Brand/Model must pair a linked model with one of its brands (`Model\BrandModel\ProductRowValidator`). |
-| Admin product form | Same rule on save, when brand or model changes (`Observer\ValidateBrandModelPair`, adminhtml only). |
+| Excel product import | Rows creating a product or changing Brand/Model must pair every model in the cell with one of its brands (`Model\BrandModel\ProductRowValidator`). |
+| Admin product form | Same rule on save, when the brand or the model SET changes (`Observer\ValidateBrandModelPair`, adminhtml only). |
+
+The model set is compared through `Model\BrandModel\ModelValues`, never
+`Product::dataHasChangedFor()`: core would compare the stored `"12,13"` with
+the form's posted `['12','13']` and call every save a change, which would
+apply the rule to products nobody edited.
 
 Not enforced: Magento's own System > Data Transfer > Import and mass "Update
 attributes" (no product-save event). Use the Excel import for brand/model data.

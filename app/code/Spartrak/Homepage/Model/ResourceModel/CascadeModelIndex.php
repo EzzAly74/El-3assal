@@ -24,8 +24,24 @@ use Magento\Framework\App\ResourceConnection;
  * assignment instead of restating them — so the Model dropdown can never offer
  * a model whose only products are disabled or unassigned.
  *
- * `model` and `brand` are both filterable selects (Setup\Patch\Data\
- * AddPartSpecAttributes in Spartrak_Catalog), so both are in it.
+ * `brand` is a filterable select and `model` a filterable MULTISELECT
+ * (Spartrak_Catalog's AddPartSpecAttributes, then AllowManyModelsPerProduct),
+ * so both are in it.
+ *
+ * ===========================================================================
+ * MANY MODELS PER PRODUCT NEEDED NO CHANGE HERE, AND THAT IS NOT LUCK
+ * ===========================================================================
+ * Magento indexes a multiselect ONE ROW PER OPTION — `Catalog\Model\
+ * ResourceModel\Product\Indexer\Eav\Source::_prepareMultiselectIndex()` splits
+ * the stored "12,13" and writes a row for each — which is the same shape a
+ * select produces, only more of them. So a part that fits the 80 and the 1104
+ * is simply found under both, by the query below exactly as it stands, and the
+ * brand join still means what it meant: that product, of that brand.
+ *
+ * THE DEPENDENCY WORTH KNOWING. That split only happens for an attribute whose
+ * `backend_type` is `text`; the indexer tests it by name. If `model` ever goes
+ * back to being stored anywhere else, this query silently returns nothing for
+ * it rather than failing, and the finder's Model list quietly empties.
  *
  * ===========================================================================
  * BRAND FIRST, THEN THE BRAND'S LINKED MODELS (2026-11-24)

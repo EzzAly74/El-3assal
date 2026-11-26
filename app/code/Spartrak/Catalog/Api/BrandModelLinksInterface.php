@@ -63,6 +63,25 @@ interface BrandModelLinksInterface
     public function isAllowed(int $brandOptionId, int $modelOptionId): bool;
 
     /**
+     * Of these models, which ones this brand may NOT carry — the many-valued
+     * form of isAllowed(), for the one SKU that fits several models.
+     *
+     * The rule is applied PER MODEL and it is unchanged: a model linked to
+     * brands may only travel with one of them, a model linked to none is
+     * unconstrained. A product's model list is legal when every entry in it
+     * is, so this answers with the entries that are not — the callers name
+     * them, and a message that names the offending model is the difference
+     * between a rule somebody can satisfy and one they have to guess at.
+     *
+     * Returned in the order they were given, so an admin reading the error
+     * sees them in the order they chose them. One query for the whole list.
+     *
+     * @param int[] $modelOptionIds
+     * @return int[] the subset this brand is not linked to
+     */
+    public function rejectedModels(int $brandOptionId, array $modelOptionIds): array;
+
+    /**
      * Every link, as brand option id => model option ids.
      *
      * @return array<int, int[]>

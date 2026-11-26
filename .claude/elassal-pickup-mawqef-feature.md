@@ -335,6 +335,21 @@ coding slip:
     `تم الاستلام` — that they had collected an order still in a vehicle.
 11. **The consignment form was available before payment**, so a driver's phone
     number could be published on the order page of an unpaid order.
+12. **A recorded driver could be invisible.** The question "must a driver be
+    supplied?" (a rule about the operator's network) and "is one carrying this
+    order?" (a fact about this shipment) were one boolean. A `موقف مخصص` — a
+    depot the shopper typed at checkout — has no network record, so the answer
+    was "no driver required", correctly; but the customer's page read that as
+    "no driver", hid the card a dispatcher had just filled in, and described
+    the order in the **branch** channel's words while it was in a stranger's
+    vehicle. The two questions are now separate
+    (`ConsignmentPolicy::requiresConsignment()` / `carriesWithDriver()`): the
+    gate still demands nothing of a station we know nothing about, and a
+    driver that has been recorded is always shown.
+13. **The card named two of station two's three statuses.** It appeared for
+    `شحنتك في الطريق اليك` and `تم الاستلام` only, so a `موقف` order moved to
+    station two with its own channel's status — `جاهز للاستلام من الموقف` —
+    showed no card.
 
 ### Still outstanding
 

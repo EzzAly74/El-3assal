@@ -15,8 +15,19 @@ use Spartrak\DataTransfer\Model\Product\ProductValues;
 use Spartrak\DataTransfer\Model\Product\RowValidatorInterface;
 
 /**
- * The product Excel sheet's brand/model check: a row may not pair a linked
- * model with a brand it is not linked to (BrandModelLinksInterface::isAllowed).
+ * The product Excel sheet's brand/model check: a row's models must all belong
+ * to its brand (BrandModelLinksInterface::rejectedModels).
+ *
+ * ===========================================================================
+ * THE MODEL CELL HOLDS A LIST
+ * ===========================================================================
+ * `model` is a multiselect since Setup\Patch\Data\AllowManyModelsPerProduct,
+ * so the sheet's Model column carries "80,1104" — Magento's own multi-value
+ * separator, the same one the export writes
+ * (Spartrak_DataTransfer's ProductValues) and the same one its import reads
+ * back. Each label is resolved and checked on its own, and the error names
+ * every model that does not belong, not just the first: an admin correcting a
+ * 3,000-row sheet one model per upload is the failure mode this avoids.
  *
  * ONLY ROWS THAT TOUCH THE PAIR are checked — a new product, or a row whose
  * Brand or Model cell changes. A sheet that edits prices on products whose
@@ -81,21 +92,48 @@ class ProductRowValidator implements RowValidatorInterface
 
             foreach ($checked as [$rowNumber, $values, $id]) {
                 $brand = $this->effective($values, OptionLabels::BRAND, $stored[$id] ?? []);
-                $model = $this->effective($values, OptionLabels::MODEL, $stored[$id] ?? []);
+                $models = $this->effectiveModels($values, $stored[$id] ?? []);
 
-                if ($brand === '' || $model === '') {
+                if ($brand === '' || $models === []) {
                     continue;
                 }
 
                 $brandId = $this->optionLabels->find(OptionLabels::BRAND, $brand);
-                $modelId = $this->optionLabels->find(OptionLabels::MODEL, $model);
 
-                if ($brandId !== null && $modelId !== null) {
-                    $pairs[] = [$rowNumber, $brand, $model, $brandId, $modelId];
+                if ($brandId === null) {
+                    continue;
+                }
+
+                $modelIds = [];
+
+                foreach ($models as $model) {
+                    $modelId = $this->optionLabels->find(OptionLabels::MODEL, $model);
+
+                    if ($modelId !== null) {
+                        // Keyed by id so a cell naming the same model twice
+                        // reports it once, with the label as typed.
+                        $modelIds[$modelId] = $model;
+                    }
+                }
+
+                if ($modelIds !== []) {
+                    $pairs[] = [$rowNumber, $brand, $brandId, $modelIds];
                 }
             }
 
-            $this->links->preloadModels(array_column($pairs, 4));
+            // ONE query for the whole sheet, before any row is judged — the
+            // rest of this method then reads an in-memory map. Accumulated in
+            // a loop rather than by spreading one array per row into
+            // array_merge(), which on a 9,000-row sheet is 9,000 arguments.
+            $everyModelId = [];
+
+            foreach ($pairs as $pair) {
+                foreach (array_keys($pair[3]) as $modelId) {
+                    $everyModelId[$modelId] = $modelId;
+                }
+            }
+
+            $this->links->preloadModels($everyModelId);
 
             $brandLabels = $this->optionLabels->adminLabels(OptionLabels::BRAND);
         } catch (LocalizedException $exception) {
@@ -105,26 +143,52 @@ class ProductRowValidator implements RowValidatorInterface
 
         $errors = [];
 
-        foreach ($pairs as [$rowNumber, $brand, $model, $brandId, $modelId]) {
-            if ($this->links->isAllowed($brandId, $modelId)) {
+        foreach ($pairs as [$rowNumber, $brand, $brandId, $modelIds]) {
+            $rejected = $this->links->rejectedModels($brandId, array_keys($modelIds));
+
+            if ($rejected === []) {
                 continue;
             }
 
-            $allowed = array_map(
-                static fn (int $id): string => $brandLabels[$id] ?? (string) $id,
-                $this->links->getBrandIds($modelId)
+            $details = array_map(
+                function (int $modelId) use ($modelIds, $brandLabels): string {
+                    $allowed = array_map(
+                        static fn (int $id): string => $brandLabels[$id] ?? (string) $id,
+                        $this->links->getBrandIds($modelId)
+                    );
+
+                    return (string) __('"%1" belongs to %2', $modelIds[$modelId], implode(', ', $allowed));
+                },
+                $rejected
             );
 
             $errors[] = (string) __(
-                'Row %1: the model "%2" belongs to %3, not to the brand "%4". Correct the brand or the model, or link them in Catalog > Inventory > Brands & Models.',
+                'Row %1: these models do not belong to the brand "%2": %3. '
+                . 'Correct the brand or the models, or link them in Catalog > Inventory > Brands & Models.',
                 $rowNumber,
-                $model,
-                implode(', ', $allowed),
-                $brand
+                $brand,
+                implode((string) __('; '), $details)
             );
         }
 
         return $errors;
+    }
+
+    /**
+     * The models the row will END UP with, as labels.
+     *
+     * The Model cell is one string holding a list, so the whole cell decides:
+     * a cell with a value replaces the stored list entirely (Magento's import
+     * does not merge multiselects), an empty cell keeps it, and
+     * __EMPTY__VALUE__ clears it.
+     *
+     * @param array<string, string> $values
+     * @param array<string, string|int|float|null> $stored
+     * @return string[]
+     */
+    private function effectiveModels(array $values, array $stored): array
+    {
+        return ModelValues::splitLabels($this->effective($values, OptionLabels::MODEL, $stored));
     }
 
     /**

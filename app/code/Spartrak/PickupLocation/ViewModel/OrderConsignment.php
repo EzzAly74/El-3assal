@@ -72,10 +72,16 @@ class OrderConsignment implements ArgumentInterface
      * carrying it and there is no name, number or plate to print. See
      * Model\ConsignmentPolicy, which the admin panel and the dispatch gate read
      * too, so the three cannot disagree about which orders have a driver.
+     *
+     * `carriesWithDriver()`, NOT `requiresConsignment()`. The second asks
+     * whether the NETWORK demands a driver, and a depot the customer typed in
+     * themselves (`موقف مخصص`) has no network record to ask — so a dispatcher
+     * could fill in the driver, the plate and the photo, save them, and this
+     * card still refused to render. A driver that has been recorded is shown.
      */
     public function isVisible(?OrderInterface $order): bool
     {
-        if ($order === null || !$this->policy->requiresConsignment($order)) {
+        if ($order === null || !$this->policy->carriesWithDriver($order)) {
             return false;
         }
 
@@ -161,9 +167,15 @@ class OrderConsignment implements ArgumentInterface
      */
     private function isDispatched(OrderInterface $order): bool
     {
-        $status = (string) $order->getStatus();
-
-        if ($status === DeliveryStatus::OUT_FOR_DELIVERY || $status === DeliveryStatus::DELIVERED) {
+        /*
+         * EVERY form of station two, not just the courier's. This read
+         * `OUT_FOR_DELIVERY || DELIVERED`, and `جاهز للاستلام من الموقف`
+         * (READY_AT_STATION) is neither — so a `موقف` order moved to station
+         * two with its OWN channel's status had its driver card suppressed on
+         * the one page the customer reads it from. The list lives in
+         * Model\DeliveryStatus now, beside the statuses themselves.
+         */
+        if (DeliveryStatus::isDispatchedStatus((string) $order->getStatus())) {
             return true;
         }
 

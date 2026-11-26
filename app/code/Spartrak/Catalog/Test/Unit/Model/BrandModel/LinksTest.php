@@ -64,6 +64,47 @@ class LinksTest extends TestCase
         self::assertTrue($this->links->isAllowed(5, 0));
     }
 
+    /**
+     * One SKU, several models: the rule is applied to each and only the
+     * entries that break it come back.
+     */
+    public function testRejectedModelsNamesEveryModelTheBrandMayNotCarry(): void
+    {
+        $this->resource->expects(self::once())
+            ->method('getBrandIdsForModels')
+            // 80 is Fiat/Russia/Zetor, 1104 is Perkins only, 6C is unlinked.
+            ->willReturn([80 => [1, 2, 3], 1104 => [7]]);
+
+        // Asked as Fiat: 80 is hers, 1104 is not, 6C is nobody's.
+        self::assertSame([1104], $this->links->rejectedModels(1, [80, 1104, 6]));
+    }
+
+    public function testRejectedModelsAcceptsAFullyLinkedList(): void
+    {
+        $this->resource->method('getBrandIdsForModels')->willReturn([80 => [1, 2], 90 => [1]]);
+
+        self::assertSame([], $this->links->rejectedModels(1, [80, 90]));
+    }
+
+    public function testRejectedModelsHasNoPairToCheckWithoutABrand(): void
+    {
+        $this->resource->expects(self::never())->method('getBrandIdsForModels');
+
+        self::assertSame([], $this->links->rejectedModels(0, [80, 1104]));
+        self::assertSame([], $this->links->rejectedModels(1, []));
+    }
+
+    /**
+     * A product may not carry the same model twice, and a sheet that names it
+     * twice must not report it twice.
+     */
+    public function testRejectedModelsReportsEachModelOnce(): void
+    {
+        $this->resource->method('getBrandIdsForModels')->willReturn([1104 => [7]]);
+
+        self::assertSame([1104], $this->links->rejectedModels(1, [1104, 1104, 0, -3]));
+    }
+
     public function testPreloadingReadsManyModelsInOneQuery(): void
     {
         $this->resource->expects(self::once())

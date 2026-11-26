@@ -99,6 +99,34 @@ class Links implements BrandModelLinksInterface
     /**
      * @inheritDoc
      */
+    public function rejectedModels(int $brandOptionId, array $modelOptionIds): array
+    {
+        $modelOptionIds = array_values(array_unique(array_filter(
+            array_map('intval', $modelOptionIds),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($brandOptionId <= 0 || $modelOptionIds === []) {
+            // No brand is no pair to check, exactly as isAllowed() has it:
+            // a product with models and no brand is incomplete, not wrong,
+            // and it is Magento's own required-field rule to state.
+            return [];
+        }
+
+        // ONE query for the whole list, whatever its length. Without this the
+        // check would be a query per model on the one screen — a sheet import
+        // — where a product may carry a dozen and a sheet thousands of rows.
+        $this->preloadModels($modelOptionIds);
+
+        return array_values(array_filter(
+            $modelOptionIds,
+            fn (int $modelId): bool => !$this->isAllowed($brandOptionId, $modelId)
+        ));
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function getAll(): array
     {
         return $this->resource->getAll();

@@ -37,10 +37,20 @@ use Magento\Store\Model\ScopeInterface;
  *
  * A listed depot's snapshot drives every downstream screen — the admin's
  * pickup block, the dispatcher's panel, the customer's order page — so the
- * custom one renders on all of them with no further code. The driver gate
- * (ConsignmentPolicy) asks for a depot id and finds none, so a custom depot is
- * treated as self-collect: the dispatcher is never blocked by a record that
- * cannot exist.
+ * custom one renders on all of them with no further code.
+ *
+ * THE DRIVER GATE (ConsignmentPolicy) asks for a depot id and finds none, so a
+ * custom depot is never BLOCKED from dispatch: the dispatcher cannot be held
+ * up by a network record that cannot exist, and the panel offers the five
+ * driver fields with every one of them optional.
+ *
+ * That is a rule about what is REQUIRED, and it used to be read as a rule
+ * about what is TRUE. Every customer-facing screen asked the gate's question,
+ * so an order with a driver, a plate and a vehicle photo already recorded
+ * against it still showed no driver card and described itself in the branch
+ * channel's words. `ConsignmentPolicy::carriesWithDriver()` is the question
+ * those screens ask now: a recorded driver is shown, whether or not any
+ * network said one was due. See that class's header.
  *
  * ===========================================================================
  * THE GOVERNORATE

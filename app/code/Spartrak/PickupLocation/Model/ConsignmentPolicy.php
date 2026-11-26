@@ -9,6 +9,7 @@ namespace Spartrak\PickupLocation\Model;
 
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Sales\Api\Data\OrderInterface;
+use Spartrak\PickupLocation\Api\ConsignmentRepositoryInterface;
 
 /**
  * DOES THIS ORDER TRAVEL WITH A NAMED DRIVER?
@@ -61,23 +62,67 @@ use Magento\Sales\Api\Data\OrderInterface;
  * panel, which also opens for a depot order whose destination is unknown,
  * because that panel is the screen where a dispatcher records it. See
  * Block\Adminhtml\Order\View\Consignment::isApplicable().
+ *
+ * ===========================================================================
+ * TWO QUESTIONS, NOT ONE — AND CONFLATING THEM HID A RECORDED DRIVER
+ * ===========================================================================
+ * REPORTED DEFECT (`موقف مخصص`): a shopper adds their own depot at checkout
+ * (Model\CustomDepot), the dispatcher fills in the driver, the plate and the
+ * vehicle photo in the admin panel and saves — and the customer's order page
+ * shows no driver card at all and describes the order in the BRANCH channel's
+ * words (`جاهز للاستلام`), as though nobody were carrying it.
+ *
+ * The cause: a customer-added depot has NO depot id by construction, so
+ * `requiresConsignment()` answered false, and every customer-facing screen —
+ * the card, the tracking rail's station 2, the dispatch band, the admin's
+ * status dropdown — read that one boolean. The order travelled with a named
+ * driver whose details were sitting in the database, and the page said it did
+ * not.
+ *
+ * They are two different questions and only one of them is about a network:
+ *
+ *   requiresConsignment()  MUST the dispatcher supply a driver before this
+ *                          order may go out? A rule about the operator's
+ *                          network, and the gate that enforces it. A station
+ *                          nobody has a record of cannot be asserted to need
+ *                          one, so this stays false for a customer-added
+ *                          depot — the panel offers the fields and blocks
+ *                          nothing.
+ *   carriesWithDriver()    IS this order travelling with a named driver? True
+ *                          when the network says so, AND true when somebody
+ *                          has actually recorded one. The customer's screens
+ *                          ask this, because a recorded driver is a fact about
+ *                          this shipment, not a question about a network.
+ *
+ * So a driver that exists is always shown, whatever the station's paperwork
+ * says — and the fix is not specific to custom depots: it also covers a depot
+ * whose operator flag is off but which a dispatcher drove anyway, and a depot
+ * deleted from the network after the order was placed.
  */
 class ConsignmentPolicy
 {
     /** @var array<int, bool> depot id => does its network carry with a driver */
     private array $memo = [];
 
+    /** @var array<int, bool> order id => is a driver recorded and complete */
+    private array $recorded = [];
+
     public function __construct(
         private readonly FulfilmentChannel $channel,
         private readonly OrderDestination $destination,
         private readonly LocationCatalog $locations,
         private readonly DepotRepository $depots,
-        private readonly OperatorRepository $operators
+        private readonly OperatorRepository $operators,
+        private readonly ConsignmentRepositoryInterface $consignments
     ) {
     }
 
     /**
-     * True when the driver-and-vehicle record applies to this order.
+     * MUST a driver and vehicle be recorded before this order may be
+     * dispatched? The gate's question — a rule about the transport network.
+     *
+     * Deliberately NOT the question the customer's screens ask: see the class
+     * header, and carriesWithDriver() below.
      */
     public function requiresConsignment(?OrderInterface $order): bool
     {
@@ -88,6 +133,63 @@ class ConsignmentPolicy
         $depotId = $this->destination->getLocationId($order);
 
         return $depotId !== null && $this->depotCarriesWithDriver($depotId);
+    }
+
+    /**
+     * IS this order travelling with a named driver the customer can ring?
+     *
+     * The network's rule OR a driver somebody actually recorded. The second
+     * arm is what makes a customer-added depot work: it has no depot record to
+     * ask, so the only honest evidence is the consignment itself — and a
+     * complete one means a real person, a real phone number and a real vehicle
+     * were written down by a dispatcher looking at the order.
+     *
+     * INCOMPLETE IS NOT ENOUGH. A half-filled row is a dispatcher who started
+     * and stopped; promising a driver card off it would print a blank phone
+     * number on the one screen whose whole purpose is that number. The same
+     * `isComplete()` the gate and the panel's checklist read
+     * (Model\ConsignmentRequirements), so the three cannot disagree.
+     *
+     * Memoised per order: the order page asks this four times in one render.
+     * The repository caches the row itself, including "asked, and there is
+     * none", so a delivery or branch order costs nothing here at all — it
+     * never reaches the lookup.
+     */
+    public function carriesWithDriver(?OrderInterface $order): bool
+    {
+        if (!$this->channel->isDepot($order)) {
+            return false;
+        }
+
+        if ($this->requiresConsignment($order)) {
+            return true;
+        }
+
+        return $this->hasRecordedDriver($order);
+    }
+
+    /**
+     * Is there a COMPLETE driver and vehicle record on this order?
+     *
+     * @param OrderInterface $order a depot order; callers test the channel first
+     */
+    private function hasRecordedDriver(OrderInterface $order): bool
+    {
+        $orderId = (int) $order->getEntityId();
+
+        if ($orderId === 0) {
+            // An order mid-placement has no row yet, and asking for one with a
+            // zero id would be a query that can only return nothing.
+            return false;
+        }
+
+        if (isset($this->recorded[$orderId])) {
+            return $this->recorded[$orderId];
+        }
+
+        $consignment = $this->consignments->getByOrderId($orderId);
+
+        return $this->recorded[$orderId] = $consignment !== null && $consignment->isComplete();
     }
 
     /**
@@ -162,12 +264,20 @@ class ConsignmentPolicy
      * A depot order that behaves like a branch collection: it is collected from
      * a station, and nobody carries it there by name.
      *
-     * Stated as its own method because two callers ask it the positive way
+     * Stated as its own method because several callers ask it the positive way
      * round — the tracking rail, which must not tell such a shopper their order
-     * is "with the driver", and the storefront card, which must not render.
+     * is "with the driver"; the dispatch band above it; the admin's station-2
+     * status (Model\ChannelStatusPolicy); and the method document, which exists
+     * for exactly the orders with no driver card.
+     *
+     * The negative of carriesWithDriver(), NOT of requiresConsignment(): an
+     * order with a recorded driver is not self-collect, whatever its station's
+     * paperwork says. That one word is the `موقف مخصص` defect in the class
+     * header — this method answered "yes, self-collect" about an order whose
+     * driver was already on the screen the dispatcher had just saved.
      */
     public function isSelfCollectDepot(?OrderInterface $order): bool
     {
-        return $this->channel->isDepot($order) && !$this->requiresConsignment($order);
+        return $this->channel->isDepot($order) && !$this->carriesWithDriver($order);
     }
 }

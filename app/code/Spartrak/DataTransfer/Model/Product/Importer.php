@@ -880,7 +880,43 @@ class Importer
             return $date;
         }
 
+        if ($column['kind'] === 'multiselect') {
+            return $this->multiselectCell($value);
+        }
+
         return $value;
+    }
+
+    /**
+     * `"80، 1104 "` → `"80,1104"`.
+     *
+     * ===========================================================================
+     * WHY THIS IS NOT COSMETIC
+     * ===========================================================================
+     * Magento resolves a multiselect cell by splitting it on its separator and
+     * looking each piece up in a map keyed by the option's lower-cased label
+     * (ImportExport's Product\Type\AbstractType::_prepareAttributes()). The
+     * split is a bare `explode(',', ...)` — NOTHING TRIMS THE PIECES — so a
+     * perfectly reasonable `80, 1104` asks for an option called `" 1104"`,
+     * finds none, and the whole upload is refused with "contains incorrect
+     * value" against a cell that looks right on screen.
+     *
+     * The export never writes those spaces, so an untouched sheet round-trips
+     * either way. This is for the admin who types a second model into a cell,
+     * which is the entire point of the Model column being a list
+     * (Spartrak_Catalog's AllowManyModelsPerProduct).
+     *
+     * The Arabic comma is accepted as a separator for the same reason the
+     * image and category cells accept it: it is what an Arabic keyboard
+     * produces, and refusing it would be refusing the admin's own keyboard.
+     * Output is always Magento's own separator.
+     */
+    private function multiselectCell(string $value): string
+    {
+        return implode(',', array_filter(
+            array_map('trim', preg_split('/[,،]/u', $value) ?: []),
+            static fn (string $label): bool => $label !== ''
+        ));
     }
 
     /**

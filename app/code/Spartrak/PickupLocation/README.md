@@ -75,6 +75,44 @@ phone, the plate, the origin station and a photograph of the actual vehicle.
 | `Model\ConsignmentRequirements` | the missing-field list, read by BOTH the panel and the gate so they cannot disagree |
 | `Model\ConsignmentAudit` | turns a save into a sentence for the order's history |
 | `ViewModel\OrderConsignment` | the customer's card, visible from `الشحنة مع السائق` onward |
+| `Model\ConsignmentPolicy` | **which orders have a driver at all** — the one authority the panel, the gate, the card, the rail's wording and the admin's status list all read |
+
+### Two questions, and they are not the same one
+
+`استلام من الموقف` is one carrier over several transport networks and only
+some of them hand the parcel to a named driver, so `ConsignmentPolicy` answers
+**two** questions and nothing may read one for the other:
+
+| | Question | Who asks |
+|---|---|---|
+| `requiresConsignment()` | **must** a driver be supplied before this order may go out? | the dispatch gate, the panel's checklist, the save controller |
+| `carriesWithDriver()` | **is** this order travelling with a named driver? | the customer's card, the tracking rail, the dispatch band, `ChannelStatusPolicy`, `MethodDocument` |
+
+The first is a rule about the operator's network
+(`spartrak_pickup_operator.requires_consignment`). The second is that rule
+**or** a complete consignment somebody actually recorded.
+
+> **The defect this split closed (`موقف مخصص`).** A depot the shopper adds
+> themselves at checkout (`Model\CustomDepot`) has no depot id by
+> construction, so no network record exists to ask and
+> `requiresConsignment()` answered *no driver required* — correctly: nothing
+> may be demanded of a station we know nothing about, and the panel offers its
+> five fields with every one optional. But every customer-facing screen read
+> that same boolean. A dispatcher could fill in the driver, the phone, the
+> plate and the vehicle photo, save them, and the customer's order page showed
+> **no driver card at all** and described the order in the **branch** channel's
+> words (`جاهز للاستلام`) — about a parcel that was at that moment in a named
+> stranger's vehicle. A recorded driver is now always shown, which also covers
+> a listed depot whose operator flag is off but which a dispatcher drove
+> anyway, and one deleted from the network after the order was placed.
+> An **incomplete** row is still no driver: half a card promises a phone
+> number it does not have.
+
+`ViewModel\OrderConsignment::isDispatched()` reads
+`DeliveryStatus::isDispatchedStatus()` — every form of station two, not just
+the courier's. It used to name `شحنتك في الطريق اليك` and `تم الاستلام` only,
+so a `موقف` order moved to station two with **its own** channel's status
+(`جاهز للاستلام من الموقف`) had its driver card suppressed.
 
 **The gate is an observer on `sales_order_save_before`, not a repository
 plugin.** The admin's own status-change screen calls `$order->save()` directly

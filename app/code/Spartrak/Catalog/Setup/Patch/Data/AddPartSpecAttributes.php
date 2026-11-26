@@ -69,6 +69,17 @@ use Spartrak\Catalog\Setup\ProductAttributePlacement;
  * ===========================================================================
  * `model` IS CONVERTED, NOT DUPLICATED
  * ===========================================================================
+ *
+ * >>> SUPERSEDED IN PART. Everything below about WHY `model` was converted
+ * >>> rather than duplicated still holds and is still what this patch does.
+ * >>> The conclusion that it must stay SINGLE-VALUED does not: the
+ * >>> Elasticsearch objection recorded here applies to a field-type resolver
+ * >>> this store does not run. Both engines shipped with 2.4.8 map a
+ * >>> multiselect to a `keyword` field, which aggregates. See
+ * >>> Setup\Patch\Data\AllowManyModelsPerProduct, which makes `model` a
+ * >>> multiselect, with the class list that settles it. Read the section
+ * >>> below as the history of that decision, not as the current rule.
+ *
  * `model` already existed as a TEXT attribute holding 2,866 values from the
  * original import. Magento's layered navigation cannot bucket a text
  * attribute — it needs a select/multiselect with an option table — so the
