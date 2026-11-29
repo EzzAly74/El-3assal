@@ -1,5 +1,15 @@
 <?xml version="1.0"?>
-<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" layout="admin-2columns-left" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+<!--
+  No `layout` attribute, so the page keeps the admin default of one column.
+
+  `admin-2columns-left` reserves a left sidebar for a tab navigation block,
+  and a listing has none to put there: the grid is squeezed into the right
+  three quarters of the page with an empty column beside it. Every core grid
+  (customer_index_index, cms_block_index, catalog_product_index) leaves the
+  layout unset for exactly that reason; only the tabbed EDIT screens
+  (customer_index_edit, catalog_category_edit) ask for two columns.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
     <body>
         <referenceContainer name="content">
             <uiComponent name="spartrak_b2b_application_listing"/>

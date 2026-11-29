@@ -33,6 +33,22 @@
             <item name="provider" xsi:type="string">spartrak_b2bpricing_tier_form.spartrak_b2bpricing_tier_form_data_source</item>
         </item>
         <item name="label" xsi:type="string" translate="true">Tier</item>
+        <!--
+          REQUIRED. Without it the form never finishes loading.
+
+          definition.xml gives every <form> the template
+          `templates/form/default`, whose default.xhtml binds the page to
+          `scope: '<namespace>.areas'`. That `areas` component is created
+          only by Magento\Ui\Component\Layout\Tabs, so on a form that is
+          not tabbed the knockout scope never resolves and the spinner
+          spins for ever, with no console error and nothing in the logs.
+
+          `collapsible.xhtml` binds to `<namespace>.<namespace>`, which is
+          the form component itself. Every untabbed core form sets this
+          same template (cms_block_form, search_synonyms_form,
+          inventory_source_form); only the tabbed ones leave the default.
+        -->
+        <item name="template" xsi:type="string">templates/form/collapsible</item>
     </argument>
 
     <settings>

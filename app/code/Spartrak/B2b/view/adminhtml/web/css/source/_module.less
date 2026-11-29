@@ -31,6 +31,17 @@
 //  `.item-catalog` rules do, and it keeps this section pixel-identical to
 //  them.
 //
+//  WHY `.level-0` IS IN THE SELECTOR
+//  ---------------------------------------------
+//  The placeholder glyph comes from `.admin__menu .level-0 > a:before`,
+//  which is two classes and two elements — exactly the weight of
+//  `.admin__menu .item-b2b > a:before`. On a tie the later rule wins, and
+//  `@magento_import` emitted this file BEFORE the theme's own `_menu.less`,
+//  so the section kept the generic hexagon. Core's `.item-sales` and
+//  `.item-catalog` get away with the shorter selector only because they sit
+//  further down the very same file. Chaining `.level-0` makes the rule three
+//  classes and takes source order out of it.
+//
 //  WHY THE PRICE TAG
 //  ---------------------------------------------
 //  Every glyph here has to be one the Admin Icons font actually ships —
@@ -42,7 +53,7 @@
 //  business account pays is decided.
 
 .admin__menu {
-    .item-b2b {
+    .level-0.item-b2b {
         > a {
             &:before {
                 content: @icon-tag__content;
