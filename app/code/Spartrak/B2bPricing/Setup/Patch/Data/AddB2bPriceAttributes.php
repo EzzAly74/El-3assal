@@ -9,7 +9,6 @@ namespace Spartrak\B2bPricing\Setup\Patch\Data;
 
 use Magento\Catalog\Model\Product;
 use Magento\Catalog\Model\Product\Attribute\Backend\Price as PriceBackend;
-use Magento\Catalog\Model\Attribute\Backend\Startdate;
 use Magento\Eav\Model\Entity\Attribute\ScopedAttributeInterface;
 use Magento\Eav\Setup\EavSetup;
 use Magento\Eav\Setup\EavSetupFactory;
@@ -19,8 +18,13 @@ use Spartrak\B2b\Model\AccountType;
 use Spartrak\B2bPricing\Model\Price\Audience;
 
 /**
- * The four extra price attributes per audience — eight in all — that turn the
- * catalogue's two prices into six.
+ * One price attribute per audience — two in all — which together with the
+ * native `price` and `special_price` make the four prices a product carries.
+ *
+ * A business price is a negotiated net figure, so it needs no special and no
+ * scheduling window; see Model\Price\Audience for why that replaced the
+ * original eight-attribute design, and RemoveB2bSpecialPriceAttributes for
+ * what happens to installs that already have the other six.
  *
  * WHY EAV ATTRIBUTES AND NOT A spartrak_b2b_product_price TABLE
  * =============================================================
@@ -32,8 +36,8 @@ use Spartrak\B2bPricing\Model\Price\Audience;
  * mean rebuilding all five, and would save nothing at index time — an
  * attribute costs one join in a set-based query either way.
  *
- * EVERY SETTING HERE IS COPIED FROM NATIVE `price` / `special_price`
- * =================================================================
+ * EVERY SETTING HERE IS COPIED FROM NATIVE `price`
+ * ================================================
  * (Magento\Catalog\Setup\CategorySetup::getDefaultEntities(), lines 452-496.)
  * That is deliberate, not lazy:
  *
@@ -67,9 +71,9 @@ use Spartrak\B2bPricing\Model\Price\Audience;
 class AddB2bPriceAttributes implements DataPatchInterface
 {
     /**
-     * Where the eight fields appear on the product form. A group of their own
-     * rather than inside "Prices": six prices in one fieldset, three of them
-     * only meaningful to a business account, is a form an admin mis-reads.
+     * Where the two fields appear on the product form. A group of their own
+     * rather than inside "Prices": a price that only one kind of account ever
+     * sees is one an admin mis-reads when it sits beside the retail one.
      */
     private const ATTRIBUTE_GROUP = 'B2B Pricing';
 
@@ -123,67 +127,25 @@ class AddB2bPriceAttributes implements DataPatchInterface
         $sortOrder = 10;
 
         foreach (Audience::all() as $accountType) {
-            $audienceLabel = $accountType === AccountType::COMPANY ? 'Company' : 'Distributor';
+            $label = $accountType === AccountType::COMPANY ? 'Company' : 'Distributor';
 
-            $definitions[Audience::priceAttribute($accountType)] = $this->price(
-                $audienceLabel . ' Price',
-                $sortOrder,
-                // The one an admin filters the product grid by: "which SKUs
-                // still have no distributor price?" is the question that
-                // drives filling 8,908 of them in.
-                ['is_filterable_in_grid' => true]
-            );
-            $definitions[Audience::specialPriceAttribute($accountType)] = $this->price(
-                $audienceLabel . ' Special Price',
-                $sortOrder + 1
-            );
-            $definitions[Audience::specialFromAttribute($accountType)] = $this->date(
-                $audienceLabel . ' Special Price From Date',
-                $sortOrder + 2,
-                ['backend' => Startdate::class]
-            );
-            $definitions[Audience::specialToAttribute($accountType)] = $this->date(
-                $audienceLabel . ' Special Price To Date',
-                $sortOrder + 3
+            $definitions[Audience::priceAttribute($accountType)] = array_merge(
+                $this->common($label . ' Price', $sortOrder),
+                [
+                    'type' => 'decimal',
+                    'input' => 'price',
+                    'backend' => PriceBackend::class,
+                    // The one an admin filters the product grid by: "which
+                    // SKUs still have no distributor price?" is the question
+                    // that drives filling 8,908 of them in.
+                    'is_filterable_in_grid' => true,
+                ]
             );
 
             $sortOrder += 10;
         }
 
         return $definitions;
-    }
-
-    /**
-     * @param array<string, mixed> $overrides
-     * @return array<string, mixed>
-     */
-    private function price(string $label, int $sortOrder, array $overrides = []): array
-    {
-        return array_merge(
-            $this->common($label, $sortOrder),
-            [
-                'type' => 'decimal',
-                'input' => 'price',
-                'backend' => PriceBackend::class,
-            ],
-            $overrides
-        );
-    }
-
-    /**
-     * @param array<string, mixed> $overrides
-     * @return array<string, mixed>
-     */
-    private function date(string $label, int $sortOrder, array $overrides = []): array
-    {
-        return array_merge(
-            $this->common($label, $sortOrder),
-            [
-                'type' => 'datetime',
-                'input' => 'date',
-            ],
-            $overrides
-        );
     }
 
     /**

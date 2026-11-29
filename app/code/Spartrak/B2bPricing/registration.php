@@ -2,7 +2,7 @@
 /**
  * Spartrak_B2bPricing — WHAT a business customer pays.
  *
- * Tiers, their discounts, who is in them, and (from phase 3) the six prices
+ * Tiers, their discounts, who is in them, and (from phase 3) the business prices
  * per product and the price-index integration that makes them cost nothing to
  * render.
  *

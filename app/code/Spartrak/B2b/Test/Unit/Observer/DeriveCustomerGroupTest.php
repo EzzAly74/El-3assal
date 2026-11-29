@@ -108,15 +108,9 @@ class DeriveCustomerGroupTest extends TestCase
 
     public function testAnEventCarryingSomethingOtherThanACustomerIsIgnored(): void
     {
-        $event = $this->createMock(Event::class);
-        $event->method('getDataObject')->willReturn(null);
-
-        $observer = $this->createMock(Observer::class);
-        $observer->method('getEvent')->willReturn($event);
-
         $this->groupResolver->expects(self::never())->method('resolve');
 
-        $this->observer->execute($observer);
+        $this->observer->execute($this->observerFor(null));
     }
 
     /**
@@ -143,9 +137,18 @@ class DeriveCustomerGroupTest extends TestCase
         return $customer;
     }
 
-    private function observerFor(Customer $customer): Observer
+    /**
+     * `getDataObject()` is a magic accessor on Event — DataObject::__call,
+     * not a declared method — so PHPUnit has to be told to ADD it. Stubbing
+     * it through createMock() raises MethodCannotBeConfiguredException, the
+     * same trap customer() sidesteps above for setGroupId().
+     */
+    private function observerFor(?Customer $customer): Observer
     {
-        $event = $this->createMock(Event::class);
+        $event = $this->getMockBuilder(Event::class)
+            ->disableOriginalConstructor()
+            ->addMethods(['getDataObject'])
+            ->getMock();
         $event->method('getDataObject')->willReturn($customer);
 
         $observer = $this->createMock(Observer::class);

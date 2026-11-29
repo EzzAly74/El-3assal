@@ -99,7 +99,7 @@ unapproved account.
 
 ---
 
-## 3. Decision 2 — the six prices are EAV attributes, not a private table
+## 3. Decision 2 — the business prices are EAV attributes, not a private table
 
 The client manages 8,908 SKUs through `Spartrak_DataTransfer`'s Excel sheets, whose
 `ColumnSet` builds itself from the configured attribute list. A product attribute
@@ -120,16 +120,27 @@ have saved.
 | code | type | backend |
 |---|---|---|
 | `b2b_company_price` | decimal | `Catalog\Model\Product\Attribute\Backend\Price` |
-| `b2b_company_special_price` | decimal | `…\Backend\Price` |
-| `b2b_company_special_from_date` | date | `…\Backend\Startdate` |
-| `b2b_company_special_to_date` | date | — |
 | `b2b_distributor_price` | decimal | `…\Backend\Price` |
-| `b2b_distributor_special_price` | decimal | `…\Backend\Price` |
-| `b2b_distributor_special_from_date` | date | `…\Backend\Startdate` |
-| `b2b_distributor_special_to_date` | date | — |
 
 Using the platform's own `Backend\Price` means these obey `catalog/price/scope`
 (global vs. website) identically to native `price` — no parallel scope logic.
+
+### Revised after phase 4: four prices, not six
+
+The first cut gave each audience its own original, special and from/to window — eight
+attributes. The client confirmed there are **no time-limited B2B campaigns**: a
+business price is negotiated, flat, and changes when the negotiation does. Six of the
+eight were dropped.
+
+What that bought: eight Excel columns over 8,908 SKUs down to two, eight product-form
+fields down to two, eight index joins down to five, and a formula short enough to hold
+in your head. What it cost: a scheduled offer for one audience, whose escape hatch is a
+catalog price rule aimed at the B2B groups — which §5's rule-ordering decision would
+have to be revisited to allow.
+
+`Setup\Patch\Data\RemoveB2bSpecialPriceAttributes` removes the six from an install
+that already has them, and invalidates `catalog_product_price` because the formula lost
+an input.
 
 ---
 
@@ -138,28 +149,27 @@ Using the platform's own `Backend\Price` means these obey `catalog/price/scope`
 For audience `A ∈ {b2c, company, distributor}` and tier `T` (possibly none):
 
 ```
-original(A) = A = b2c ? price
-                      : coalesce(b2b_{A}_price, price)
+original    = price                       -- one list price, every audience
 
 special(A)  = A = b2c ? special_price_in_window
-                      : b2b_{A}_price IS NULL
-                          ? special_price_in_window          -- full fallback to B2C
-                          : b2b_{A}_special_price_in_window  -- B2B list is authoritative
+                      : coalesce(b2b_{A}_price, special_price_in_window)
 
-effective   = special(A) IS NOT NULL AND special(A) < original(A)
-                  ? special(A) : original(A)
+effective   = special(A) IS NOT NULL AND special(A) < original
+                  ? special(A) : original
 
 final       = excluded(product, T) ? effective
-                                   : round(effective × (1 − T.discount_percent / 100), 2)
+                                   : round(effective × (1 − T.discount_percent / 100), 4)
 ```
 
-Two points worth being explicit about:
+Three points worth being explicit about:
 
-* **The fallback is all-or-nothing per audience.** If `b2b_distributor_price` is empty
-  we fall back to the retail `price` *and* the retail `special_price`. If the
-  distributor original *is* set but its special is empty, we do **not** borrow the
-  retail special — otherwise a retail promotion would silently undercut a negotiated
-  B2B price.
+* **An audience price *is* that audience's special, and it replaces the retail offer.**
+  No `b2b_distributor_price` means the distributor shops on retail terms, special
+  included. A `b2b_distributor_price` means the retail special does not reach them — a
+  promotion aimed at the public must not move a negotiated price.
+* **An audience price above the list price is ignored, not charged.** `effective` takes
+  the lower of the two, so a mis-key cannot make a business account pay more than the
+  public.
 * **The tier discount is last** (rule 3), so it compounds on the special rather than
   competing with it.
 
@@ -201,8 +211,8 @@ The index covers every listing surface. The product detail page and the cart rea
 
 | product field | set to |
 |---|---|
-| `price` | `original(A)` |
-| `special_price` | `final`, but only when `final < original(A)` |
+| `price` | **left alone** — the list price is the same for everybody |
+| `special_price` | `final`, but only when `final < original` |
 | `special_from_date` / `special_to_date` | `null` — the window was already evaluated |
 
 Everything downstream is then **native, unmodified Magento**: `RegularPrice::getValue()`
@@ -370,7 +380,7 @@ Spartrak_B2b::config                        (Stores › Configuration)
 | module | owns |
 |---|---|
 | `Spartrak_B2b` | account type, application + approval workflow, customer attributes, group derivation, admin applications screen |
-| `Spartrak_B2bPricing` | the six prices, tiers, assignments, exclusions, group provisioning, price indexer, runtime resolver |
+| `Spartrak_B2bPricing` | the business prices, tiers, assignments, exclusions, group provisioning, price indexer, runtime resolver |
 
 Two modules because they are two concerns with one narrow seam: `Spartrak_B2bPricing`
 asks `Spartrak_B2b` "what type is this customer, and are they approved?" and nothing

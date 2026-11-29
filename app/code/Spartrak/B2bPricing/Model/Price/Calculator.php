@@ -18,9 +18,16 @@ namespace Spartrak\B2bPricing\Model\Price;
  * ONCE here, in the smallest possible form, and an integration test compares
  * the two over a matrix of products and groups.
  *
- *   effective = the special when one is in force and actually lower,
- *               otherwise the original
+ *   original  = the list price, `price`, the same for every shopper
+ *   special   = this audience's own price when it has one, otherwise the
+ *               retail special while its window is open
+ *   effective = the special when it is actually lower, otherwise the original
  *   final     = effective, less the tier's percentage
+ *
+ * The caller decides which figures those are (Observer\ProjectB2bPrices in
+ * PHP, Model\Indexer\Price\B2bPriceModifier in SQL); this class only knows
+ * the arithmetic, which is why it did not change when the six prices became
+ * four.
  *
  * The tier discount is last (the client's rule), so it compounds on a special
  * rather than competing with it: 100 → special 80 → gold 20% → 64.

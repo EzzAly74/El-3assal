@@ -26,7 +26,7 @@ use Spartrak\B2bPricing\Model\Tier\Exclusions;
  * ====================================================================
  * The alternatives are several plugins — on RegularPrice, on SpecialPrice, on
  * Type\Price::getBasePrice and on getFinalPrice — each one a separate place
- * to get right and to re-check on every Magento upgrade. Setting `price` and
+ * to get right and to re-check on every Magento upgrade. Setting
  * `special_price` on the product instead means:
  *
  *   RegularPrice::getValue()      reads $product->getPrice()         ✓
@@ -37,14 +37,14 @@ use Spartrak\B2bPricing\Model\Tier\Exclusions;
  * — all of it native, with nothing overridden. (Both reads verified in
  * 2.4.8: Catalog/Pricing/Price/RegularPrice.php:30 and SpecialPrice.php:74.)
  *
- * WHY THE TIER DISCOUNT LANDS IN special_price RATHER THAN IN price
+ * WHY THE RESOLVED FIGURE LANDS IN special_price AND NEVER IN price
  * =================================================================
- * Writing the discounted figure into `price` would hide the discount: the
- * product page would show one number and no indication that anything had come
- * off. Writing it into `special_price` gives the strike-through for free —
- * the audience's original price crossed out, the discounted one beside it —
- * which is what the design does for a retail special, and it needs no new
- * template.
+ * There is one list price and everybody sees it. Writing the business figure
+ * into `price` would hide the discount: the product page would show one
+ * number and no sign that anything had come off. Writing it into
+ * `special_price` gives the strike-through for free — the list price crossed
+ * out, what this account pays beside it — which is exactly what the design
+ * does for a retail special, and it needs no new template.
  *
  * COST FOR A RETAIL SHOPPER
  * =========================
@@ -147,31 +147,10 @@ class ProjectB2bPrices implements ObserverInterface
 
     private function project(Product $product, string $accountType, float $discountPercent): void
     {
-        $audiencePrice = $this->floatOrNull($product->getData(Audience::priceAttribute($accountType)));
-
-        if ($audiencePrice !== null) {
-            $original = $audiencePrice;
-            $special = $this->activeSpecial(
-                $product,
-                Audience::specialPriceAttribute($accountType),
-                Audience::specialFromAttribute($accountType),
-                Audience::specialToAttribute($accountType)
-            );
-        } else {
-            // THE FALLBACK IS ALL-OR-NOTHING. No audience price means this
-            // product has no B2B price list, so the retail price AND its
-            // special both apply. An audience price with no audience special
-            // does NOT borrow the retail one — a retail promotion must never
-            // undercut a negotiated price. The index modifier makes the same
-            // distinction, in SQL.
-            $original = $this->floatOrNull($product->getData('price'));
-            $special = $this->activeSpecial(
-                $product,
-                'special_price',
-                'special_from_date',
-                'special_to_date'
-            );
-        }
+        // ONE LIST PRICE FOR EVERYBODY, and it is left exactly as it is.
+        // `price` is what RegularPrice renders and what gets struck through,
+        // whoever is looking, so this observer never writes to it.
+        $original = $this->floatOrNull($product->getData('price'));
 
         if ($original === null || $original <= 0.0) {
             // A product with no usable price at all. Leaving it untouched is
@@ -179,17 +158,27 @@ class ProjectB2bPrices implements ObserverInterface
             return;
         }
 
-        $final = $this->calculator->finalPrice($original, $special, $discountPercent);
+        // AN AUDIENCE PRICE *IS* THAT AUDIENCE'S SPECIAL, and it REPLACES the
+        // retail offer rather than competing with it: a price negotiated with
+        // a distributor must not be moved by a promotion aimed at the public.
+        // With no audience price the business account simply shops on retail
+        // terms, special included. The index modifier makes the same
+        // distinction, in SQL.
+        $special = $this->floatOrNull($product->getData(Audience::priceAttribute($accountType)))
+            ?? $this->activeRetailSpecial($product);
 
-        $product->setData('price', $original);
+        // Calculator::effective() drops a "special" that is not lower, so an
+        // audience price keyed in ABOVE the list price is ignored rather than
+        // charged — a business account never pays more than the public.
+        $final = $this->calculator->finalPrice($original, $special, $discountPercent);
 
         if ($final < $original) {
             $product->setData('special_price', $final);
             // The window has already been evaluated, in this shopper's store
             // and timezone. Clearing the dates is what tells Magento's own
             // SpecialPrice that the figure it is looking at is in force —
-            // leaving the audience's dates there would make it re-evaluate a
-            // window that no longer describes the value.
+            // leaving the retail special's dates there would make it
+            // re-evaluate a window that no longer describes the value.
             $product->setData('special_from_date', null);
             $product->setData('special_to_date', null);
         } else {
@@ -197,13 +186,16 @@ class ProjectB2bPrices implements ObserverInterface
         }
     }
 
-    private function activeSpecial(
-        Product $product,
-        string $specialAttribute,
-        string $fromAttribute,
-        string $toAttribute
-    ): ?float {
-        $special = $this->floatOrNull($product->getData($specialAttribute));
+    /**
+     * The retail special, but only while its window is open.
+     *
+     * Only the retail special has a window: a B2B price is a negotiated net
+     * figure with no schedule, which is why this feature adds two attributes
+     * rather than eight. See Model\Price\Audience.
+     */
+    private function activeRetailSpecial(Product $product): ?float
+    {
+        $special = $this->floatOrNull($product->getData('special_price'));
 
         if ($special === null) {
             return null;
@@ -211,8 +203,8 @@ class ProjectB2bPrices implements ObserverInterface
 
         $inWindow = $this->localeDate->isScopeDateInInterval(
             null,
-            $product->getData($fromAttribute),
-            $product->getData($toAttribute)
+            $product->getData('special_from_date'),
+            $product->getData('special_to_date')
         );
 
         return $inWindow ? $special : null;

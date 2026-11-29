@@ -59,40 +59,60 @@ names the tier it collided with, so the question never arises:
 50,000–100,000 and 100,000–200,000 are neighbours, and a customer on exactly
 100,000 lands in the higher band.
 
-## The six prices
+## The four prices
 
-Eight product attributes turn the catalogue's two prices into six:
+Two product attributes, beside Magento's own two:
 
-| audience | original | special | window |
-|---|---|---|---|
-| retail | `price` | `special_price` | `special_from_date` / `special_to_date` |
-| company | `b2b_company_price` | `b2b_company_special_price` | `b2b_company_special_from_date` / `…_to_date` |
-| distributor | `b2b_distributor_price` | `b2b_distributor_special_price` | `b2b_distributor_special_from_date` / `…_to_date` |
+| | attribute | who it is for |
+|---|---|---|
+| list price | `price` | everybody — it is what gets struck through |
+| retail offer | `special_price` + `special_from_date` / `special_to_date` | retail shoppers |
+| company price | `b2b_company_price` | approved companies |
+| distributor price | `b2b_distributor_price` | approved distributors |
+
+A business price is a **negotiated net figure, not a scheduled campaign**, so
+it carries no window of its own. It behaves as that audience's special: the
+one list price is crossed out, their own price sits beside it.
+
+The first design gave each audience an original, a special and a from/to
+window — eight attributes, six prices. The client does not run time-limited
+campaigns for companies or distributors, and keeping the capability cost
+eight columns in the Excel round trip over 8,908 SKUs, eight fields on the
+product form and eight joins on every reindex.
+[`Setup/Patch/Data/RemoveB2bSpecialPriceAttributes.php`](Setup/Patch/Data/RemoveB2bSpecialPriceAttributes.php)
+takes the six off an install that already has them. If a scheduled B2B offer
+is ever wanted, a catalog price rule aimed at the B2B customer groups is the
+mechanism — see **Known interactions**, which would have to be revisited
+first.
 
 They are EAV attributes, not a private table, because the client manages
 8,908 SKUs through `Spartrak_DataTransfer`'s Excel sheets — an attribute
 arrives in that round trip, in the product form, in the grid's **Update
 attributes** mass action and in Magento's own import/export for free. Every
-setting is copied from native `price` / `special_price`, including
-`SCOPE_WEBSITE` and the `Backend\Price` model, so they obey
-`catalog/price/scope` identically.
+setting is copied from native `price`, including `SCOPE_WEBSITE` and the
+`Backend\Price` model, so they obey `catalog/price/scope` identically.
 
 ### The formula
 
 ```
-original  = the audience price, or the retail price if the audience has none
-special   = the matching special, when its window is open
+original  = price, the one list price
+special   = this audience's own price when it has one,
+            otherwise the retail special while its window is open
 effective = special when it is actually lower, otherwise original
 final     = effective − tier %
 ```
 
-The tier percentage is **last**, so it compounds on a special rather than
-competing with it: 100 → special 80 → gold 20% → **64**.
+The tier percentage is **last**, so it compounds rather than competing:
+list 100 → distributor 80 → gold 20% → **64**.
 
-**The fallback is all-or-nothing per audience.** No distributor price means
-no distributor price list, so the retail price *and* its special both apply.
-A distributor price with no distributor special does **not** borrow the retail
-one — otherwise a retail promotion would silently undercut a negotiated price.
+**An audience price replaces the retail offer; it does not compete with it.**
+No distributor price means that distributor shops on retail terms, special
+included. A distributor price means the retail special does not reach them —
+a promotion aimed at the public must not move a negotiated price.
+
+**An audience price above the list price is ignored, not charged.** "Special"
+means a reduction, and a mis-keyed figure must never make a business account
+pay more than the public does.
 
 ### Where the formula lives — twice, on purpose
 
@@ -207,7 +227,7 @@ product.
 |---|---|
 | B2B › Tiers | the tier grid, the add/edit form, **Recalculate now** |
 | B2B › Tier Assignments | approved B2B customers, their tier, and the assign/remove mass action |
-| Catalog › *(a product)* › **B2B Pricing** | the six prices, in their own fieldset |
+| Catalog › *(a product)* › **B2B Pricing** | the two business prices, in their own fieldset |
 | Stores › Configuration › Customers › B2B Accounts | how automatic qualification measures customers |
 
 ACL: `Spartrak_B2bPricing::tiers` and `::assignments`, separate from each
@@ -226,7 +246,7 @@ bin/magento cache:flush
 
 Verify afterwards:
 
-0. Edit a product → a **B2B Pricing** fieldset holds the four B2B fields.
+0. Edit a product → a **B2B Pricing** fieldset holds the two B2B prices.
    Set a distributor price below the retail one, save, reindex, then compare
    the category listing, the product page and the cart while signed in as a
    distributor and as a retail shopper. Sorting by price must also change

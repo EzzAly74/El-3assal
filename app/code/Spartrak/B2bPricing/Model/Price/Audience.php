@@ -11,32 +11,42 @@ use Magento\Framework\Exception\LocalizedException;
 use Spartrak\B2b\Model\AccountType;
 
 /**
- * The four product attributes that make up one audience's price list.
+ * The one product attribute that holds an audience's price.
  *
- * Six prices per product, in three pairs:
+ * FOUR PRICES PER PRODUCT, NOT SIX
+ * ================================
  *
- *   b2c          price                      special_price
- *   company      b2b_company_price          b2b_company_special_price
- *   distributor  b2b_distributor_price      b2b_distributor_special_price
+ *   price                    the list price, the same for everybody
+ *   special_price            the retail offer, with Magento's own window
+ *   b2b_company_price        what a company pays
+ *   b2b_distributor_price    what a distributor pays
  *
- * plus a scheduling window on each B2B special, mirroring the one Magento
- * gives the retail special.
+ * A business price is a NEGOTIATED NET FIGURE, not a scheduled campaign, so
+ * it carries no from/to dates. It behaves as that audience's special: the
+ * list price is what gets struck through, their own price is what they pay.
  *
- * WHY THE CODES ARE BUILT RATHER THAN LISTED
- * ==========================================
- * The setup patch that creates these attributes, the price-index modifier
- * that reads them in SQL, and the runtime projection that reads them off a
- * loaded product all have to name the same eight strings. Three hand-written
- * lists would be three chances to typo one — and a mistyped attribute code
- * does not throw, it reads as "this product has no B2B price", which is a
- * silent wrong price rather than an error.
+ * The earlier design gave each audience its own original AND special with a
+ * scheduling window — eight attributes. The client does not run time-limited
+ * B2B campaigns, and eight attributes cost eight columns in the Excel round
+ * trip, eight fields on the product form and eight joins in the index query
+ * for a capability nobody uses. Should a scheduled B2B offer ever be needed,
+ * a catalog price rule aimed at the B2B customer groups is the mechanism —
+ * see the index modifier's note on rule ordering.
  *
- * Built from the audience value instead, in one place, so the three callers
- * cannot disagree.
+ * WHY THE CODE IS BUILT RATHER THAN WRITTEN OUT
+ * =============================================
+ * The setup patch that creates the attribute, the price-index modifier that
+ * reads it in SQL and the runtime projection that reads it off a loaded
+ * product all have to name the same string. Three hand-written copies would
+ * be three chances to typo one — and a mistyped attribute code does not
+ * throw, it reads as "this product has no B2B price", which is a silently
+ * wrong price rather than an error.
  */
 final class Audience
 {
     private const PREFIX = 'b2b_';
+
+    private const SUFFIX = '_price';
 
     private function __construct()
     {
@@ -55,51 +65,9 @@ final class Audience
      */
     public static function priceAttribute(string $accountType): string
     {
-        return self::code($accountType, 'price');
-    }
+        self::assertKnown($accountType);
 
-    /**
-     * @throws LocalizedException
-     */
-    public static function specialPriceAttribute(string $accountType): string
-    {
-        return self::code($accountType, 'special_price');
-    }
-
-    /**
-     * @throws LocalizedException
-     */
-    public static function specialFromAttribute(string $accountType): string
-    {
-        return self::code($accountType, 'special_from_date');
-    }
-
-    /**
-     * @throws LocalizedException
-     */
-    public static function specialToAttribute(string $accountType): string
-    {
-        return self::code($accountType, 'special_to_date');
-    }
-
-    /**
-     * Every attribute code this feature owns, for the setup patch and for
-     * tests that assert the three readers stay in step.
-     *
-     * @return string[]
-     */
-    public static function allAttributes(): array
-    {
-        $codes = [];
-
-        foreach (self::all() as $accountType) {
-            $codes[] = self::priceAttribute($accountType);
-            $codes[] = self::specialPriceAttribute($accountType);
-            $codes[] = self::specialFromAttribute($accountType);
-            $codes[] = self::specialToAttribute($accountType);
-        }
-
-        return $codes;
+        return self::PREFIX . $accountType . self::SUFFIX;
     }
 
     /**
@@ -115,16 +83,6 @@ final class Audience
         return $accountType === AccountType::COMPANY
             ? 'group_company_id'
             : 'group_distributor_id';
-    }
-
-    /**
-     * @throws LocalizedException
-     */
-    private static function code(string $accountType, string $suffix): string
-    {
-        self::assertKnown($accountType);
-
-        return self::PREFIX . $accountType . '_' . $suffix;
     }
 
     /**

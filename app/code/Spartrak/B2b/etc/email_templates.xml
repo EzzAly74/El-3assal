@@ -1,18 +1,38 @@
 <?xml version="1.0"?>
+<!--
+  THE TEMPLATE ID MUST BE THE CONFIG PATH WITH SLASHES TURNED INTO UNDERSCORES.
+
+  `Magento\Config\Model\Config\Source\Email\Template::toOptionArray()` builds
+  the "(Default)" entry of the dropdown by doing exactly that to the field's
+  own path, then calling `getTemplateLabel()` on the result. When no template
+  carries that id, `Magento\Email\Model\Template\Config::_getInfo()` throws
+  UnexpectedTemplateIdValueException — and because this is a config FIELD, the
+  throw happens while the system-configuration form is being built, so
+  Magento renders the whole section as an EMPTY page. No error on screen, no
+  clue in the layout: just a section that looks like it has no settings.
+
+  So these two ids are not free-form names. They are:
+
+      spartrak_b2b/notifications/approved_template
+      spartrak_b2b/notifications/rejected_template
+
+  with `/` replaced by `_`, and etc/config.xml must default the same fields to
+  the same strings. Core follows the identical rule — see
+  Magento_Customer's `customer_create_account_email_template`.
+
+  area="frontend" so the body renders in the CUSTOMER's store and language,
+  not the admin's. Notifier sets the store explicitly for the same reason;
+  both halves are needed, because the area decides which i18n dictionary the
+  {{trans}} directives resolve against.
+-->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Email:etc/email_templates.xsd">
-    <!--
-      area="frontend" so the body renders in the CUSTOMER's store and language,
-      not the admin's. Notifier sets the store explicitly for the same reason;
-      both halves are needed, because the area decides which i18n dictionary
-      the {{trans}} directives resolve against.
-    -->
-    <template id="spartrak_b2b_application_approved"
+    <template id="spartrak_b2b_notifications_approved_template"
               label="B2B Application Approved"
               file="application_approved.html"
               type="html"
               module="Spartrak_B2b"
               area="frontend"/>
-    <template id="spartrak_b2b_application_rejected"
+    <template id="spartrak_b2b_notifications_rejected_template"
               label="B2B Application Rejected"
               file="application_rejected.html"
               type="html"

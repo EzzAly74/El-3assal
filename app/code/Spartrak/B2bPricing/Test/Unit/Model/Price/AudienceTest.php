@@ -22,21 +22,17 @@ use Spartrak\B2bPricing\Model\Price\Audience;
  */
 class AudienceTest extends TestCase
 {
-    public function testTheEightAttributeCodesAreExactlyThese(): void
+    /**
+     * Two codes, not eight. The six special-price and window attributes were
+     * dropped once it was settled that a business price is negotiated rather
+     * than scheduled — Setup\Patch\Data\RemoveB2bSpecialPriceAttributes
+     * takes them off installs that already had them, and this assertion is
+     * what fails if anybody reintroduces one by hand.
+     */
+    public function testTheTwoAttributeCodesAreExactlyThese(): void
     {
-        self::assertSame(
-            [
-                'b2b_company_price',
-                'b2b_company_special_price',
-                'b2b_company_special_from_date',
-                'b2b_company_special_to_date',
-                'b2b_distributor_price',
-                'b2b_distributor_special_price',
-                'b2b_distributor_special_from_date',
-                'b2b_distributor_special_to_date',
-            ],
-            Audience::allAttributes()
-        );
+        self::assertSame('b2b_company_price', Audience::priceAttribute(AccountType::COMPANY));
+        self::assertSame('b2b_distributor_price', Audience::priceAttribute(AccountType::DISTRIBUTOR));
     }
 
     public function testEachAudienceReadsItsOwnTierGroupColumn(): void

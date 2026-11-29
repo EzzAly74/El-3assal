@@ -231,35 +231,29 @@ class B2bPriceModifier implements PriceModifierInterface
             $select,
             Audience::priceAttribute($accountType)
         );
-        $b2bSpecial = $this->activeSpecialExpression(
-            $select,
-            Audience::specialPriceAttribute($accountType),
-            Audience::specialFromAttribute($accountType),
-            Audience::specialToAttribute($accountType)
-        );
-
         $retailPrice = (string) $this->joinAttributeProcessor->process($select, 'price');
-        $retailSpecial = $this->activeSpecialExpression(
-            $select,
-            'special_price',
-            'special_from_date',
-            'special_to_date'
-        );
+        $retailSpecial = $this->activeRetailSpecial($select);
 
-        // THE FALLBACK IS ALL-OR-NOTHING PER AUDIENCE.
-        // No B2B price means this product has no B2B price list at all, so
-        // the retail price AND its special both apply. A B2B price with no
-        // B2B special does NOT borrow the retail special — otherwise a retail
-        // promotion would silently undercut a negotiated price.
-        $hasB2bPrice = $b2bPrice . ' IS NOT NULL';
+        // ONE LIST PRICE FOR EVERYBODY. `price` is what the storefront
+        // strikes through whoever is looking, so it is also what belongs in
+        // the index's original-price column.
+        $original = (string) $connection->getIfNullSql($retailPrice, 0);
 
-        $original = $connection->getCheckSql(
-            $hasB2bPrice,
+        // AN AUDIENCE PRICE *IS* THAT AUDIENCE'S SPECIAL, and it REPLACES the
+        // retail offer rather than competing with it: a price negotiated with
+        // a distributor must not be moved by a promotion aimed at the public.
+        // With no audience price the business account simply shops on retail
+        // terms, special included.
+        $special = (string) $connection->getCheckSql(
+            $b2bPrice . ' IS NOT NULL',
             $b2bPrice,
-            $connection->getIfNullSql($retailPrice, 0)
+            $retailSpecial
         );
-        $special = $connection->getCheckSql($hasB2bPrice, $b2bSpecial, $retailSpecial);
 
+        // LEAST rather than "take the special": an audience price ABOVE the
+        // list price is a mis-key, and honouring it would charge a business
+        // account more than the public pays.
+        // Model\Price\Calculator::effective() drops it for the same reason.
         $effective = $connection->getLeastSql([$original, $special]);
 
         // The tier percentage is the LAST step, so it compounds on a special
@@ -308,24 +302,24 @@ class B2bPriceModifier implements PriceModifierInterface
     }
 
     /**
-     * The special price when its window is open, or "no value" when it is not
-     * — so LEAST() falls through to the original.
+     * The RETAIL special price when its window is open, or "no value" when it
+     * is not — so LEAST() falls through to the list price.
+     *
+     * Only the retail special has a window. A B2B price is a negotiated net
+     * figure with no schedule, which is the whole reason this feature carries
+     * two extra attributes rather than eight; see Model\Price\Audience.
      *
      * The window is compared against cwd.website_date rather than NOW(): the
      * index is built once for a website whose timezone may not be the
      * server's, and Magento's own BaseFinalPrice compares the same way.
      */
-    private function activeSpecialExpression(
-        Select $select,
-        string $specialAttribute,
-        string $fromAttribute,
-        string $toAttribute
-    ): string {
+    private function activeRetailSpecial(Select $select): string
+    {
         $connection = $this->connection();
 
-        $special = (string) $this->joinAttributeProcessor->process($select, $specialAttribute);
-        $from = (string) $this->joinAttributeProcessor->process($select, $fromAttribute);
-        $to = (string) $this->joinAttributeProcessor->process($select, $toAttribute);
+        $special = (string) $this->joinAttributeProcessor->process($select, 'special_price');
+        $from = (string) $this->joinAttributeProcessor->process($select, 'special_from_date');
+        $to = (string) $this->joinAttributeProcessor->process($select, 'special_to_date');
 
         $fromDate = $connection->getDatePartSql($from);
         $toDate = $connection->getDatePartSql($to);

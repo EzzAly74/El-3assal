@@ -10,8 +10,15 @@
                 -->
                 <enabled>1</enabled>
                 <identity>support</identity>
-                <approved_template>spartrak_b2b_application_approved</approved_template>
-                <rejected_template>spartrak_b2b_application_rejected</rejected_template>
+                <!--
+                  These two strings are the template ids from
+                  etc/email_templates.xml, and those ids are in turn forced to
+                  be these very config paths with the slashes turned into
+                  underscores. The three have to agree; see the long note in
+                  email_templates.xml for what breaks when they do not.
+                -->
+                <approved_template>spartrak_b2b_notifications_approved_template</approved_template>
+                <rejected_template>spartrak_b2b_notifications_rejected_template</rejected_template>
             </notifications>
         </spartrak_b2b>
     </default>
