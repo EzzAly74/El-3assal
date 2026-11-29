@@ -1,0 +1,164 @@
+<?xml version="1.0"?>
+<!--
+  The B2B application queue.
+
+  It is the customer grid narrowed to rows with an account type — same
+  customer_grid_flat table, same indexer, same search. See
+  Model\ResourceModel\Application\Grid\Collection for why there is no
+  application table of its own.
+
+  The default sort is oldest first. A review queue sorted newest-first is one
+  where the application nobody got to in March stays at the bottom for ever.
+-->
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <argument name="data" xsi:type="array">
+        <item name="js_config" xsi:type="array">
+            <item name="provider" xsi:type="string">spartrak_b2b_application_listing.spartrak_b2b_application_listing_data_source</item>
+        </item>
+    </argument>
+    <settings>
+        <spinner>spartrak_b2b_application_columns</spinner>
+        <deps>
+            <dep>spartrak_b2b_application_listing.spartrak_b2b_application_listing_data_source</dep>
+        </deps>
+    </settings>
+
+    <dataSource name="spartrak_b2b_application_listing_data_source" component="Magento_Ui/js/grid/provider">
+        <settings>
+            <storageConfig>
+                <param name="indexField" xsi:type="string">entity_id</param>
+            </storageConfig>
+            <updateUrl path="mui/index/render"/>
+        </settings>
+        <aclResource>Spartrak_B2b::applications</aclResource>
+        <dataProvider class="Magento\Framework\View\Element\UiComponent\DataProvider\DataProvider"
+                      name="spartrak_b2b_application_listing_data_source">
+            <settings>
+                <requestFieldName>entity_id</requestFieldName>
+                <primaryFieldName>entity_id</primaryFieldName>
+            </settings>
+        </dataProvider>
+    </dataSource>
+
+    <listingToolbar name="listing_top">
+        <settings>
+            <sticky>true</sticky>
+        </settings>
+        <bookmark name="bookmarks"/>
+        <columnsControls name="columns_controls"/>
+        <filterSearch name="fulltext"/>
+        <filters name="listing_filters"/>
+        <massaction name="listing_massaction">
+            <action name="approve">
+                <settings>
+                    <confirm>
+                        <message translate="true">Approve every selected application? Business prices apply to those customers immediately.</message>
+                        <title translate="true">Approve B2B applications</title>
+                    </confirm>
+                    <url path="spartrak_b2b/application/massApprove"/>
+                    <type>approve</type>
+                    <label translate="true">Approve</label>
+                </settings>
+            </action>
+        </massaction>
+        <paging name="listing_paging"/>
+    </listingToolbar>
+
+    <columns name="spartrak_b2b_application_columns">
+        <settings>
+            <childDefaults>
+                <param name="fieldAction" xsi:type="array">
+                    <item name="provider" xsi:type="string">spartrak_b2b_application_listing.spartrak_b2b_application_listing.spartrak_b2b_application_columns.actions</item>
+                    <item name="target" xsi:type="string">applyAction</item>
+                    <item name="params" xsi:type="array">
+                        <item name="0" xsi:type="string">review</item>
+                        <item name="1" xsi:type="string">${ $.$data.rowIndex }</item>
+                    </item>
+                </param>
+            </childDefaults>
+        </settings>
+
+        <selectionsColumn name="ids">
+            <settings>
+                <indexField>entity_id</indexField>
+            </settings>
+        </selectionsColumn>
+
+        <column name="entity_id" sortOrder="10">
+            <settings>
+                <filter>textRange</filter>
+                <label translate="true">Customer ID</label>
+                <sorting>asc</sorting>
+            </settings>
+        </column>
+
+        <column name="b2b_company_name" sortOrder="20">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Company</label>
+            </settings>
+        </column>
+
+        <column name="b2b_account_type" component="Magento_Ui/js/grid/columns/select" sortOrder="30">
+            <settings>
+                <options class="Spartrak\B2b\Model\Config\Source\AccountType"/>
+                <filter>select</filter>
+                <dataType>select</dataType>
+                <label translate="true">Account Type</label>
+            </settings>
+        </column>
+
+        <column name="b2b_status" component="Magento_Ui/js/grid/columns/select" sortOrder="40">
+            <settings>
+                <options class="Spartrak\B2b\Model\Config\Source\ApplicationStatus"/>
+                <filter>select</filter>
+                <dataType>select</dataType>
+                <label translate="true">Status</label>
+            </settings>
+        </column>
+
+        <column name="name" sortOrder="50">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Contact</label>
+            </settings>
+        </column>
+
+        <column name="email" sortOrder="60">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Email</label>
+            </settings>
+        </column>
+
+        <column name="b2b_tax_id" sortOrder="70">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Tax Registration</label>
+            </settings>
+        </column>
+
+        <column name="created_at" class="Magento\Ui\Component\Listing\Columns\Date" component="Magento_Ui/js/grid/columns/date" sortOrder="80">
+            <settings>
+                <filter>dateRange</filter>
+                <dataType>date</dataType>
+                <label translate="true">Applied</label>
+            </settings>
+        </column>
+
+        <column name="b2b_reviewed_at" class="Magento\Ui\Component\Listing\Columns\Date" component="Magento_Ui/js/grid/columns/date" sortOrder="90">
+            <settings>
+                <filter>dateRange</filter>
+                <dataType>date</dataType>
+                <label translate="true">Reviewed</label>
+            </settings>
+        </column>
+
+        <actionsColumn name="actions" class="Spartrak\B2b\Ui\Component\Listing\Column\ApplicationActions" sortOrder="100">
+            <settings>
+                <indexField>entity_id</indexField>
+                <label translate="true">Action</label>
+            </settings>
+        </actionsColumn>
+    </columns>
+</listing>

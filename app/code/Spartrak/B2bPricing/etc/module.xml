@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Module/etc/module.xsd">
+    <module name="Spartrak_B2bPricing">
+        <sequence>
+            <!--
+              Spartrak_B2b owns the interface this module answers
+              (TierGroupResolverInterface), the guard that lets it rename and
+              delete managed customer groups, the base groups a tier's
+              members fall back to, and the Customers > B2B menu entry this
+              module hangs Tiers under. A real merge dependency in four
+              places, not a conceptual one.
+            -->
+            <module name="Spartrak_B2b"/>
+            <!-- customer_group and customer_entity: both tables this module's own tables point at. -->
+            <module name="Magento_Customer"/>
+            <module name="Magento_Backend"/>
+            <module name="Magento_Ui"/>
+            <!--
+              The eight B2B price attributes, and the price index this module
+              writes into. Setup\Patch\Data\AddB2bPriceAttributes runs EavSetup
+              against that module's product entity.
+            -->
+            <module name="Magento_Catalog"/>
+            <module name="Magento_Eav"/>
+            <!--
+              NOT a code dependency — nothing here references CatalogRule — but
+              a deliberate ORDERING one. Both modules add a modifier to the
+              same price-index collection point, and di.xml array items merge
+              in module load order. Sequencing after it makes "the B2B price
+              wins for a B2B customer group" a fact rather than a coincidence
+              of which module happened to load first. See
+              Model\Indexer\Price\B2bPriceModifier's class note for what that
+              means for catalog price rules.
+            -->
+            <module name="Magento_CatalogRule"/>
+            <!--
+              sales_order is what the automatic tiers measure customers by
+              (Model\ResourceModel\CustomerMetric), and Model\Config\Source\
+              OrderStates names that module's own order-state constants.
+            -->
+            <module name="Magento_Sales"/>
+            <!-- The nightly recalculation job. -->
+            <module name="Magento_Cron"/>
+            <!-- The qualification settings' source models and Yes/No fields. -->
+            <module name="Magento_Config"/>
+        </sequence>
+    </module>
+</config>

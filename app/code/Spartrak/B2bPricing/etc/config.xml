@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <spartrak_b2b>
+            <tier_qualification>
+                <!--
+                  The client's own example is in money — 50k–100k silver,
+                  100k–200k gold — so order value is the default metric.
+                -->
+                <metric>order_total</metric>
+                <!--
+                  Lifetime, because that is the rule as stated. A rolling
+                  window is one field away if the business later decides a
+                  tier should be re-earned each year.
+                -->
+                <window_months>0</window_months>
+                <!--
+                  Complete only. "Processing" would count money that has not
+                  been collected and can still be cancelled, and a tier that
+                  can be earned with cancellable orders is a tier that can be
+                  gamed.
+                -->
+                <order_states>complete</order_states>
+                <cron_expr>0 3 * * *</cron_expr>
+            </tier_qualification>
+        </spartrak_b2b>
+    </default>
+</config>

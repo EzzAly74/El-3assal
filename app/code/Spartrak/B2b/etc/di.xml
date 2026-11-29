@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!--
+      With only this module installed there are no tiers, so an approved
+      customer belongs in their base B2B group. Spartrak_B2bPricing replaces
+      this preference with one that answers from the tier table; nothing in
+      this module changes when it does.
+
+      See Model\Group\TierGroupResolverInterface for why this seam is an
+      interface and not an event.
+    -->
+    <preference for="Spartrak\B2b\Model\Group\TierGroupResolverInterface"
+                type="Spartrak\B2b\Model\Group\NoTierGroupResolver"/>
+
+    <!--
+      The two base B2B groups — and, once Spartrak_B2bPricing is installed,
+      every tier group — are infrastructure the pricing engine resolves by
+      code. Deleting or renaming one from Magento's Customer Groups screen
+      would move approved business customers back to retail prices with
+      nothing in the admin saying why. The plugin refuses both, and
+      deliberately still allows the tax class to be edited there.
+    -->
+    <type name="Magento\Customer\Api\GroupRepositoryInterface">
+        <plugin name="spartrak_b2b_protect_managed_groups"
+                type="Spartrak\B2b\Plugin\Customer\ProtectManagedGroups"
+                sortOrder="10"/>
+    </type>
+
+    <!--
+      The application queue reads customer_grid_flat, exactly as the native
+      customer grid does, filtered to rows that carry a B2B account type. It
+      is the same indexed table, so the queue costs the admin nothing that the
+      Customers grid does not already cost.
+    -->
+    <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
+        <arguments>
+            <argument name="collections" xsi:type="array">
+                <item name="spartrak_b2b_application_listing_data_source" xsi:type="string">
+                    Spartrak\B2b\Model\ResourceModel\Application\Grid\Collection
+                </item>
+            </argument>
+        </arguments>
+    </type>
+</config>

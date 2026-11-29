@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!--
+  Global, not per-area. A customer's group must follow their approval status
+  whether the save came from the admin form, the storefront, a REST call, an
+  import or a cron — there is no area in which a pending applicant may sit in
+  a B2B pricing group.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <event name="customer_save_before">
+        <observer name="spartrak_b2b_derive_customer_group"
+                  instance="Spartrak\B2b\Observer\DeriveCustomerGroup"/>
+    </event>
+</config>

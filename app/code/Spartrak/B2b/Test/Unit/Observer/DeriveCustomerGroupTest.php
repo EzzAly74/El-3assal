@@ -1,0 +1,156 @@
+<?php
+/**
+ * Copyright © ElAssal for Trading & Supply. All rights reserved.
+ */
+
+declare(strict_types=1);
+
+namespace Spartrak\B2b\Test\Unit\Observer;
+
+use Magento\Customer\Model\Customer;
+use Magento\Framework\Event;
+use Magento\Framework\Event\Observer;
+use Magento\Framework\Exception\LocalizedException;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+use Spartrak\B2b\Model\AccountType;
+use Spartrak\B2b\Model\ApplicationStatus;
+use Spartrak\B2b\Model\Customer\Attributes;
+use Spartrak\B2b\Model\Group\GroupResolver;
+use Spartrak\B2b\Observer\DeriveCustomerGroup;
+
+/**
+ * @covers \Spartrak\B2b\Observer\DeriveCustomerGroup
+ */
+class DeriveCustomerGroupTest extends TestCase
+{
+    private GroupResolver&MockObject $groupResolver;
+
+    private LoggerInterface&MockObject $logger;
+
+    private DeriveCustomerGroup $observer;
+
+    protected function setUp(): void
+    {
+        $this->groupResolver = $this->createMock(GroupResolver::class);
+        $this->logger = $this->createMock(LoggerInterface::class);
+
+        $this->observer = new DeriveCustomerGroup($this->groupResolver, $this->logger);
+    }
+
+    public function testABusinessCustomerIsMovedIntoTheDerivedGroup(): void
+    {
+        $customer = $this->customer([
+            Attributes::ACCOUNT_TYPE => AccountType::COMPANY,
+            Attributes::STATUS => ApplicationStatus::APPROVED,
+            'group_id' => 1,
+        ]);
+
+        $this->groupResolver->method('resolve')->willReturn(7);
+
+        $customer->expects(self::once())->method('setGroupId')->with(7);
+
+        $this->observer->execute($this->observerFor($customer));
+    }
+
+    /**
+     * A save that carries no account type is a retail customer, or a partial
+     * save of a business one. Either way the group must be left exactly as it
+     * is — the failure direction has to be "keeps the group they had", never
+     * "silently demoted".
+     */
+    public function testACustomerWithNoAccountTypeIsNotTouched(): void
+    {
+        $customer = $this->customer(['group_id' => 1]);
+
+        $this->groupResolver->expects(self::never())->method('resolve');
+        $customer->expects(self::never())->method('setGroupId');
+
+        $this->observer->execute($this->observerFor($customer));
+    }
+
+    public function testACustomerAlreadyInTheRightGroupIsNotRewritten(): void
+    {
+        $customer = $this->customer([
+            Attributes::ACCOUNT_TYPE => AccountType::DISTRIBUTOR,
+            Attributes::STATUS => ApplicationStatus::APPROVED,
+            'group_id' => 7,
+        ]);
+
+        $this->groupResolver->method('resolve')->willReturn(7);
+
+        $customer->expects(self::never())->method('setGroupId');
+
+        $this->observer->execute($this->observerFor($customer));
+    }
+
+    /**
+     * A customer must still be storable when the group cannot be worked out.
+     * Refusing the save would turn a configuration problem into "nobody can
+     * edit this customer at all".
+     */
+    public function testAFailedDerivationIsLoggedAndTheSaveContinues(): void
+    {
+        $customer = $this->customer([
+            Attributes::ACCOUNT_TYPE => AccountType::COMPANY,
+            'group_id' => 1,
+        ]);
+
+        $this->groupResolver->method('resolve')
+            ->willThrowException(new LocalizedException(__('no such group')));
+
+        $this->logger->expects(self::once())->method('error');
+        $customer->expects(self::never())->method('setGroupId');
+
+        $this->observer->execute($this->observerFor($customer));
+    }
+
+    public function testAnEventCarryingSomethingOtherThanACustomerIsIgnored(): void
+    {
+        $event = $this->createMock(Event::class);
+        $event->method('getDataObject')->willReturn(null);
+
+        $observer = $this->createMock(Observer::class);
+        $observer->method('getEvent')->willReturn($event);
+
+        $this->groupResolver->expects(self::never())->method('resolve');
+
+        $this->observer->execute($observer);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function customer(array $data): Customer&MockObject
+    {
+        // getStoreId() and setGroupId() are magic accessors on the customer
+        // model — DataObject::__call, not declared methods — so PHPUnit has to
+        // be told to add them rather than replace them.
+        $customer = $this->getMockBuilder(Customer::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getData', 'getId', 'getGroupId'])
+            ->addMethods(['getStoreId', 'setGroupId'])
+            ->getMock();
+
+        $customer->method('getData')->willReturnCallback(
+            static fn (string $key) => $data[$key] ?? null
+        );
+        $customer->method('getId')->willReturn(42);
+        $customer->method('getStoreId')->willReturn(1);
+        $customer->method('getGroupId')->willReturn($data['group_id'] ?? null);
+
+        return $customer;
+    }
+
+    private function observerFor(Customer $customer): Observer
+    {
+        $event = $this->createMock(Event::class);
+        $event->method('getDataObject')->willReturn($customer);
+
+        $observer = $this->createMock(Observer::class);
+        $observer->method('getEvent')->willReturn($event);
+
+        return $observer;
+    }
+}

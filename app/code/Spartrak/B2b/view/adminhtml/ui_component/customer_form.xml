@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<!--
+  TWO ADDITIONS TO THE CUSTOMER PAGE.
+
+  1. Approve / Reject buttons, which only render for a customer who actually
+     carries a B2B account type and only for a role holding
+     Spartrak_B2b::review — see Block\Adminhtml\Customer\Edit\ReviewButton.
+
+  2. A notice on the Customer Group field.
+
+  WHY THE GROUP FIELD IS NOT DISABLED
+  ===================================
+  It is tempting to bind `disabled` to the b2b_account_type value — a
+  non-empty string is truthy in Knockout, so it would "work". It would also be
+  a UI component quietly depending on JavaScript truthiness of a business
+  value, in a form core already manipulates that field's disabled state in
+  ("Disable Automatic Group Change"), and the first core change to either side
+  would break it silently.
+
+  The enforcement is server-side and unconditional instead:
+  Observer\DeriveCustomerGroup rewrites the group on every save of a B2B
+  customer, from every path. The notice is here so an admin reads it BEFORE
+  changing a field whose value will not survive — which is the part a disabled
+  input was only ever a proxy for.
+
+  The B2B fields themselves need no declaration: Setup\Patch\Data\
+  AddB2bCustomerAttributes registers them with used_in_forms
+  'adminhtml_customer', and Magento renders customer attributes on this form
+  from that metadata.
+-->
+<form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <settings>
+        <buttons>
+            <button name="spartrak_b2b_approve"
+                    class="Spartrak\B2b\Block\Adminhtml\Customer\Edit\ApproveButton"/>
+            <button name="spartrak_b2b_reject"
+                    class="Spartrak\B2b\Block\Adminhtml\Customer\Edit\RejectButton"/>
+        </buttons>
+    </settings>
+    <fieldset name="customer">
+        <field name="group_id">
+            <settings>
+                <notice translate="true">For business accounts this is set automatically from the B2B account type, the application status and the customer's tier. A value chosen here is replaced on save.</notice>
+            </settings>
+        </field>
+    </fieldset>
+</form>

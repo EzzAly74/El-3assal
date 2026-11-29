@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <spartrak_b2b>
+            <notifications>
+                <!--
+                  On by default: an applicant who hears nothing assumes the
+                  shop ignored them, and the one thing this feature cannot
+                  afford is a business customer who never comes back to check.
+                -->
+                <enabled>1</enabled>
+                <identity>support</identity>
+                <approved_template>spartrak_b2b_application_approved</approved_template>
+                <rejected_template>spartrak_b2b_application_rejected</rejected_template>
+            </notifications>
+        </spartrak_b2b>
+    </default>
+</config>

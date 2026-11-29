@@ -1,0 +1,25 @@
+<!--@subject {{trans "Your business account has been approved"}} @-->
+<!--@vars {
+"var customer_name":"Customer Name",
+"var company_name":"Company Name"
+} @-->
+
+{{template config_path="design/email/header_template"}}
+
+<p class="greeting">{{trans "Hello %name," name=$customer_name}}</p>
+
+<p>
+    {{trans "Your business account application has been approved. Your business prices are active now — sign in and you will see them across the catalogue."}}
+</p>
+
+{{depend company_name}}
+<p>
+    {{trans "Account: %company" company=$company_name}}
+</p>
+{{/depend}}
+
+<p>
+    {{trans "If anything looks wrong, reply to this email and we will sort it out."}}
+</p>
+
+{{template config_path="design/email/footer_template"}}

@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!--
+  Global, not per-area: a tier can be saved from the admin form today and
+  from an import or a console command tomorrow, and the price index has to be
+  marked stale whichever did it.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <event name="spartrak_b2b_tier_save_after">
+        <observer name="spartrak_b2bpricing_invalidate_on_tier_save"
+                  instance="Spartrak\B2bPricing\Observer\InvalidatePricing"/>
+    </event>
+    <event name="spartrak_b2b_tier_delete_after">
+        <observer name="spartrak_b2bpricing_invalidate_on_tier_delete"
+                  instance="Spartrak\B2bPricing\Observer\InvalidatePricing"/>
+    </event>
+</config>

@@ -1,0 +1,52 @@
+// /**
+//  * Copyright © ElAssal for Trading & Supply. All rights reserved.
+//  */
+
+//
+//  The B2B section's sidebar icon
+//  _____________________________________________
+//
+//  HOW THIS FILE REACHES THE ADMIN AT ALL
+//  ---------------------------------------------
+//  The backend theme's web/css/styles.less carries
+//  `//@magento_import 'source/_module.less';` — a Magento directive, not a
+//  commented-out line — which collects this exact path from every enabled
+//  module and compiles it in the theme's own scope. That is why the theme's
+//  variables below resolve without importing anything.
+//
+//  WHY `.item-b2b`
+//  ---------------------------------------------
+//  Magento\Backend\Block\Menu::renderNavigation() builds each item's class
+//  from the part of the menu id after '::', lowercased with underscores
+//  turned into hyphens. `Spartrak_B2b::b2b` therefore renders as
+//  `<li class="item-b2b level-0 …">`. The menu id in
+//  etc/adminhtml/menu.xml and this selector are one decision in two files.
+//
+//  WHY ONLY `content`
+//  ---------------------------------------------
+//  `.admin__menu-link()` already extends `.abs-icon`, so the icon font,
+//  size, height and spacing are set for every top-level item; it just
+//  defaults to the generic `@icon-menu-item__content` placeholder glyph.
+//  Overriding the glyph alone is what core's own `.item-sales` and
+//  `.item-catalog` rules do, and it keeps this section pixel-identical to
+//  them.
+//
+//  WHY THE PRICE TAG
+//  ---------------------------------------------
+//  Every glyph here has to be one the Admin Icons font actually ships —
+//  invented code points render as a blank box. `@icon-tag__content` is
+//  declared in the backend theme's variables/_icons.less and, unlike the
+//  people glyph, is not already spoken for by a top-level item: reusing
+//  Customers' icon would give the sidebar two entries that look the same.
+//  A price tag is also the truer label — this section is where what a
+//  business account pays is decided.
+
+.admin__menu {
+    .item-b2b {
+        > a {
+            &:before {
+                content: @icon-tag__content;
+            }
+        }
+    }
+}

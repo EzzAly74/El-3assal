@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Module/etc/module.xsd">
+    <module name="Spartrak_B2b">
+        <sequence>
+            <!--
+              Magento_Customer: every one of this module's attributes, the
+              customer group it derives, the grid collection the application
+              queue extends and the customer_form/customer_listing merges all
+              belong to that module. Setup\Patch\Data\AddB2bCustomerAttributes
+              also runs CustomerSetup, which needs its entity type in place.
+            -->
+            <module name="Magento_Customer"/>
+            <!-- CustomerSetup is an EAV setup; the entity type must exist first. -->
+            <module name="Magento_Eav"/>
+            <!-- Store/website scope for the derived group and the notification locale. -->
+            <module name="Magento_Store"/>
+            <!-- Admin route, menu, ACL and the application queue's page. -->
+            <module name="Magento_Backend"/>
+            <!-- The application queue is a ui_component listing. -->
+            <module name="Magento_Ui"/>
+            <!-- Approval / rejection notices are Magento email templates. -->
+            <module name="Magento_Email"/>
+            <!--
+              Spartrak_CustomerAuth is DELIBERATELY NOT sequenced here.
+
+              It looks related — it owns phone sign-in and the customer
+              attributes that go with it — but nothing in this module reads,
+              extends or merges anything of its. The two modules only ever meet
+              on the same customer row. A sequence entry that buys no merge
+              ordering is a false dependency: it makes this module impossible
+              to install without that one, for nothing.
+            -->
+        </sequence>
+    </module>
+</config>

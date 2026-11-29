@@ -1,0 +1,21 @@
+{
+    "name": "spartrak/module-b2b",
+    "description": "B2B account identity for the SpareTrak storefront: the company/distributor account type, the application a prospect submits, the admin review queue that approves or rejects it, and the single derivation that turns account type + approval status into a Magento customer group. Prices live in spartrak/module-b2b-pricing; this module only answers who a customer is.",
+    "type": "magento2-module",
+    "license": "proprietary",
+    "require": {
+        "php": "~8.2.0||~8.3.0||~8.4.0",
+        "magento/framework": "*",
+        "magento/module-backend": "*",
+        "magento/module-config": "*",
+        "magento/module-customer": "*",
+        "magento/module-eav": "*",
+        "magento/module-email": "*",
+        "magento/module-store": "*",
+        "magento/module-ui": "*"
+    },
+    "autoload": {
+        "files": ["registration.php"],
+        "psr-4": {"Spartrak\\B2b\\": ""}
+    }
+}

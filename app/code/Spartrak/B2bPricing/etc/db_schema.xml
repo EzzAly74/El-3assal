@@ -1,0 +1,181 @@
+<?xml version="1.0"?>
+<!--
+  ===========================================================================
+  SPARTRAK B2B PRICING — SCHEMA
+  ===========================================================================
+  Four tables:
+
+      spartrak_b2b_tier                     the tiers an admin defines
+      spartrak_b2b_tier_customer            who is in which tier
+      spartrak_b2b_tier_excluded_product    SKUs this tier's discount skips
+      spartrak_b2b_tier_excluded_category   categories it skips
+
+  WHY TWO EXCLUSION TABLES AND NOT ONE WITH AN entity_type COLUMN
+  ===========================================================================
+  A single polymorphic table would need (entity_type, entity_id), and that
+  pair can carry no foreign key — because the id means a product on one row
+  and a category on the next. Deleting a product would leave a row behind
+  that silently excludes whatever product id gets reused, and nothing in the
+  database could say otherwise.
+
+  Two tables each get a REAL foreign key with ON DELETE CASCADE, so a deleted
+  product or category takes its exclusions with it. They also need no
+  surrogate id: the natural key IS the row.
+
+  WHY THE TIER ROW CARRIES ITS TWO CUSTOMER GROUP IDS
+  ===========================================================================
+  A tier is not a group — it is a discount plus a rule. But the PRICE of a
+  product is per customer group, because catalog_product_index_price is keyed
+  by (entity_id, customer_group_id, website_id) and that table is what price
+  sorting, the layered-navigation price filter and every product card's
+  min/max price read. So each tier provisions one group per audience:
+  'B2B Company-gold' and 'B2B Distributor-gold'.
+
+  Holding those two ids on the tier row rather than looking them up by code
+  means the price-index UPDATE is a plain join, and nothing in the pricing
+  path ever has to parse a group name. ON DELETE SET NULL rather than CASCADE:
+  if a group is removed out from under a tier, the tier must survive and be
+  re-provisioned, not vanish along with every discount it defines.
+
+  WHY code IS varchar(16)
+  ===========================================================================
+  customer_group.customer_group_code is varchar(32), and Magento TRUNCATES
+  silently on save (Magento\Customer\Model\Group::GROUP_CODE_MAX_LENGTH, line
+  175 of that class) — so an over-long tier code would save happily and then
+  have no pricing. 'B2B Distributor-' is 16 characters, leaving 16. The limit
+  is stated here, in Spartrak\B2b\Model\Group\GroupCode::MAX_TIER_CODE_LENGTH,
+  and in a unit test that fails if the three ever disagree.
+
+  WHY customer_id IS THE PRIMARY KEY OF THE MEMBERSHIP TABLE
+  ===========================================================================
+  A customer is in at most one tier. Two tiers would mean two discounts and
+  two candidate customer groups, and nothing in the price index can express
+  "both". Making customer_id the primary key means the database refuses the
+  situation outright instead of leaving the application to pick a winner.
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+
+    <table name="spartrak_b2b_tier" resource="default" engine="innodb" comment="Spartrak B2B Customer Tiers">
+        <column xsi:type="int" name="tier_id" unsigned="true" nullable="false" identity="true" comment="Tier ID"/>
+        <column xsi:type="varchar" name="code" nullable="false" length="16"
+                comment="Stable identifier; becomes the suffix of both customer group codes"/>
+        <column xsi:type="varchar" name="name_en" nullable="false" length="64" comment="Tier name (English store views)"/>
+        <column xsi:type="varchar" name="name_ar" nullable="false" length="64" comment="Tier name (Arabic store views)"/>
+        <!--
+          5,2 holds 0.00 to 999.99; the validator refuses anything above 100.
+          Two decimal places because a negotiated tier is as likely to be 12.5%
+          as 10%.
+        -->
+        <column xsi:type="decimal" name="discount_percent" scale="2" precision="5" unsigned="true"
+                nullable="false" default="0" comment="Extra discount applied on top of the audience price"/>
+        <column xsi:type="varchar" name="assignment_mode" nullable="false" length="16" default="manual"
+                comment="manual | automatic - see Model\AssignmentMode"/>
+        <!--
+          20,4 matches sales_order.base_grand_total, which is what the
+          automatic rule measures. A narrower column would silently round the
+          boundary a customer is compared against.
+        -->
+        <column xsi:type="decimal" name="qualify_from" scale="4" precision="20" nullable="true"
+                comment="Automatic mode: lower bound of the qualifying metric (inclusive)"/>
+        <column xsi:type="decimal" name="qualify_to" scale="4" precision="20" nullable="true"
+                comment="Automatic mode: upper bound (exclusive); NULL means unbounded"/>
+        <column xsi:type="int" name="group_company_id" unsigned="true" nullable="true"
+                comment="Provisioned customer group for company members"/>
+        <column xsi:type="int" name="group_distributor_id" unsigned="true" nullable="true"
+                comment="Provisioned customer group for distributor members"/>
+        <column xsi:type="smallint" name="is_active" unsigned="true" nullable="false" default="1" comment="Enabled"/>
+        <column xsi:type="int" name="sort_order" nullable="false" default="0" comment="Display order in the dashboard"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
+        <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="tier_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="SPARTRAK_B2B_TIER_CODE">
+            <column name="code"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_B2B_TIER_GROUP_COMPANY_ID_CUSTOMER_GROUP_ID"
+                    table="spartrak_b2b_tier" column="group_company_id"
+                    referenceTable="customer_group" referenceColumn="customer_group_id" onDelete="SET NULL"/>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_B2B_TIER_GROUP_DISTRIBUTOR_ID_CUSTOMER_GROUP_ID"
+                    table="spartrak_b2b_tier" column="group_distributor_id"
+                    referenceTable="customer_group" referenceColumn="customer_group_id" onDelete="SET NULL"/>
+        <!--
+          The overlap validation loads every ACTIVE AUTOMATIC tier on each
+          save, and the recalculation cron loads the same set once per run.
+          This index answers both without a scan.
+        -->
+        <index referenceId="SPARTRAK_B2B_TIER_IS_ACTIVE_ASSIGNMENT_MODE" indexType="btree">
+            <column name="is_active"/>
+            <column name="assignment_mode"/>
+        </index>
+    </table>
+
+    <table name="spartrak_b2b_tier_customer" resource="default" engine="innodb" comment="Spartrak B2B Tier Membership">
+        <column xsi:type="int" name="customer_id" unsigned="true" nullable="false" comment="Customer"/>
+        <column xsi:type="int" name="tier_id" unsigned="true" nullable="false" comment="Tier"/>
+        <!--
+          A manual row is an ADMIN'S DECISION and the recalculation cron never
+          touches it. Without this flag the first nightly run would quietly
+          undo every hand-made assignment, which is the kind of bug that is
+          only noticed by the customer whose discount disappeared.
+        -->
+        <column xsi:type="smallint" name="is_manual" unsigned="true" nullable="false" default="0"
+                comment="1 = pinned by an admin; the automatic recalculation skips it"/>
+        <column xsi:type="timestamp" name="assigned_at" on_update="false" nullable="false"
+                default="CURRENT_TIMESTAMP" comment="Assigned At"/>
+        <column xsi:type="int" name="assigned_by" unsigned="true" nullable="true"
+                comment="Admin user id for a manual assignment; NULL when the cron did it"/>
+
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="customer_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_B2B_TIER_CUSTOMER_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID"
+                    table="spartrak_b2b_tier_customer" column="customer_id"
+                    referenceTable="customer_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_B2B_TIER_CUSTOMER_TIER_ID_SPARTRAK_B2B_TIER_TIER_ID"
+                    table="spartrak_b2b_tier_customer" column="tier_id"
+                    referenceTable="spartrak_b2b_tier" referenceColumn="tier_id" onDelete="CASCADE"/>
+        <!-- "who is in this tier?" — the membership grid and the delete path. -->
+        <index referenceId="SPARTRAK_B2B_TIER_CUSTOMER_TIER_ID_IS_MANUAL" indexType="btree">
+            <column name="tier_id"/>
+            <column name="is_manual"/>
+        </index>
+    </table>
+
+    <table name="spartrak_b2b_tier_excluded_product" resource="default" engine="innodb"
+           comment="Products a tier discount does not apply to">
+        <column xsi:type="int" name="tier_id" unsigned="true" nullable="false" comment="Tier"/>
+        <column xsi:type="int" name="product_id" unsigned="true" nullable="false" comment="Product"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="tier_id"/>
+            <column name="product_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_B2B_TIER_EXCL_PRD_TIER_ID_SPARTRAK_B2B_TIER_TIER_ID"
+                    table="spartrak_b2b_tier_excluded_product" column="tier_id"
+                    referenceTable="spartrak_b2b_tier" referenceColumn="tier_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_B2B_TIER_EXCL_PRD_PRODUCT_ID_CAT_PRD_ENTITY_ENTITY_ID"
+                    table="spartrak_b2b_tier_excluded_product" column="product_id"
+                    referenceTable="catalog_product_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <!-- The index modifier asks "is this product excluded for this tier?" -->
+        <index referenceId="SPARTRAK_B2B_TIER_EXCLUDED_PRODUCT_PRODUCT_ID" indexType="btree">
+            <column name="product_id"/>
+        </index>
+    </table>
+
+    <table name="spartrak_b2b_tier_excluded_category" resource="default" engine="innodb"
+           comment="Categories a tier discount does not apply to, descendants included">
+        <column xsi:type="int" name="tier_id" unsigned="true" nullable="false" comment="Tier"/>
+        <column xsi:type="int" name="category_id" unsigned="true" nullable="false" comment="Category"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="tier_id"/>
+            <column name="category_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_B2B_TIER_EXCL_CAT_TIER_ID_SPARTRAK_B2B_TIER_TIER_ID"
+                    table="spartrak_b2b_tier_excluded_category" column="tier_id"
+                    referenceTable="spartrak_b2b_tier" referenceColumn="tier_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_B2B_TIER_EXCL_CAT_CATEGORY_ID_CAT_CAT_ENTITY_ENTITY_ID"
+                    table="spartrak_b2b_tier_excluded_category" column="category_id"
+                    referenceTable="catalog_category_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+    </table>
+</schema>

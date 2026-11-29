@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!--
+  B2B IS A TOP-LEVEL SECTION, NOT A CORNER OF CUSTOMERS.
+  ===========================================================================
+  It started under Customers, on the reasoning that an application is a
+  customer record being reviewed. That reasoning only covers the first screen.
+  The section also owns tiers, tier membership and (from the exclusions phase)
+  which SKUs a tier discount may not touch — none of which is a customer
+  record, and all of which decide what a business account pays. Buried three
+  clicks inside Customers, the pricing half of the feature is somewhere an
+  admin has to be told about rather than somewhere they find.
+
+  So the resource sits directly under Magento_Backend::admin, beside Catalog
+  and Customers, and every B2B screen hangs off it — including
+  Spartrak_B2bPricing's, which re-states this exact chain.
+
+  TWO CHILD RESOURCES, NOT ONE
+  ===========================================================================
+  Reading the queue is routine work for support; approving an application
+  changes what that customer pays for the next 8,908 SKUs, and is the one
+  action here with money attached. A support role can be given the queue
+  without being given the decision.
+
+  Each parent chain below is re-stated exactly as Magento declares it
+  (Magento_Config::config under Magento_Backend::stores_settings). Nesting an
+  existing id under a DIFFERENT parent puts the same id at two positions and
+  the ACL builder refuses to build at all, taking the whole admin down —
+  Spartrak_InstaPay's acl.xml records that having already happened once on
+  this project.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Acl/etc/acl.xsd">
+    <acl>
+        <resources>
+            <resource id="Magento_Backend::admin">
+                <resource id="Spartrak_B2b::b2b" title="B2B" translate="title" sortOrder="35">
+                    <resource id="Spartrak_B2b::applications"
+                              title="B2B Applications" translate="title" sortOrder="10"/>
+                    <resource id="Spartrak_B2b::review"
+                              title="Approve or reject a B2B application" translate="title" sortOrder="20"/>
+                </resource>
+                <resource id="Magento_Backend::stores">
+                    <resource id="Magento_Backend::stores_settings">
+                        <resource id="Magento_Config::config">
+                            <resource id="Spartrak_B2b::config" title="B2B Section" translate="title" sortOrder="510"/>
+                        </resource>
+                    </resource>
+                </resource>
+            </resource>
+        </resources>
+    </acl>
+</config>

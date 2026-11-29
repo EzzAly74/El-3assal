@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+  B2B > Tiers.
+
+  The parent entry is Spartrak_B2b's, declared by the module that owns the
+  B2B concept, so this one only adds a child. Declaring the parent here too
+  would mean two modules claiming the same menu id.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="Spartrak_B2bPricing::tiers"
+             title="Tiers"
+             translate="title"
+             module="Spartrak_B2bPricing"
+             sortOrder="30"
+             parent="Spartrak_B2b::b2b"
+             action="spartrak_b2bpricing/tier/index"
+             resource="Spartrak_B2bPricing::tiers"/>
+        <add id="Spartrak_B2bPricing::assignments"
+             title="Tier Assignments"
+             translate="title"
+             module="Spartrak_B2bPricing"
+             sortOrder="40"
+             parent="Spartrak_B2b::b2b"
+             action="spartrak_b2bpricing/assignment/index"
+             resource="Spartrak_B2bPricing::assignments"/>
+    </menu>
+</config>

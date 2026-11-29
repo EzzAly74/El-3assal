@@ -1,0 +1,71 @@
+{
+    "spartrak_b2b_tier": {
+        "column": {
+            "tier_id": true,
+            "code": true,
+            "name_en": true,
+            "name_ar": true,
+            "discount_percent": true,
+            "assignment_mode": true,
+            "qualify_from": true,
+            "qualify_to": true,
+            "group_company_id": true,
+            "group_distributor_id": true,
+            "is_active": true,
+            "sort_order": true,
+            "created_at": true,
+            "updated_at": true
+        },
+        "index": {
+            "SPARTRAK_B2B_TIER_IS_ACTIVE_ASSIGNMENT_MODE": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_B2B_TIER_CODE": true,
+            "SPARTRAK_B2B_TIER_GROUP_COMPANY_ID_CUSTOMER_GROUP_ID": true,
+            "SPARTRAK_B2B_TIER_GROUP_DISTRIBUTOR_ID_CUSTOMER_GROUP_ID": true
+        }
+    },
+    "spartrak_b2b_tier_customer": {
+        "column": {
+            "customer_id": true,
+            "tier_id": true,
+            "is_manual": true,
+            "assigned_at": true,
+            "assigned_by": true
+        },
+        "index": {
+            "SPARTRAK_B2B_TIER_CUSTOMER_TIER_ID_IS_MANUAL": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_B2B_TIER_CUSTOMER_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID": true,
+            "SPARTRAK_B2B_TIER_CUSTOMER_TIER_ID_SPARTRAK_B2B_TIER_TIER_ID": true
+        }
+    },
+    "spartrak_b2b_tier_excluded_product": {
+        "column": {
+            "tier_id": true,
+            "product_id": true
+        },
+        "index": {
+            "SPARTRAK_B2B_TIER_EXCLUDED_PRODUCT_PRODUCT_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_B2B_TIER_EXCL_PRD_TIER_ID_SPARTRAK_B2B_TIER_TIER_ID": true,
+            "SPARTRAK_B2B_TIER_EXCL_PRD_PRODUCT_ID_CAT_PRD_ENTITY_ENTITY_ID": true
+        }
+    },
+    "spartrak_b2b_tier_excluded_category": {
+        "column": {
+            "tier_id": true,
+            "category_id": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_B2B_TIER_EXCL_CAT_TIER_ID_SPARTRAK_B2B_TIER_TIER_ID": true,
+            "SPARTRAK_B2B_TIER_EXCL_CAT_CATEGORY_ID_CAT_CAT_ENTITY_ENTITY_ID": true
+        }
+    }
+}

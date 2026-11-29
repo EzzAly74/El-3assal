@@ -1,0 +1,88 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!--
+      THE ENTIRE INTEGRATION WITH Spartrak_B2b.
+
+      That module ships a null object answering "this customer has no tier".
+      Installing this one replaces it with the resolver that reads the
+      membership table, and approved customers start landing in their tier's
+      group instead of the base one. Nothing in Spartrak_B2b changes, and
+      uninstalling this module restores the previous behaviour by removing
+      this line — which is what the interface was for.
+    -->
+    <preference for="Spartrak\B2b\Model\Group\TierGroupResolverInterface"
+                type="Spartrak\B2bPricing\Model\Tier\TierGroupResolver"/>
+
+    <!--
+      The tier grid's data source.
+
+      Magento's generic UI DataProvider resolves a listing's data source by
+      NAME through this factory, so registering the collection here is what
+      lets the listing use the GENERIC provider — no data-provider class of
+      its own, and filtering, sorting, paging and bookmarks all come from
+      core. The Grid collection is a SearchResult (not the entity collection)
+      because that is the contract the generic provider applies its
+      SearchCriteria against.
+    -->
+    <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
+        <arguments>
+            <argument name="collections" xsi:type="array">
+                <item name="spartrak_b2bpricing_tier_listing_data_source" xsi:type="string">
+                    Spartrak\B2bPricing\Model\ResourceModel\Tier\Grid\Collection
+                </item>
+                <!--
+                  The assignment grid is a real class, not a virtual type:
+                  it extends Spartrak_B2b's application collection to add the
+                  "approved only" filter, so that "this row is a B2B
+                  customer" stays defined in one place.
+                -->
+                <item name="spartrak_b2bpricing_assignment_listing_data_source" xsi:type="string">
+                    Spartrak\B2bPricing\Model\ResourceModel\Assignment\Grid\Collection
+                </item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+      B2B PRICES INTO catalog_product_index_price.
+
+      The same two collection points Magento_CatalogRule registers its own
+      modifier into (module-catalog-rule/etc/di.xml:130-143):
+
+        BasePriceModifier  simple / virtual / downloadable, and the composite
+                           indexers that reuse it
+        PriceInterface     the legacy DefaultPrice path, for product types
+                           with no dedicated price indexer
+
+      Registered in both for the same reason CatalogRule is: a product type
+      that reaches only one of them would otherwise be priced for retail and
+      indexed as such for every B2B group. The modifier restricts itself by
+      product type, so being invoked from a composite indexer is harmless.
+    -->
+    <type name="Magento\Catalog\Model\ResourceModel\Product\Indexer\Price\BasePriceModifier">
+        <arguments>
+            <argument name="priceModifiers" xsi:type="array">
+                <item name="spartrakB2bPriceModifier" xsi:type="object">
+                    Spartrak\B2bPricing\Model\Indexer\Price\B2bPriceModifier
+                </item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Catalog\Model\ResourceModel\Product\Indexer\Price\PriceInterface">
+        <arguments>
+            <argument name="priceModifiers" xsi:type="array">
+                <item name="spartrakB2bPriceModifier" xsi:type="object">
+                    Spartrak\B2bPricing\Model\Indexer\Price\B2bPriceModifier
+                </item>
+            </argument>
+        </arguments>
+    </type>
+
+    <virtualType name="Spartrak\B2bPricing\Model\ResourceModel\Tier\Grid\Collection"
+                 type="Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">spartrak_b2b_tier</argument>
+            <argument name="resourceModel" xsi:type="string">Spartrak\B2bPricing\Model\ResourceModel\Tier</argument>
+        </arguments>
+    </virtualType>
+</config>

@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+  A GROUP ADDED TO Spartrak_B2b's SECTION, not a section of its own.
+
+  An admin configuring B2B should find everything about it in one place, and
+  the section already exists with its own ACL resource (Spartrak_B2b::config),
+  which this group inherits. A second "B2B Pricing" section beside it would
+  be a second place to look for one feature.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="spartrak_b2b">
+            <group id="tier_qualification" translate="label comment" sortOrder="20" showInDefault="1">
+                <label>Automatic Tier Qualification</label>
+                <comment><![CDATA[How tiers set to <em>assign automatically</em> decide who qualifies. The bands themselves are on each tier, under Customers &gt; B2B &gt; Tiers.]]></comment>
+
+                <field id="metric" translate="label comment" type="select" sortOrder="10" showInDefault="1" canRestore="1">
+                    <label>Measure Customers By</label>
+                    <source_model>Spartrak\B2bPricing\Model\Config\Source\QualifyingMetric</source_model>
+                    <comment>One metric for every automatic tier. Per-tier metrics would make two bands impossible to compare, and the no-overlap rule is what keeps automatic assignment unambiguous. Totals are summed in the store's base currency.</comment>
+                </field>
+
+                <field id="window_months" translate="label comment" type="text" sortOrder="20" showInDefault="1" canRestore="1">
+                    <label>Look Back (months)</label>
+                    <validate>required-entry validate-digits validate-digits-range digits-range-0-120</validate>
+                    <comment>0 counts the customer's whole history. 12 counts the last year, so a tier has to be re-earned.</comment>
+                </field>
+
+                <field id="order_states" translate="label comment" type="multiselect" sortOrder="30" showInDefault="1" canRestore="1">
+                    <label>Orders That Count</label>
+                    <source_model>Spartrak\B2bPricing\Model\Config\Source\OrderStates</source_model>
+                    <comment>Leaving this empty does NOT count every order — the recalculation refuses to run, because every customer would measure zero and lose their tier overnight.</comment>
+                </field>
+
+                <field id="cron_expr" translate="label comment" type="text" sortOrder="40" showInDefault="1" canRestore="1">
+                    <label>Run Schedule (cron expression)</label>
+                    <validate>required-entry</validate>
+                    <comment>Default 0 3 * * * — every night at 03:00. Customers can also be re-sorted on demand from the Recalculate button on the tier grid.</comment>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

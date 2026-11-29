@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!--
+  The schedule is a config_path, not a literal, so an admin can move the run
+  without a deploy — and so a shop whose nightly window is busy can push it
+  later. The default is 03:00, after the usual reindex window and well away
+  from trading hours: the run moves customers between groups, which changes
+  what they are shown, and doing that mid-session is avoidable.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
+    <group id="default">
+        <job name="spartrak_b2b_tier_recalculate"
+             instance="Spartrak\B2bPricing\Cron\RecalculateTiers"
+             method="execute">
+            <config_path>spartrak_b2b/tier_qualification/cron_expr</config_path>
+        </job>
+    </group>
+</config>

@@ -407,6 +407,8 @@ return [
         'Spartrak_Search' => 1,
         'Spartrak_CustomerAccount' => 1,
         'Spartrak_SocialLogin' => 1,
-        'Spartrak_Wishlist' => 1
+        'Spartrak_Wishlist' => 1,
+        'Spartrak_B2b' => 1,
+        'Spartrak_B2bPricing' => 1
     ]
 ];

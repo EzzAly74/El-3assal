@@ -1,0 +1,301 @@
+<?xml version="1.0"?>
+<!--
+  ===========================================================================
+  THE TIER FORM
+  ===========================================================================
+  Two fieldsets. The second one — the qualifying range — only means anything
+  for an automatic tier, so the assignment-mode select switches it.
+
+  WHY THE SWITCH USES `set` AND NOT `show` / `hide`
+  ===========================================================================
+  Magento_Ui/js/form/switcher runs an action as
+  `target[action.callback].apply(target, action.params)`. `show()` and
+  `hide()` are defined only on Magento_Ui/js/form/element/abstract, the base
+  for form FIELDS. A FIELDSET (Magento_Ui/js/form/components/fieldset) has a
+  `visible` observable its template binds to, but no show/hide method at all —
+  so `hide` aimed at a fieldset resolves to undefined and throws inside a
+  uiRegistry callback, silently killing every rule after it.
+
+  `set` is declared on uiElement itself. `set('visible', false)` writes the
+  observable the template is already bound to. Spartrak_Homepage's section
+  form carries the same note, from the same bug.
+
+  WHAT THE SWITCH IS *NOT* DOING
+  ===========================================================================
+  It is not validation. A hidden field still submits whatever was last typed
+  in it, so Controller\Adminhtml\Tier\Save nulls both bounds when the mode is
+  manual, and Model\Tier\Validator re-checks everything server-side. The
+  switch is there so an admin is not asked for a number that does not apply.
+-->
+<form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <argument name="data" xsi:type="array">
+        <item name="js_config" xsi:type="array">
+            <item name="provider" xsi:type="string">spartrak_b2bpricing_tier_form.spartrak_b2bpricing_tier_form_data_source</item>
+        </item>
+        <item name="label" xsi:type="string" translate="true">Tier</item>
+    </argument>
+
+    <settings>
+        <buttons>
+            <button name="back" class="Magento\Backend\Block\Widget\Button">
+                <label translate="true">Back</label>
+                <class>back</class>
+                <url path="*/*/"/>
+            </button>
+            <button name="save" class="Magento\Backend\Block\Widget\Button">
+                <label translate="true">Save Tier</label>
+                <class>primary</class>
+                <data_attribute>
+                    <item name="mage-init" xsi:type="array">
+                        <item name="buttonAdapter" xsi:type="array">
+                            <item name="actions" xsi:type="array">
+                                <item name="0" xsi:type="array">
+                                    <item name="targetName" xsi:type="string">${ $.name }</item>
+                                    <item name="actionName" xsi:type="string">save</item>
+                                </item>
+                            </item>
+                        </item>
+                    </item>
+                </data_attribute>
+            </button>
+        </buttons>
+        <namespace>spartrak_b2bpricing_tier_form</namespace>
+        <dataScope>data</dataScope>
+        <deps>
+            <dep>spartrak_b2bpricing_tier_form.spartrak_b2bpricing_tier_form_data_source</dep>
+        </deps>
+    </settings>
+
+    <dataSource name="spartrak_b2bpricing_tier_form_data_source">
+        <argument name="data" xsi:type="array">
+            <item name="js_config" xsi:type="array">
+                <item name="component" xsi:type="string">Magento_Ui/js/form/provider</item>
+            </item>
+        </argument>
+        <settings>
+            <submitUrl path="spartrak_b2bpricing/tier/save"/>
+        </settings>
+        <aclResource>Spartrak_B2bPricing::tiers</aclResource>
+        <dataProvider class="Spartrak\B2bPricing\Model\Tier\DataProvider" name="spartrak_b2bpricing_tier_form_data_source">
+            <settings>
+                <requestFieldName>tier_id</requestFieldName>
+                <primaryFieldName>tier_id</primaryFieldName>
+            </settings>
+        </dataProvider>
+    </dataSource>
+
+    <fieldset name="general">
+        <settings>
+            <label translate="true">Tier</label>
+        </settings>
+
+        <field name="tier_id" formElement="hidden">
+            <settings>
+                <dataType>number</dataType>
+            </settings>
+        </field>
+
+        <field name="code" formElement="input" sortOrder="10">
+            <settings>
+                <dataType>text</dataType>
+                <label translate="true">Code</label>
+                <notice translate="true">Lowercase letters, numbers, hyphens and underscores; 16 characters at most. It becomes part of this tier's two customer group codes (for example "B2B Distributor-gold"), so changing it renames both groups rather than replacing them — members and past orders are unaffected.</notice>
+                <validation>
+                    <rule name="required-entry" xsi:type="boolean">true</rule>
+                    <rule name="max_text_length" xsi:type="number">16</rule>
+                </validation>
+            </settings>
+        </field>
+
+        <field name="name_en" formElement="input" sortOrder="20">
+            <settings>
+                <dataType>text</dataType>
+                <label translate="true">Name (English)</label>
+                <validation>
+                    <rule name="required-entry" xsi:type="boolean">true</rule>
+                    <rule name="max_text_length" xsi:type="number">64</rule>
+                </validation>
+            </settings>
+        </field>
+
+        <field name="name_ar" formElement="input" sortOrder="30">
+            <settings>
+                <dataType>text</dataType>
+                <label translate="true">Name (Arabic)</label>
+                <notice translate="true">Required, not optional: the storefront serves Arabic first, and a tier with no Arabic name is a defect only the customer would see.</notice>
+                <validation>
+                    <rule name="required-entry" xsi:type="boolean">true</rule>
+                    <rule name="max_text_length" xsi:type="number">64</rule>
+                </validation>
+            </settings>
+        </field>
+
+        <field name="discount_percent" formElement="input" sortOrder="40">
+            <settings>
+                <dataType>text</dataType>
+                <label translate="true">Extra discount (%)</label>
+                <notice translate="true">Taken off the price already in force for the customer's account type — the special price when one is running, otherwise the original.</notice>
+                <validation>
+                    <rule name="required-entry" xsi:type="boolean">true</rule>
+                    <rule name="validate-number" xsi:type="boolean">true</rule>
+                    <rule name="validate-number-range" xsi:type="string">0-100</rule>
+                </validation>
+            </settings>
+        </field>
+
+        <field name="is_active" formElement="checkbox" sortOrder="50">
+            <settings>
+                <dataType>boolean</dataType>
+                <label translate="true">Enabled</label>
+                <notice translate="true">A disabled tier stops pricing immediately: its members keep the group but it no longer resolves, so they fall back to the standard price for their account type.</notice>
+            </settings>
+            <formElements>
+                <checkbox>
+                    <settings>
+                        <valueMap>
+                            <map name="false" xsi:type="number">0</map>
+                            <map name="true" xsi:type="number">1</map>
+                        </valueMap>
+                        <prefer>toggle</prefer>
+                    </settings>
+                </checkbox>
+            </formElements>
+        </field>
+
+        <field name="sort_order" formElement="input" sortOrder="60">
+            <settings>
+                <dataType>number</dataType>
+                <label translate="true">Order</label>
+                <validation>
+                    <rule name="validate-digits" xsi:type="boolean">true</rule>
+                </validation>
+            </settings>
+        </field>
+
+        <field name="assignment_mode" formElement="select" sortOrder="70">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="switcherConfig" xsi:type="array">
+                        <item name="enabled" xsi:type="boolean">true</item>
+                        <item name="rules" xsi:type="array">
+                            <item name="0" xsi:type="array">
+                                <item name="value" xsi:type="string">manual</item>
+                                <item name="actions" xsi:type="array">
+                                    <item name="0" xsi:type="array">
+                                        <item name="target" xsi:type="string">spartrak_b2bpricing_tier_form.spartrak_b2bpricing_tier_form.qualification</item>
+                                        <item name="callback" xsi:type="string">set</item>
+                                        <item name="params" xsi:type="array">
+                                            <item name="0" xsi:type="string">visible</item>
+                                            <item name="1" xsi:type="boolean">false</item>
+                                        </item>
+                                    </item>
+                                </item>
+                            </item>
+                            <item name="1" xsi:type="array">
+                                <item name="value" xsi:type="string">automatic</item>
+                                <item name="actions" xsi:type="array">
+                                    <item name="0" xsi:type="array">
+                                        <item name="target" xsi:type="string">spartrak_b2bpricing_tier_form.spartrak_b2bpricing_tier_form.qualification</item>
+                                        <item name="callback" xsi:type="string">set</item>
+                                        <item name="params" xsi:type="array">
+                                            <item name="0" xsi:type="string">visible</item>
+                                            <item name="1" xsi:type="boolean">true</item>
+                                        </item>
+                                    </item>
+                                </item>
+                            </item>
+                        </item>
+                    </item>
+                </item>
+            </argument>
+            <settings>
+                <dataType>text</dataType>
+                <label translate="true">Who goes in this tier</label>
+                <validation>
+                    <rule name="required-entry" xsi:type="boolean">true</rule>
+                </validation>
+            </settings>
+            <formElements>
+                <select>
+                    <settings>
+                        <options class="Spartrak\B2bPricing\Model\Config\Source\AssignmentMode"/>
+                    </settings>
+                </select>
+            </formElements>
+        </field>
+    </fieldset>
+
+    <fieldset name="qualification" sortOrder="20">
+        <settings>
+            <label translate="true">Qualifying range</label>
+        </settings>
+
+        <field name="qualify_from" formElement="input" sortOrder="10">
+            <settings>
+                <dataType>text</dataType>
+                <label translate="true">From (inclusive)</label>
+                <notice translate="true">Measured in the store's base currency against the metric set for automatic tiers.</notice>
+                <validation>
+                    <rule name="validate-number" xsi:type="boolean">true</rule>
+                    <rule name="validate-zero-or-greater" xsi:type="boolean">true</rule>
+                </validation>
+            </settings>
+        </field>
+
+        <field name="qualify_to" formElement="input" sortOrder="20">
+            <settings>
+                <dataType>text</dataType>
+                <label translate="true">Up to (exclusive)</label>
+                <notice translate="true">Leave empty for the top tier. Bands are half-open, so 50,000–100,000 and 100,000–200,000 do not overlap and a customer on exactly 100,000 lands in the higher one.</notice>
+                <validation>
+                    <rule name="validate-number" xsi:type="boolean">true</rule>
+                    <rule name="validate-zero-or-greater" xsi:type="boolean">true</rule>
+                </validation>
+            </settings>
+        </field>
+    </fieldset>
+
+    <!--
+      WHY EXCLUSIONS LIVE ON THE TIER AND NOT ON A SCREEN OF THEIR OWN
+      =======================================================================
+      An exclusion only means anything next to the discount it cancels, and
+      an admin deciding "gold gets 20% — except on filters" is making ONE
+      decision. A separate Discount Exclusions screen would split it across
+      two places and raise a question nobody asked: what happens when the two
+      disagree?
+
+      It also removes the need for a scope that is not a tier. "Apply to
+      every tier" sounds convenient until the model has to carry a tier_id
+      that is sometimes null, the unique key stops working (MySQL allows
+      repeated NULLs), and the SQL grows a branch. With a handful of tiers,
+      setting the same exclusion on each is a smaller cost than that.
+    -->
+    <fieldset name="exclusions" sortOrder="30">
+        <settings>
+            <label translate="true">Not discounted</label>
+        </settings>
+
+        <field name="excluded_category_ids" formElement="multiselect" sortOrder="10">
+            <settings>
+                <dataType>text</dataType>
+                <label translate="true">Excluded categories</label>
+                <notice translate="true">Everything beneath a chosen category is excluded too. Products here keep this tier's price list but not its extra percentage.</notice>
+            </settings>
+            <formElements>
+                <multiselect>
+                    <settings>
+                        <options class="Spartrak\B2bPricing\Model\Config\Source\CategoryOptions"/>
+                    </settings>
+                </multiselect>
+            </formElements>
+        </field>
+
+        <field name="excluded_skus" formElement="textarea" sortOrder="20">
+            <settings>
+                <dataType>text</dataType>
+                <label translate="true">Excluded SKUs</label>
+                <notice translate="true">One per line, or separated by commas. A SKU that does not exist is refused on save rather than ignored — otherwise you would believe a product was excluded when it was not.</notice>
+            </settings>
+        </field>
+    </fieldset>
+</form>

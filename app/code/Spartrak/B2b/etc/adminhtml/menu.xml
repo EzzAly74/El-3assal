@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<!--
+  The B2B section of the sidebar.
+
+  Top level, between Customers (30) and Marketing (40), because the feature
+  spans applications, tiers, tier membership and discount exclusions — see
+  etc/acl.xml for why that no longer fits inside Customers.
+
+  This module declares the PARENT entry as well as its own screen.
+  Spartrak_B2bPricing adds Tiers (and later Assignments and Exclusions) as
+  children of this id, so the module that owns the B2B concept owns the
+  grouping, and the pricing module never has to.
+
+  The icon is in view/adminhtml/web/css/source/_module.less: Magento builds
+  the menu item's CSS class from the part of the id after '::'
+  (Magento\Backend\Block\Menu::renderNavigation), so this id is what makes
+  that rule's `.item-b2b` selector match. Renaming the id without renaming the
+  selector would leave the section with the default placeholder glyph.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="Spartrak_B2b::b2b"
+             title="B2B"
+             translate="title"
+             module="Spartrak_B2b"
+             sortOrder="35"
+             resource="Spartrak_B2b::b2b"/>
+        <add id="Spartrak_B2b::applications"
+             title="Applications"
+             translate="title"
+             module="Spartrak_B2b"
+             sortOrder="10"
+             parent="Spartrak_B2b::b2b"
+             action="spartrak_b2b/application/index"
+             resource="Spartrak_B2b::applications"/>
+    </menu>
+</config>

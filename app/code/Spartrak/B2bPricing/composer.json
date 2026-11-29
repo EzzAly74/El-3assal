@@ -1,0 +1,24 @@
+{
+    "name": "spartrak/module-b2b-pricing",
+    "description": "B2B pricing for the SpareTrak storefront: dashboard-managed customer tiers (gold, platinum, …), each carrying an extra percentage discount and provisioning its own pair of Magento customer groups, assigned to business customers manually or from an admin-defined order-value rule. Tier membership resolves into the customer group, so every B2B price reaches catalog_product_index_price and costs nothing to render.",
+    "type": "magento2-module",
+    "license": "proprietary",
+    "require": {
+        "php": "~8.2.0||~8.3.0||~8.4.0",
+        "magento/framework": "*",
+        "magento/module-backend": "*",
+        "magento/module-catalog": "*",
+        "magento/module-catalog-rule": "*",
+        "magento/module-config": "*",
+        "magento/module-cron": "*",
+        "magento/module-customer": "*",
+        "magento/module-eav": "*",
+        "magento/module-sales": "*",
+        "magento/module-ui": "*",
+        "spartrak/module-b2b": "*"
+    },
+    "autoload": {
+        "files": ["registration.php"],
+        "psr-4": {"Spartrak\\B2bPricing\\": ""}
+    }
+}

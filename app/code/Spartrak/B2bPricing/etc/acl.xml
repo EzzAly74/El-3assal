@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<!--
+  Hangs off the top-level B2B resource Spartrak_B2b declares.
+
+  The parent chain is re-stated exactly as that module declares it
+  (Spartrak_B2b::b2b directly under Magento_Backend::admin). Nesting an
+  existing id under a DIFFERENT parent puts the same id at two positions and
+  the ACL builder refuses to build at all, taking the whole admin down —
+  Spartrak_InstaPay's acl.xml records that having already happened once on
+  this project.
+
+  Tiers are their own resource rather than being covered by
+  Spartrak_B2b::review: approving an application decides WHETHER somebody
+  gets business prices, while editing a tier decides what EVERY member of it
+  pays. A support role can be trusted with the first long before the second.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Acl/etc/acl.xsd">
+    <acl>
+        <resources>
+            <resource id="Magento_Backend::admin">
+                <resource id="Spartrak_B2b::b2b">
+                    <resource id="Spartrak_B2bPricing::tiers"
+                              title="B2B Tiers" translate="title" sortOrder="30"/>
+                    <!--
+                      Separate from ::tiers on the same least-privilege
+                      reasoning: defining a tier sets what a discount IS,
+                      assigning customers decides WHO gets it. A sales
+                      manager can reasonably be trusted with the second
+                      without being able to change the first.
+                    -->
+                    <resource id="Spartrak_B2bPricing::assignments"
+                              title="B2B Tier Assignments" translate="title" sortOrder="40"/>
+                </resource>
+            </resource>
+        </resources>
+    </acl>
+</config>

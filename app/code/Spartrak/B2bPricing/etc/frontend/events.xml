@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!--
+  FRONTEND ONLY, and that is a safety boundary rather than an optimisation.
+
+  The projection REWRITES `price` and `special_price` on a loaded product. In
+  the admin, in an import, or on the REST write path, a product carrying
+  rewritten values could be saved back — and the shopper's discounted price
+  would be written into the catalogue as the product's own price. Binding the
+  observers to this area means that code never sees a projected value.
+
+  Two events because products reach the storefront two ways: one at a time
+  (product page, cart, wish list) and in collections (category listing,
+  search, the home rails). Both render prices from the product object, so
+  both need the same treatment.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <event name="catalog_product_load_after">
+        <observer name="spartrak_b2bpricing_project_prices"
+                  instance="Spartrak\B2bPricing\Observer\ProjectB2bPrices"/>
+    </event>
+    <event name="catalog_product_collection_load_after">
+        <observer name="spartrak_b2bpricing_project_collection_prices"
+                  instance="Spartrak\B2bPricing\Observer\ProjectB2bPrices"/>
+    </event>
+</config>
