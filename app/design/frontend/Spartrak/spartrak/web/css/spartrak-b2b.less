@@ -1303,8 +1303,23 @@ a.spartrak-b2b__button--secondary:visited {
         padding-inline: 16px;
     }
 
+    // Figma's 88-wide steps (48px connector) need the full 440 frame. On a
+    // narrower phone the connectors give way first (down to 8px) instead of
+    // the row overflowing — which scrolled the whole RTL page sideways. The
+    // last step has no connector, so it has nothing to give and keeps its
+    // label's width. At 440 and above nothing shrinks: exactly Figma.
+    .spartrak-b2b__step {
+        min-width: 0;
+    }
+
+    .spartrak-b2b__step--last {
+        flex-shrink: 0;
+    }
+
     .spartrak-b2b__step-line {
+        flex: 0 1 auto;
         width: 48px;
+        min-width: 8px;
     }
 
     .spartrak-b2b__main {
@@ -1421,6 +1436,16 @@ a.spartrak-b2b__button--secondary:visited {
     .spartrak-b2b__icon--success {
         width: 64px;
         height: 64px;
+    }
+}
+
+// Phones narrower than Figma's 440 frame: the stepper row gives back its own
+// 16px side padding and half its 16px gap, so four labels still fit beside
+// each other at 360; at 320 the two-word labels wrap to a second line.
+@media (max-width: (@breakpoint-mobile - 1)) {
+    .spartrak-b2b__steps {
+        gap: 8px;
+        padding-inline: 0;
     }
 }
 
