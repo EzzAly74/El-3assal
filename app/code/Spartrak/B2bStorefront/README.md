@@ -68,10 +68,12 @@ envelope is CustomerAuth's, plus an `errors` map for multi-field failures.
 ## The header button and the HTTP context
 
 `Plugin\ApplicationStateContext` adds `spartrak_b2b_submitted` to the HTTP
-context, from a customer-session flag (`Model\ApplicationState`: one lookup per
-session, none per request). The cached header varies on it, so the Join button
-is rendered server-side and hides itself once an application is in, with no
-JavaScript and no layout shift. The default `0` keeps guests and ordinary
+context, from customer-session flags (`Model\ApplicationState::hasJoined()`:
+one lookup per session and per group change, none per request). It is set once
+an application is in, or when the shopper is in any B2B customer group (base or
+tier), so an account an admin moved into a business group without the wizard
+does not see the button either. The cached header varies on it, so the Join
+button is rendered server-side, with no JavaScript and no layout shift. The default `0` keeps guests and ordinary
 shoppers on their existing cache entries.
 
 ## Session group after an approval

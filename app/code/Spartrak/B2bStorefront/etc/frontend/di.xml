@@ -3,10 +3,11 @@
     <!--
       Plugin\ApplicationStateContext: the HTTP-context flag the cached header
       varies on. Frontend only — the admin has no page cache to vary.
+      sortOrder 6: after the group sync below (5), so it judges the current group.
     -->
     <type name="Magento\Framework\App\ActionInterface">
         <plugin name="spartrak_b2b_application_state_context"
-                type="Spartrak\B2bStorefront\Plugin\ApplicationStateContext"/>
+                type="Spartrak\B2bStorefront\Plugin\ApplicationStateContext" sortOrder="6"/>
         <!--
           Plugin\SyncCustomerGroup: a group change (approval, tier move,
           recalculation, admin edit) reaches the shopper's session on their

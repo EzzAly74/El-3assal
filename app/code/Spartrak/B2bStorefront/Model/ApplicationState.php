@@ -12,6 +12,8 @@ use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Customer\Model\Session as CustomerSession;
 use Psr\Log\LoggerInterface;
 use Spartrak\B2b\Model\Customer\AccountReader;
+use Spartrak\B2b\Model\Group\GroupCode;
+use Spartrak\B2b\Model\Group\ManagedGroups;
 
 /**
  * "Has the signed-in shopper submitted a business application?" — answered
@@ -23,8 +25,9 @@ use Spartrak\B2b\Model\Customer\AccountReader;
  * ===========================================================================
  * Figma shows the header's "انضم كموزع أو كشركة" button to retail shoppers and
  * hides it once an application is in (pending, approved, rejected — the
- * "Deltas between audience states" table in .claude/b2b-figma/02). A draft
- * still sees it: the button is how they get back to the wizard.
+ * "Deltas between audience states" table in .claude/b2b-figma/02) or the
+ * shopper is in a business group at all (hasJoined()). A draft still sees
+ * it: the button is how they get back to the wizard.
  *
  * ===========================================================================
  * WHY THE SESSION, AND WHY IT CANNOT GO STALE IN A WAY THAT MATTERS
@@ -42,12 +45,57 @@ class ApplicationState
 
     private const CANCELLED_KEY = 'spartrak_b2b_account_cancelled';
 
+    /** "{group id}:{0|1}" — the answer of isBusinessMember() and the group it was for. */
+    private const MEMBER_KEY = 'spartrak_b2b_business_member';
+
     public function __construct(
         private readonly CustomerSession $customerSession,
         private readonly CustomerRepositoryInterface $customerRepository,
         private readonly AccountReader $accountReader,
+        private readonly ManagedGroups $managedGroups,
         private readonly LoggerInterface $logger
     ) {
+    }
+
+    /**
+     * Does the header's Join button still apply to this shopper? No once they
+     * have applied (isSubmitted()) — and no for anyone who already shops as a
+     * business, application or not: Figma has the button "absent" for every
+     * approved state, and an admin can put a customer straight into a business
+     * group (or a tier) without the wizard ever running.
+     */
+    public function hasJoined(): bool
+    {
+        return $this->isSubmitted() || $this->isBusinessMember();
+    }
+
+    /**
+     * Is the session's customer group one of the B2B groups — a base group
+     * or any tier's (GroupCode::isManaged)?
+     *
+     * Read from the session's group, which Plugin\SyncCustomerGroup keeps in
+     * step with the customer record, and cached in the session WITH that
+     * group id: a group change is a new id, so it is re-answered on the very
+     * request that applies it, and every other request costs no query.
+     */
+    public function isBusinessMember(): bool
+    {
+        if (!$this->customerSession->isLoggedIn()) {
+            return false;
+        }
+
+        $groupId = (int) $this->customerSession->getCustomerGroupId();
+        $cached = (string) $this->customerSession->getData(self::MEMBER_KEY);
+
+        if ($cached !== '' && str_starts_with($cached, $groupId . ':')) {
+            return str_ends_with($cached, ':1');
+        }
+
+        $code = $this->managedGroups->codeOf($groupId);
+        $member = $code !== null && GroupCode::isManaged($code);
+        $this->customerSession->setData(self::MEMBER_KEY, $groupId . ':' . ($member ? 1 : 0));
+
+        return $member;
     }
 
     /**

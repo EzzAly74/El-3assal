@@ -33,7 +33,8 @@ class JoinEntry implements ArgumentInterface
 
     /**
      * Figma: shown to guests and retail shoppers (a draft included — it is how
-     * they get back to the wizard); gone once an application is submitted.
+     * they get back to the wizard); gone once an application is submitted or
+     * the shopper is in a business group (Model\ApplicationState::hasJoined()).
      */
     public function isVisible(): bool
     {
