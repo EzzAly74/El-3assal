@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+  The audience prices travel with the product wherever Magento loads it for
+  a line rather than a page: a cart line (quote_item: the mini cart, the cart,
+  checkout, the admin's order screen) and a wish-list line (wishlist_item).
+  Those collections select only these groups' attributes, so without this a
+  tiered distributor's cart line was priced from the LIST price (10% off 500
+  = 450) instead of from the distributor price (10% off 350 = 315).
+
+  Model\Price\Projector would fetch a missing value itself (one query per
+  collection, Model\ResourceModel\AudiencePrice); declaring them here keeps
+  the busiest path, the cart, free of that query.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Catalog:etc/catalog_attributes.xsd">
+    <group name="quote_item">
+        <attribute name="b2b_company_price"/>
+        <attribute name="b2b_distributor_price"/>
+    </group>
+    <group name="wishlist_item">
+        <attribute name="b2b_company_price"/>
+        <attribute name="b2b_distributor_price"/>
+    </group>
+</config>

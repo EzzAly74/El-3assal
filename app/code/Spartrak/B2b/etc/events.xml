@@ -11,6 +11,15 @@
                   instance="Spartrak\B2b\Observer\DeriveCustomerGroup"/>
     </event>
     <!--
+      A changed group renews the membership token (Model\Group\MembershipChange)
+      so a shopper who is browsing right now gets the new group's prices on
+      their next page view, without signing in again.
+    -->
+    <event name="customer_save_after">
+        <observer name="spartrak_b2b_bump_membership_version"
+                  instance="Spartrak\B2b\Observer\BumpMembershipVersion"/>
+    </event>
+    <!--
       After COMMIT, not after delete: the document rows go by foreign-key
       cascade inside the transaction, and the files must only go once that
       transaction can no longer roll back.

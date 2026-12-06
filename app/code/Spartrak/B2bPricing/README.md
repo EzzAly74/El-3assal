@@ -160,6 +160,19 @@ under the **quote's** group at `sales_quote_item_set_product`, in every area
 where the frontend observer does not run, and before this a business cart
 re-totalled by the shipping estimator fell back to retail prices.
 
+The projector also makes sure it HAS the audience price. A collection only
+selects the attributes it was told to: the listing takes every
+`used_in_product_listing` attribute, cart and wish-list lines take the
+`quote_item` / `wishlist_item` groups of `etc/catalog_attributes.xml` (both
+audience prices are declared there), but a custom collection such as a
+home-page rail picks its own short list. A product that arrives without its
+audience price gets it from `Model\ResourceModel\AudiencePrice`, one query per
+collection and store, business shoppers only. Before this, such a product was
+priced from the list price: a 10% tier on 500 gave 450 instead of 10% off the
+350 distributor price, 315. `Setup\Patch\Data\RecollectBusinessCarts` flags
+the open business carts totalled that way for Magento to re-total on their
+next load.
+
 The projector keeps the catalogue values on the product and always starts
 from them, so projecting the same object twice never discounts twice, and a
 retail quote gets the catalogue values back.
@@ -209,12 +222,12 @@ product. No query, no calculation.
 
 ### When an approval reaches the shopper
 
-An approval, a tier move or the nightly recalculation changes the customer's
-group in the admin or cron. Magento flags the session for refresh but only
-consumes the flag on a **POST**, so an approved distributor kept browsing at
-retail until their first add-to-cart. `Spartrak_B2bStorefront`'s
-`Plugin\SyncCustomerGroup` syncs the session group (and re-prices the cart)
-on the next request of any method, before the HTTP context is built.
+An approval, a tier move or the recalculation changes the customer's group.
+The shopper sees the new prices on their next page view, without signing in
+again: `Model\Customer\GroupMover` records its set-based moves with
+`Spartrak_B2b`'s `MembershipChange`, customer saves are recorded by
+`Spartrak_B2b`'s observer, and `Spartrak_B2bStorefront` refreshes the session
+and the page-cache key (its README, "Session group after an approval").
 
 ## Who is in a tier
 

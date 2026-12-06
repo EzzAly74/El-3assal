@@ -76,11 +76,32 @@ shoppers on their existing cache entries.
 
 ## Session group after an approval
 
-`Plugin\SyncCustomerGroup` (ActionInterface, sortOrder 5): when the admin or
-cron changed a signed-in customer's group, the session follows on the next
-request — GET included, unlike core's POST-only refresh — and the cart is
-re-priced through `Model\GroupChangeSync`. One cache `test()` per signed-in
-request; nothing for guests.
+A customer's group lives in two places Magento only refreshes at sign-in: the
+session, and the `X-Magento-Vary` cookie that picks their copy of a page out
+of the full-page cache. Without help, an approved distributor kept seeing
+retail prices until they signed out and in again.
+
+Every group change (approval, tier assignment, recalculation, admin edit)
+renews one token after it commits (`Spartrak_B2b`'s `MembershipVersion` /
+`MembershipChange`). The browser keeps the token it was last served under in
+the `spartrak_membership` cookie (`Model\MembershipCookie`). On the next page
+view of a browser with an older token:
+
+1. `Plugin\PageCache\RenderStaleMembership` renders the page instead of
+   serving the copy cached for the old group;
+2. `Plugin\SyncCustomerGroup` (sortOrder 5, before Magento's ContextPlugin)
+   reads the customer once, moves the session to the new group and re-prices
+   the cart (`Model\GroupChangeSync`);
+3. `Plugin\RenewMembershipCookie` renews the token right after Magento writes
+   the new vary cookie, and renews `private_content_version` so the mini cart
+   reloads.
+
+The page is cached under the new group, so the following view is a cache hit
+again. Cost: one cache read per page view for browsers that carry a vary
+cookie, nothing for other guests; after a change, one rendered page and one
+customer read per browser. This relies on the built-in page cache (the one in
+use). Behind Varnish, cache hits never reach PHP and would need the same check
+in VCL.
 
 ## Front end
 

@@ -9,6 +9,7 @@ namespace Spartrak\B2bPricing\Model\Price;
 
 use Magento\Catalog\Model\Product;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
+use Spartrak\B2bPricing\Model\ResourceModel\AudiencePrice;
 use Spartrak\B2bPricing\Model\Tier\Exclusions;
 
 /**
@@ -75,7 +76,8 @@ class Projector
         private readonly AudienceGroups $audienceGroups,
         private readonly Calculator $calculator,
         private readonly Exclusions $exclusions,
-        private readonly TimezoneInterface $localeDate
+        private readonly TimezoneInterface $localeDate,
+        private readonly AudiencePrice $audiencePrices
     ) {
     }
 
@@ -114,6 +116,7 @@ class Projector
             return;
         }
 
+        $this->loadMissingAudiencePrices($pending, $audience['audience']);
         $excluded = $this->excludedIds($audience, $pending);
 
         foreach ($pending as $product) {
@@ -178,6 +181,10 @@ class Projector
             }
         }
 
+        if ($audience !== null) {
+            $this->loadMissingAudiencePrices($priced, $audience['audience']);
+        }
+
         $excluded = $audience === null ? [] : $this->excludedIds($audience, $priced);
         $figures = [];
 
@@ -234,6 +241,38 @@ class Projector
             'original' => $original,
             'final' => $this->calculator->finalPrice($original, $special, $discountPercent),
         ];
+    }
+
+    /**
+     * Puts the audience price on products whose collection did not select it,
+     * in one query per store (Model\ResourceModel\AudiencePrice). Without it
+     * such a product had "no audience price" and was priced from the list
+     * price — so a home-page rail or a cart line could disagree with the
+     * product page. A product with no value gets an explicit null, so the
+     * same object is never looked up twice.
+     *
+     * @param Product[] $products
+     */
+    private function loadMissingAudiencePrices(array $products, string $accountType): void
+    {
+        $attribute = Audience::priceAttribute($accountType);
+        $missing = [];
+
+        foreach ($products as $product) {
+            if (!$product->hasData($attribute) && $product->getId()) {
+                $missing[(int) $product->getStoreId()][(int) $product->getId()][] = $product;
+            }
+        }
+
+        foreach ($missing as $storeId => $byId) {
+            $values = $this->audiencePrices->forProducts($attribute, array_keys($byId), $storeId);
+
+            foreach ($byId as $productId => $sameProduct) {
+                foreach ($sameProduct as $product) {
+                    $product->setData($attribute, $values[$productId] ?? null);
+                }
+            }
+        }
     }
 
     /**

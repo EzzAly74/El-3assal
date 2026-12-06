@@ -10,6 +10,7 @@ namespace Spartrak\B2bPricing\Model\Customer;
 use Magento\Customer\Model\Customer;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Indexer\IndexerRegistry;
+use Spartrak\B2b\Model\Group\MembershipChange;
 
 /**
  * Moves every customer out of one customer group and into another, in bulk.
@@ -37,7 +38,8 @@ class GroupMover
 {
     public function __construct(
         private readonly ResourceConnection $resourceConnection,
-        private readonly IndexerRegistry $indexerRegistry
+        private readonly IndexerRegistry $indexerRegistry,
+        private readonly MembershipChange $membershipChange
     ) {
     }
 
@@ -64,9 +66,9 @@ class GroupMover
             return [];
         }
 
-        $connection->update($table, ['group_id' => $toGroupId], ['entity_id IN (?)' => $customerIds]);
+        $moved = $connection->update($table, ['group_id' => $toGroupId], ['entity_id IN (?)' => $customerIds]);
 
-        $this->reindexGrid($customerIds);
+        $this->afterMove($customerIds, $moved);
 
         return $customerIds;
     }
@@ -88,11 +90,29 @@ class GroupMover
             return;
         }
 
-        $this->resourceConnection->getConnection()->update(
+        $moved = $this->resourceConnection->getConnection()->update(
             $this->resourceConnection->getTableName('customer_entity'),
             ['group_id' => $groupId],
             ['entity_id IN (?)' => $customerIds]
         );
+
+        $this->afterMove($customerIds, $moved);
+    }
+
+    /**
+     * What a move owes the rest of the system. These statements bypass the
+     * customer model, so nothing else will: the admin grid is refreshed, and
+     * the membership token is renewed (Spartrak_B2b's MembershipChange) so a
+     * moved customer who is browsing right now sees their new prices on the
+     * next page view rather than at their next sign-in.
+     *
+     * @param int[] $customerIds
+     */
+    private function afterMove(array $customerIds, int $moved): void
+    {
+        if ($moved > 0) {
+            $this->membershipChange->record();
+        }
 
         $this->reindexGrid($customerIds);
     }

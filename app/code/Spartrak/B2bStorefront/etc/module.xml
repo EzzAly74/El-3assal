@@ -17,6 +17,11 @@
             <module name="Magento_Theme"/>
             <!-- Model\GroupChangeSync re-prices the cart after a cancellation. -->
             <module name="Magento_Quote"/>
+            <!--
+              Plugin\PageCache\RenderStaleMembership wraps the built-in page
+              cache's lookup, and Model\MembershipCookie mirrors its vary cookie.
+            -->
+            <module name="Magento_PageCache"/>
             <!-- The domain: statuses, attributes, requirements, documents, terms. -->
             <module name="Spartrak_B2b"/>
             <!-- Step 2: OTP endpoints, Registrar, the sign-up controller extended here. -->

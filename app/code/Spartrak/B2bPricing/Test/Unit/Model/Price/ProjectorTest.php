@@ -9,10 +9,12 @@ namespace Spartrak\B2bPricing\Test\Unit\Model\Price;
 
 use Magento\Catalog\Model\Product;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Spartrak\B2bPricing\Model\Price\AudienceGroups;
 use Spartrak\B2bPricing\Model\Price\Calculator;
 use Spartrak\B2bPricing\Model\Price\Projector;
+use Spartrak\B2bPricing\Model\ResourceModel\AudiencePrice;
 use Spartrak\B2bPricing\Model\Tier\Exclusions;
 
 /**
@@ -33,6 +35,8 @@ class ProjectorTest extends TestCase
 
     private Projector $projector;
 
+    private AudiencePrice&MockObject $audiencePrices;
+
     protected function setUp(): void
     {
         $groups = $this->createMock(AudienceGroups::class);
@@ -48,7 +52,56 @@ class ProjectorTest extends TestCase
         $timezone = $this->createMock(TimezoneInterface::class);
         $timezone->method('isScopeDateInInterval')->willReturn(true);
 
-        $this->projector = new Projector($groups, new Calculator(), $exclusions, $timezone);
+        $this->audiencePrices = $this->createMock(AudiencePrice::class);
+
+        $this->projector = new Projector($groups, new Calculator(), $exclusions, $timezone, $this->audiencePrices);
+    }
+
+    /**
+     * The reported bug (2026-12-06): a tiered account's cart line — loaded by
+     * a collection that did not select the audience price — was priced 10%
+     * off the LIST price (500 → 450) instead of 10% off its business price
+     * (350 → 315).
+     */
+    public function testAMissingAudiencePriceIsFetchedBeforePricing(): void
+    {
+        $product = $this->product(['price' => '500']);
+        $product->unsetData('special_price');
+
+        $this->audiencePrices->expects(self::once())
+            ->method('forProducts')
+            ->with('b2b_company_price', [42], 0)
+            ->willReturn([42 => 350.0]);
+
+        $this->projector->projectAll([$product], self::COMPANY_GOLD);
+
+        self::assertSame(500.0, (float) $product->getData('price'));
+        self::assertSame(315.0, (float) $product->getData('special_price'));
+    }
+
+    public function testALoadedAudiencePriceCostsNoQuery(): void
+    {
+        $this->audiencePrices->expects(self::never())->method('forProducts');
+
+        $this->projector->projectAll([$this->product(['b2b_company_price' => '810'])], self::COMPANY_GOLD);
+    }
+
+    public function testARetailShopperCostsNoQuery(): void
+    {
+        $this->audiencePrices->expects(self::never())->method('forProducts');
+
+        $this->projector->projectAll([$this->product([])], self::RETAIL);
+    }
+
+    public function testAProductWithoutAnAudiencePriceIsLookedUpOnce(): void
+    {
+        $product = $this->product([]);
+        $this->audiencePrices->expects(self::once())->method('forProducts')->willReturn([42 => null]);
+
+        $this->projector->projectAll([$product], self::COMPANY);
+        $this->projector->figuresFor([$product], self::COMPANY);
+
+        self::assertTrue($product->hasData('b2b_company_price'));
     }
 
     public function testAnUntieredCompanySeesTheListPriceStruckAndItsBusinessPrice(): void
@@ -216,6 +269,7 @@ class ProjectorTest extends TestCase
         $product = (new \ReflectionClass(Product::class))->newInstanceWithoutConstructor();
         $product->setData(array_merge([
             'entity_id' => 42,
+            'store_id' => 0,
             'type_id' => $type,
             'price' => '896.25',
             'special_price' => '849.99',

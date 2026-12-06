@@ -8,11 +8,12 @@
         <plugin name="spartrak_b2b_application_state_context"
                 type="Spartrak\B2bStorefront\Plugin\ApplicationStateContext"/>
         <!--
-          Plugin\SyncCustomerGroup: an approval, tier move or recalculation made
-          in the admin/cron reaches the shopper's session on their next request,
-          GET included (core refreshes on POST only). sortOrder 5 runs it before
+          Plugin\SyncCustomerGroup: a group change (approval, tier move,
+          recalculation, admin edit) reaches the shopper's session on their
+          next page view, without a new sign-in. sortOrder 5 runs it before
           Magento_Customer's ContextPlugin (10), so the HTTP context and the
           vary cookie of this very response already carry the new group.
+          See Model\MembershipCookie for the whole mechanism.
         -->
         <plugin name="spartrak_b2b_sync_customer_group"
                 type="Spartrak\B2bStorefront\Plugin\SyncCustomerGroup" sortOrder="5"/>
@@ -25,5 +26,21 @@
     <type name="Magento\Theme\Block\Html\Topmenu">
         <plugin name="spartrak_b2b_topmenu_application_state_cache_key"
                 type="Spartrak\B2bStorefront\Plugin\TopmenuApplicationStateCacheKey"/>
+    </type>
+    <!--
+      Plugin\PageCache\RenderStaleMembership: a browser whose membership token
+      is out of date is not served a page cached for its old group.
+    -->
+    <type name="Magento\Framework\App\PageCache\Kernel">
+        <plugin name="spartrak_b2b_render_stale_membership"
+                type="Spartrak\B2bStorefront\Plugin\PageCache\RenderStaleMembership"/>
+    </type>
+    <!--
+      Plugin\RenewMembershipCookie: the token is written beside the vary
+      cookie, after the page cache has stripped earlier Set-Cookie headers.
+    -->
+    <type name="Magento\Framework\App\Response\Http">
+        <plugin name="spartrak_b2b_renew_membership_cookie"
+                type="Spartrak\B2bStorefront\Plugin\RenewMembershipCookie"/>
     </type>
 </config>
