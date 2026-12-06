@@ -165,7 +165,7 @@ Shipping,Shipping
 Status,Status
 "Subtotal before discount","Subtotal before discount"
 "The answer is sent to the customer.","The answer is sent to the customer."
-"The available parts were added to your cart at the quotation discount. You can remove any part or change the quantities before you pay.","The available parts were added to your cart at the quotation discount. You can remove any part or change the quantities before you pay."
+"The available parts were added to your cart at the quoted prices and quantities. You can remove any part before you pay.","The available parts were added to your cart at the quoted prices and quantities. You can remove any part before you pay."
 "The coupon cannot expire in the past.","The coupon cannot expire in the past."
 "The coupon is applied","The coupon is applied"
 "The coupon percent must be between 0 and 100.","The coupon percent must be between 0 and 100."
@@ -256,3 +256,7 @@ declined,declined
 "The sheet has more than %1 parts. Split it into smaller sheets.","The sheet has more than %1 parts. Split it into smaller sheets."
 "No header row was found. The sheet needs a quantity column (Qty / الكمية) and a SKU (SKU / كود الصنف) or part number (Part number / رقم القطعة) column; a description column (Description / الوصف) is optional.","No header row was found. The sheet needs a quantity column (Qty / الكمية) and a SKU (SKU / كود الصنف) or part number (Part number / رقم القطعة) column; a description column (Description / الوصف) is optional."
 "The sheet has no parts with a quantity.","The sheet has no parts with a quantity."
+"""%1"" is priced for the quoted quantity of %2. To order a different quantity, request a new quotation.","""%1"" is priced for the quoted quantity of %2. To order a different quantity, request a new quotation."
+"Quantity fixed by quotation","Quantity fixed by quotation"
+"Quantity fixed by the quotation.","Quantity fixed by the quotation."
+"For a different quantity, request a new quotation.","For a different quantity, request a new quotation."

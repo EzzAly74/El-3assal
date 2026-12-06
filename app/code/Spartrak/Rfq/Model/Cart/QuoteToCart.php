@@ -22,10 +22,14 @@ use Spartrak\Rfq\Model\Request;
  * ============================================
  * Each available line is added at its quoted quantity with the quoted NET
  * price as the line's custom price, and remembers its quotation line
- * (quote_item.spartrak_rfq_item_id). Everything Figma C2 shows then holds
- * with no further code:
+ * (quote_item.spartrak_rfq_item_id) and its quoted quantity
+ * (quote_item.spartrak_rfq_qty). Then:
  *
- *   quantity changed, even above the quoted one   the custom price stays
+ *   quantity changed                              refused: the quoted price is
+ *                                                 for the quoted quantity
+ *                                                 (Model\Cart\QuotedLine —
+ *                                                 client decision 2026-12-06,
+ *                                                 replacing Figma C2's 8 → 10)
  *   line removed                                  its discount goes with it
  *   a product the customer adds                   no custom price, no discount
  *   the negotiation coupon (5%)                   a cart rule on the net
@@ -146,6 +150,10 @@ class QuoteToCart
         $quoteItem->getProduct()->setIsSuperMode(true);
         $quoteItem->setData('spartrak_rfq_item_id', (int) $item->getId());
         $quoteItem->setData('spartrak_rfq_request_id', (int) $request->getId());
+        // From here on the line's quantity is the quoted one
+        // (Model\Cart\QuotedLine). Set last: until now addProduct() was
+        // still giving the new line its quantity.
+        $quoteItem->setData(QuotedLine::QTY_FIELD, (float) $item->getQty());
 
         return null;
     }

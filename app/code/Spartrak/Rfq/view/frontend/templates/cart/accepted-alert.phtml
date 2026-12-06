@@ -12,7 +12,7 @@
     <span class="spartrak-rfq-alert__bubble" aria-hidden="true"><span class="spartrak-rfq-alert__icon"></span></span>
     <div class="spartrak-rfq-alert__text">
         <p class="spartrak-rfq-alert__title"><?= $escaper->escapeHtml(__('You accepted quotation %1', $block->getAcceptedNumber())) ?></p>
-        <p class="spartrak-rfq-alert__body"><?= $escaper->escapeHtml(__('The available parts were added to your cart at the quotation discount. You can remove any part or change the quantities before you pay.')) ?></p>
+        <p class="spartrak-rfq-alert__body"><?= $escaper->escapeHtml(__('The available parts were added to your cart at the quoted prices and quantities. You can remove any part before you pay.')) ?></p>
     </div>
     <button type="button" class="spartrak-rfq-alert__close" data-rfq-dismiss
             aria-label="<?= $escaper->escapeHtmlAttr(__('Close')) ?>"><span class="spartrak-rfq-alert__x" aria-hidden="true"></span></button>

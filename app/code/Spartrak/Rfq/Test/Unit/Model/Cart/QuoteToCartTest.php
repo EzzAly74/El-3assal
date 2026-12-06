@@ -45,6 +45,7 @@ class QuoteToCartTest extends TestCase
         self::assertSame(729.0, $quoteItem->getCustomPrice());
         self::assertSame(1, $quoteItem->getData('spartrak_rfq_item_id'));
         self::assertSame(45, $quoteItem->getData('spartrak_rfq_request_id'));
+        self::assertSame(8.0, $quoteItem->getData('spartrak_rfq_qty'), 'held to the quoted quantity');
     }
 
     public function testWhenNothingFitsTheCustomerReadsEveryReason(): void

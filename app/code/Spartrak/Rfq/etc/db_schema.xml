@@ -129,5 +129,11 @@
     <table name="quote_item">
         <column xsi:type="int" name="spartrak_rfq_item_id" unsigned="true" nullable="true" comment="Spartrak RFQ line"/>
         <column xsi:type="int" name="spartrak_rfq_request_id" unsigned="true" nullable="true" comment="Spartrak RFQ request"/>
+        <!--
+          The quantity the quoted price was agreed for. The line's quantity is
+          held to it (Model\Cart\QuotedLine, Plugin\Quote\KeepQuotedQty): a
+          quotation prices a quantity, not a unit.
+        -->
+        <column xsi:type="decimal" name="spartrak_rfq_qty" scale="4" precision="12" unsigned="true" nullable="true" comment="Spartrak RFQ quoted quantity"/>
     </table>
 </schema>

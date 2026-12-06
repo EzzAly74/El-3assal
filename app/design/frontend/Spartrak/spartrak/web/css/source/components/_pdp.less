@@ -1034,84 +1034,8 @@ html[dir="rtl"] .fotorama__nav-wrap--horizontal .fotorama__nav--thumbs {
     outline-offset: 2px;
   }
 
-  // --- Business quantity stepper (Figma B2B Prices 1605:115767) ----------
-  // 148 x 48, padding-inline 14, the value centred between the two 20px
-  // glyphs, Shadow/Input, no radius. DOM order is − value +, so under RTL the
-  // minus sits at the right and the plus at the left, as Figma draws it.
-  // The glyphs are the Figma exports with their colours baked in (the plus is
-  // text/brand, the minus icon/default), hence background images, not masks.
-  .spartrak-qty-stepper {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    box-sizing: border-box;
-    inline-size: 148px;
-    block-size: 48px;
-    padding-inline: 14px;
-    border: 1px solid var(--color-border-default);
-    background: var(--color-bg-surface);
-    box-shadow: var(--shadow-input);
-  }
-
-  .spartrak-qty-stepper__button {
-    position: relative;
-    flex: 0 0 20px;
-    inline-size: 20px;
-    block-size: 20px;
-    padding: 0;
-    border: 0;
-    background: transparent no-repeat center / 20px 20px;
-    cursor: pointer;
-
-    // A 44px hit area around the 20px glyph, without moving layout.
-    &::after {
-      content: "";
-      position: absolute;
-      inset: -12px;
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--color-border-focus);
-      outline-offset: 2px;
-    }
-  }
-
-  .spartrak-qty-stepper__button--decrease {
-    background-image: url("../images/icons/b2b-stepper-minus-20.svg");
-  }
-
-  .spartrak-qty-stepper__button--increase {
-    background-image: url("../images/icons/b2b-stepper-plus-20.svg");
-  }
-
-  .spartrak-qty-stepper__value {
-    appearance: textfield;
-    flex: 1 1 auto;
-    min-inline-size: 0;
-    block-size: 100%;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    font-family: var(--font-numeral);
-    font-size: var(--text-16);
-    font-weight: 500;
-    line-height: 1.5;
-    color: var(--color-text-primary);
-    text-align: center;
-
-    &::-webkit-inner-spin-button,
-    &::-webkit-outer-spin-button {
-      appearance: none;
-      margin: 0;
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--color-border-focus);
-      outline-offset: -2px;
-    }
-  }
+  // The business quantity stepper: components/_qty-stepper.less.
+  .spartrak-qty-stepper-rules();
 
   .actions {
     order: 1;

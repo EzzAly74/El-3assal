@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © ElAssal for Trading & Supply. All rights reserved.
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- A quoted cart line shows its fixed quantity and its quotation: see the plugin's docblock. -->
+    <type name="Magento\Checkout\Block\Cart\Item\Renderer">
+        <plugin name="spartrak_rfq_quoted_cart_line" type="Spartrak\Rfq\Plugin\Checkout\QuotedCartLineViewModel"/>
+    </type>
+    <!-- The same for the mini cart's lines, which customer-data renders in the browser. -->
+    <type name="Magento\Checkout\CustomerData\AbstractItem">
+        <plugin name="spartrak_rfq_quoted_minicart_line" type="Spartrak\Rfq\Plugin\Checkout\QuotedMinicartLine"/>
+    </type>
+</config>

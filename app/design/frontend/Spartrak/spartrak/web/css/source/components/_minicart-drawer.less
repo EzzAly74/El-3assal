@@ -672,6 +672,19 @@
     box-shadow 0.15s ease;
 }
 
+// A quoted line's quantity: the same box, the value alone, no chevron. The
+// select's own padding (24 at the reading start) on both sides.
+.spartrak-minicart-line__qty-static {
+  padding-block: 8px;
+  padding-inline: 24px;
+  min-inline-size: 2ch;
+  color: var(--color-text-primary);
+  font-size: var(--text-16);
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: center;
+}
+
 // The label is for assistive tech; the design shows the number alone.
 .spartrak-minicart-line__qty-label {
   position: absolute;
@@ -701,7 +714,10 @@
   // that the padding belongs to the select now, so the box it paints and the
   // box that responds to a tap are the same box.
   box-sizing: content-box;
-  inline-size: 2ch;
+  // Two digits, or as many as the line's quantity has: the template sets
+  // `--spartrak-qty-digits` from the value, so a business line at 100 is not
+  // clipped to "10".
+  inline-size: ~"calc(max(2, var(--spartrak-qty-digits, 2)) * 1ch)";
   // 24 at the reading start, as the wrapper had. 48 at the reading end is
   // that same 24 plus the chevron's 16 and the 8 that separated them — the
   // chevron is absolutely positioned into exactly that slot below.
@@ -778,7 +794,7 @@
 
 // Out of flow and over the select, so the select can span the box underneath
 // it. `pointer-events: none` is what lets a tap on the chevron fall through to
-// the control — the same arrangement `.spartrak-cart-line__qty::after` uses on
+// the control — the same arrangement `.spartrak-cart-line__qty--select::after` uses on
 // the cart page. 24px from the reading end is where the flex layout put it.
 .spartrak-minicart-line__qty-chevron {
   position: absolute;
@@ -1175,6 +1191,10 @@ body.spartrak-minicart-open {
   // 12 + 16 + 8 = 36.
   .spartrak-minicart-line__qty-select {
     padding-inline: 12px 36px;
+  }
+
+  .spartrak-minicart-line__qty-static {
+    padding-inline: 12px;
   }
 
   .spartrak-minicart-line__qty-chevron {

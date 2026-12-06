@@ -89,8 +89,11 @@ define(["jquery", "jquery-ui-modules/widget"], function ($) {
         }.bind(this),
       );
 
+      // Any quantity field: the retail <select> and the business stepper's
+      // number input (Spartrak_B2bPricing/js/qty-stepper bubbles `change`
+      // from its buttons, and typing a value fires it on commit).
       this._on(this.element, {
-        'change select[data-role="cart-item-qty"]': "_scheduleCommit",
+        'change [data-role="cart-item-qty"]': "_scheduleCommit",
       });
     },
 

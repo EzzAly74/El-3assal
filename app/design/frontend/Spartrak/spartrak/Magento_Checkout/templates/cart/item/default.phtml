@@ -68,6 +68,27 @@ $qtyFieldId = 'cart-' . $itemId . '-qty';
 $currentQty = (int) round((float) $block->getQty());
 $options = $qtyOptions !== null ? $qtyOptions->getFor($item) : [$currentQty];
 $isSelectable = count($options) > 1;
+
+/*
+ * Which quantity control the line gets. Each view model is optional and
+ * supplied by its own module (plugins on the base renderer); without the
+ * module the line is a retail one.
+ *
+ *   quoted    Spartrak_Rfq. The quantity is the quoted one and the server
+ *             refuses any other (Spartrak\Rfq\Model\Cart\QuotedLine), so the
+ *             line states it as fixed and links to its quotation.
+ *   business  Spartrak_B2bPricing. Figma B2B cart 1606:117311 draws the
+ *             148x48 Quantity Stepper here, the PDP's control: business
+ *             quantities run to the hundreds, which a dropdown listing every
+ *             value up to the current one cannot serve.
+ *   retail    the dropdown above (Figma 820:16449).
+ */
+/** @var \Spartrak\Rfq\ViewModel\QuotedCartLine|null $quotedLines */
+$quotedLines = $block->getData('quoted_line_view_model');
+$quoted = $quotedLines !== null ? $quotedLines->forItem($item) : null;
+/** @var \Spartrak\B2bPricing\ViewModel\BusinessQuantity|null $businessQty */
+$businessQty = $block->getData('business_quantity');
+$isBusinessQty = $quoted === null && $businessQty !== null && $businessQty->isBusiness();
 ?>
 <li class="cart item spartrak-cart-line" data-spartrak-cart-line>
 
@@ -159,6 +180,21 @@ $isSelectable = count($options) > 1;
                 <?php endif; ?>
             <?php endif; ?>
         </div>
+
+        <?php if ($quoted !== null): ?>
+            <?php /* Why the quantity cannot change, and where to go for a
+                     different one. Styled as the line's own notices above. */ ?>
+            <p class="spartrak-cart-line__message spartrak-cart-line__quoted"
+               id="<?= $escaper->escapeHtmlAttr($qtyFieldId . '-quoted') ?>">
+                <?php if ($quoted['number'] !== ''): ?>
+                    <?= $escaper->escapeHtml(__('Quantity fixed by quotation')) ?>
+                    <a href="<?= $escaper->escapeUrl($quoted['url']) ?>"><?= $escaper->escapeHtml($quoted['number']) ?></a>.
+                <?php else: ?>
+                    <?= $escaper->escapeHtml(__('Quantity fixed by the quotation.')) ?>
+                <?php endif; ?>
+                <?= $escaper->escapeHtml(__('For a different quantity, request a new quotation.')) ?>
+            </p>
+        <?php endif; ?>
     </div>
 
     <?php /* Reading end: remove, then quantity. */ ?>
@@ -167,12 +203,56 @@ $isSelectable = count($options) > 1;
             <?= /* @noEscape */ $block->getActions($item) ?>
         </div>
 
-        <div class="field qty spartrak-cart-line__qty">
+        <div class="field qty spartrak-cart-line__qty<?= $quoted === null && !$isBusinessQty && $isSelectable ? ' spartrak-cart-line__qty--select' : '' ?>">
             <label class="label spartrak-visually-hidden" for="<?= $escaper->escapeHtmlAttr($qtyFieldId) ?>">
                 <?= $escaper->escapeHtml(__('Quantity')) ?>
             </label>
 
-            <?php if ($isSelectable): ?>
+            <?php if ($quoted !== null): ?>
+                <?php /* Fixed by the quotation: a stated value, not a control.
+                         The hidden input keeps the line in the form's update
+                         post at the quantity it already has. */ ?>
+                <input type="hidden"
+                       name="cart[<?= $escaper->escapeHtmlAttr($itemId) ?>][qty]"
+                       value="<?= $escaper->escapeHtmlAttr($currentQty) ?>"/>
+                <span class="spartrak-cart-line__qty-static"
+                      id="<?= $escaper->escapeHtmlAttr($qtyFieldId) ?>"
+                      aria-describedby="<?= $escaper->escapeHtmlAttr($qtyFieldId . '-quoted') ?>">
+                    <?= $escaper->escapeHtml($currentQty) ?>
+                </span>
+            <?php elseif ($isBusinessQty): ?>
+                <?php /* The PDP's business stepper (Figma B2B 1605:115767,
+                         _qty-stepper.less) over a native number input, which
+                         is the only field posting cart[id][qty] and works
+                         without the script that wires the two buttons. The
+                         buttons' bubbling `change` reaches spartrakCartQty,
+                         which commits it like any other quantity change. */ ?>
+                <div class="spartrak-qty-stepper"
+                     data-mage-init='{"Spartrak_B2bPricing/js/qty-stepper":{}}'>
+                    <button type="button"
+                            class="spartrak-qty-stepper__button spartrak-qty-stepper__button--decrease"
+                            data-step="-1"
+                            aria-controls="<?= $escaper->escapeHtmlAttr($qtyFieldId) ?>"
+                            aria-label="<?= $escaper->escapeHtmlAttr(__('Decrease quantity')) ?>"></button>
+                    <input type="number"
+                           id="<?= $escaper->escapeHtmlAttr($qtyFieldId) ?>"
+                           name="cart[<?= $escaper->escapeHtmlAttr($itemId) ?>][qty]"
+                           data-cart-item-id="<?= $escaper->escapeHtmlAttr($item->getSku()) ?>"
+                           data-item-qty="<?= $escaper->escapeHtmlAttr($currentQty) ?>"
+                           data-role="cart-item-qty"
+                           value="<?= $escaper->escapeHtmlAttr($currentQty) ?>"
+                           min="1"
+                           step="1"
+                           inputmode="numeric"
+                           title="<?= $escaper->escapeHtmlAttr(__('Quantity')) ?>"
+                           class="input-text qty spartrak-qty-stepper__value"/>
+                    <button type="button"
+                            class="spartrak-qty-stepper__button spartrak-qty-stepper__button--increase"
+                            data-step="1"
+                            aria-controls="<?= $escaper->escapeHtmlAttr($qtyFieldId) ?>"
+                            aria-label="<?= $escaper->escapeHtmlAttr(__('Increase quantity')) ?>"></button>
+                </div>
+            <?php elseif ($isSelectable): ?>
                 <?php /*
                   A NATIVE <select>, and the only quantity field on this line.
 
@@ -191,7 +271,7 @@ $isSelectable = count($options) > 1;
                         data-item-qty="<?= $escaper->escapeHtmlAttr($currentQty) ?>"
                         data-role="cart-item-qty"
                         title="<?= $escaper->escapeHtmlAttr(__('Quantity')) ?>"
-                        class="spartrak-cart-line__qty-select">
+                        class="spartrak-cart-line__qty-select<?= max($options) >= 100 ? ' spartrak-cart-line__qty-select--wide' : '' ?>">
                     <?php foreach ($options as $option): ?>
                         <option value="<?= $escaper->escapeHtmlAttr($option) ?>"
                             <?= $option === $currentQty ? ' selected="selected"' : '' ?>>

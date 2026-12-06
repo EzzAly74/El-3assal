@@ -104,7 +104,8 @@
     "quote_item": {
         "column": {
             "spartrak_rfq_item_id": true,
-            "spartrak_rfq_request_id": true
+            "spartrak_rfq_request_id": true,
+            "spartrak_rfq_qty": true
         }
     }
 }

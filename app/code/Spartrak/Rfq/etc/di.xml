@@ -31,4 +31,15 @@
             <argument name="resourceModel" xsi:type="string">Spartrak\Rfq\Model\ResourceModel\Request</argument>
         </arguments>
     </type>
+    <!--
+      A quoted cart line keeps its quoted quantity on every path: cart page,
+      mini cart, REST, GraphQL, the admin's order screen. Global for that
+      reason. See Plugin\Quote\KeepQuotedQty and Model\Cart\QuotedLine.
+    -->
+    <type name="Magento\Quote\Model\Quote\Item">
+        <plugin name="spartrak_rfq_keep_quoted_qty" type="Spartrak\Rfq\Plugin\Quote\KeepQuotedQty"/>
+    </type>
+    <type name="Magento\Quote\Model\Quote">
+        <plugin name="spartrak_rfq_keep_quoted_line" type="Spartrak\Rfq\Plugin\Quote\KeepQuotedQty"/>
+    </type>
 </config>

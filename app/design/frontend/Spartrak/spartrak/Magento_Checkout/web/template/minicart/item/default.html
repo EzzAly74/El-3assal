@@ -156,6 +156,22 @@
                       as well as an <input>, so swapping the control keeps every
                       one of those bindings intact.
                     -->
+                    <!--
+                      A quoted line (Spartrak_Rfq: `spartrak_rfq_qty` in the
+                      line's customer data) is held to its quoted quantity by
+                      the server, so it is stated, not offered.
+                    -->
+                    <!-- ko if: $data.spartrak_rfq_qty -->
+                    <span class="spartrak-minicart-line__qty-static"
+                          data-bind="text: qty,
+                                     attr: {id: 'cart-item-' + item_id + '-qty',
+                                            title: $t('Quantity fixed by the quotation.')}"></span>
+                    <!-- /ko -->
+                    <!-- ko ifnot: $data.spartrak_rfq_qty -->
+                    <!--
+                      `--spartrak-qty-digits` widens the value slot for a
+                      quantity of 100 or more (see _minicart-drawer.less).
+                    -->
                     <select class="item-qty cart-item-qty spartrak-minicart-line__qty-select"
                             data-bind="attr: {
                                    id: 'cart-item-' + item_id + '-qty',
@@ -163,10 +179,12 @@
                                    'data-item-qty': qty,
                                    'data-cart-item-id': product_sku
                                    },
+                                   style: {'--spartrak-qty-digits': String(qty).length},
                                    options: $parent.getQtyOptions(qty),
                                    value: qty"></select>
 
                     <span class="spartrak-minicart-line__qty-chevron" aria-hidden="true"></span>
+                    <!-- /ko -->
                 </div>
             </div>
         </div>

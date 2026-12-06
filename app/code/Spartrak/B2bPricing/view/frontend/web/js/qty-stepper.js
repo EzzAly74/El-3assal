@@ -24,13 +24,19 @@ define([], function () {
                 return;
             }
 
+            var before = input.value;
+
             if (button.getAttribute('data-step') === '1') {
                 input.stepUp();
             } else {
                 input.stepDown();
             }
 
-            input.dispatchEvent(new Event('change', { bubbles: true }));
+            // At a limit the value does not move; announcing a change then
+            // would make the cart post the quantity it already has.
+            if (input.value !== before) {
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            }
         });
     };
 });

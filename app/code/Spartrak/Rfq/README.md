@@ -37,8 +37,22 @@ A cancelled business account cancels its open requests
   matches a catalogue product. The line gets the net price as its custom
   price, plus `quote_item.spartrak_rfq_item_id` / `spartrak_rfq_request_id`
   and a custom option that keeps it from merging with the same product added
-  normally. Qty changes keep the per-unit discount, removed lines drop it, and
-  the customer's own products are never discounted (Figma C2).
+  normally. Removed lines drop their discount and the customer's own products
+  are never discounted (Figma C2).
+- **A quoted line's quantity is fixed** (`Model\Cart\QuotedLine`; client
+  decision 2026-12-06, replacing Figma C2, which raised a quoted 8 to 10 at
+  the quoted price). A quotation prices a quantity, so the cart line keeps
+  `quote_item.spartrak_rfq_qty` and `Plugin\Quote\KeepQuotedQty` refuses any
+  other quantity on `Quote\Item::setQty()` — the one method the cart page,
+  mini cart, REST, GraphQL and the admin's order screen all end in — and any
+  reconfiguration through `Quote::updateItem()`. The cart shows the quantity
+  as fixed with a link to the quotation (`ViewModel\QuotedCartLine`, theme
+  `Magento_Checkout/templates/cart/item/default.phtml`); the mini cart shows it
+  as plain text (`Plugin\Checkout\QuotedMinicartLine`). A different quantity
+  is a new quotation; the same product bought outside the quote is its own
+  line at the customer's own price. `Setup\Patch\Data\LockQuotedCartLines`
+  locked the quoted lines already in open carts, putting any changed quantity
+  back to the quoted one.
   Magento's own stock and salability rules still apply. A part that cannot go
   in is reported to the customer with its reason (a cart warning, or the
   error when nothing fits) and is logged in `var/log/system.log`. «Save and

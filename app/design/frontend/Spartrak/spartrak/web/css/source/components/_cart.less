@@ -630,7 +630,18 @@
 // The chevron. Drawn on the wrapper rather than as a background-image on the
 // <select> so it can be a mask and take a design token for its colour, the way
 // every other icon in this codebase does.
-.spartrak-cart-line__qty::after {
+// A list that reaches 100 (a line already at 100 or more). The fixed 83 is
+// the frame's, for one or two digits; its 19px value slot clipped the third.
+// A select's own width is its longest option plus its padding, so `auto`
+// widens it by exactly the extra digit.
+.spartrak-cart-line__qty-select--wide {
+  inline-size: auto;
+  min-inline-size: 83px;
+}
+
+// Only on the dropdown: a quoted line's fixed value and the business stepper
+// have no chevron.
+.spartrak-cart-line__qty--select::after {
   content: "";
   position: absolute;
   inset-block-start: 50%;
@@ -647,13 +658,33 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 83px;
+  box-sizing: border-box;
+  min-inline-size: 83px;
   block-size: 48px;
+  padding-inline: 12px;
   border: 1px solid var(--color-border-default);
   background: var(--color-bg-surface);
   font-size: var(--text-16);
   font-weight: 500;
   color: var(--color-text-primary);
+}
+
+// A business line's quantity: the PDP's stepper, components/_qty-stepper.less
+// (Figma B2B cart 1606:117311, 148x48). Scoped to the line so it carries the
+// same weight here as under the buy box.
+.spartrak-cart-line__qty {
+  .spartrak-qty-stepper-rules();
+}
+
+// A quoted line's note: the line's notice style (.spartrak-cart-line__message)
+// with the quotation number as a link back to the quotation.
+.spartrak-cart-line__quoted {
+  margin: 0;
+
+  a {
+    color: var(--color-text-link);
+    font-weight: 500;
+  }
 }
 
 // ===========================================================================
@@ -1054,7 +1085,9 @@
   // 140 card (y=33), with 16 between the bin and the stepper. The desktop
   // column is 83 wide, bottom-aligned, with 26 between them.
   .spartrak-cart-line__controls {
-    inline-size: 74px;
+    // At least the frame's 74; a three-digit business quantity widens it
+    // rather than overflowing the card.
+    min-inline-size: 74px;
     justify-content: center;
     gap: 16px;
     padding-block: 0;
@@ -1085,7 +1118,7 @@
 [data-spartrak-qty-stepper] {
   @media (max-width: @breakpoint-header-collapse) {
     .spartrak-cart-line__qty-select,
-    .spartrak-cart-line__qty::after {
+    .spartrak-cart-line__qty--select::after {
       display: none;
     }
 
@@ -1101,6 +1134,57 @@
       border: 1px solid var(--color-border-default);
       background: var(--color-bg-surface);
       box-shadow: var(--shadow-input);
+    }
+  }
+}
+
+// The business stepper at 440 takes the mobile cart stepper's box (Figma
+// 724:33850, and the B2B mobile cart 1616:139816 draws the same): 26 tall,
+// padding-inline 12, gap 8, 14px glyphs. The value is a typed field, so it
+// sizes to its content where the engine can (`field-sizing`) and holds three
+// digits where it cannot.
+@media (max-width: @breakpoint-header-collapse) {
+  .spartrak-cart-line__qty .spartrak-qty-stepper {
+    justify-content: center;
+    gap: 8px;
+    inline-size: auto;
+    min-inline-size: 74px;
+    block-size: 26px;
+    padding-inline: 12px;
+  }
+
+  .spartrak-cart-line__qty .spartrak-qty-stepper__button {
+    flex-basis: 14px;
+    inline-size: 14px;
+    block-size: 14px;
+    background-size: 14px 14px;
+
+    // 44 tall, and only 6 sideways so neither button's target covers the
+    // value — the same reasoning as .spartrak-cart-line__stepper-button.
+    &::after {
+      inset-block: -15px;
+      inset-inline: -6px;
+    }
+  }
+
+  // A fixed value (a quoted line) in the same 26-tall box as the steppers
+  // beside it, so the column reads the same on every line.
+  .spartrak-cart-line__qty-static {
+    min-inline-size: 74px;
+    block-size: 26px;
+    box-shadow: var(--shadow-input);
+    line-height: 1;
+  }
+
+  .spartrak-cart-line__qty .spartrak-qty-stepper__value {
+    flex: 0 0 auto;
+    inline-size: 3ch;
+    min-inline-size: 1ch;
+    line-height: 1;
+
+    @supports (field-sizing: content) {
+      field-sizing: content;
+      inline-size: auto;
     }
   }
 }
