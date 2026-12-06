@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <!--
+      A cancelled business account cannot accept, decline or negotiate, so its
+      open requests are closed (status `cancelled`, admin-only label). Fired
+      by Spartrak_B2b's Cancellation before the account is cleared, from the
+      storefront or the admin.
+    -->
+    <event name="spartrak_b2b_account_cancel_before">
+        <observer name="spartrak_rfq_cancel_open_requests" instance="Spartrak\Rfq\Observer\CancelOpenRequests"/>
+    </event>
+</config>

@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!--
+  Ids are the config paths with "/" turned into "_" (Spartrak_B2b's
+  email_templates.xml explains why that is not optional). area="frontend" so
+  the body renders in the customer's store and language.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Email:etc/email_templates.xsd">
+    <template id="spartrak_b2b_rfq_received_template" label="Quotation Request Received" file="rfq_received.html" type="html" module="Spartrak_Rfq" area="frontend"/>
+    <template id="spartrak_b2b_rfq_ready_template" label="Quotation Ready" file="rfq_ready.html" type="html" module="Spartrak_Rfq" area="frontend"/>
+    <template id="spartrak_b2b_rfq_answered_template" label="Quotation Better Price Answered" file="rfq_answered.html" type="html" module="Spartrak_Rfq" area="frontend"/>
+    <template id="spartrak_b2b_rfq_sales_template" label="Quotation Sales Team Notification" file="rfq_sales.html" type="html" module="Spartrak_Rfq" area="frontend"/>
+</config>

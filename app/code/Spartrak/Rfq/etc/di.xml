@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!--
+      «الشحن مجاني» on a quotation (Figma B3) stays free in the cart, also with
+      the customer's own products beside the quoted ones (C2). Global, not
+      frontend: the admin's order-create screen and REST totals collect too.
+    -->
+    <type name="Magento\Quote\Model\Quote\Address\FreeShippingInterface">
+        <plugin name="spartrak_rfq_free_shipping" type="Spartrak\Rfq\Plugin\FreeShipping"/>
+    </type>
+
+    <!--
+      The negotiation coupon is «لحسابك بس» (D4): a rule created for one
+      request applies only to that request's customer.
+    -->
+    <type name="Magento\SalesRule\Model\Utility">
+        <plugin name="spartrak_rfq_customer_coupon_guard" type="Spartrak\Rfq\Plugin\SalesRule\CustomerCouponGuard"/>
+    </type>
+
+    <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
+        <arguments>
+            <argument name="collections" xsi:type="array">
+                <item name="spartrak_rfq_request_listing_data_source" xsi:type="string">Spartrak\Rfq\Model\ResourceModel\Request\Grid\Collection</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <type name="Spartrak\Rfq\Model\ResourceModel\Request\Grid\Collection">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">spartrak_rfq_request</argument>
+            <argument name="resourceModel" xsi:type="string">Spartrak\Rfq\Model\ResourceModel\Request</argument>
+        </arguments>
+    </type>
+</config>

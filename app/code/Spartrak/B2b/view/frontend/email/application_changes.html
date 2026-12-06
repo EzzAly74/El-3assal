@@ -1,0 +1,30 @@
+<!--@subject {{trans "Your business account application needs a few changes"}} @-->
+<!--@vars {
+"var customer_name":"Customer Name",
+"var company_name":"Company Name",
+"var notes":"What to change",
+"var account_url":"Business Account URL"
+} @-->
+
+{{template config_path="design/email/header_template"}}
+
+<p class="greeting">{{trans "Hello %name," name=$customer_name}}</p>
+
+<p>
+    {{trans "We reviewed your business account application and need a few changes before we can approve it."}}
+</p>
+
+{{depend notes}}
+<p>{{trans "What to change:"}}</p>
+<p>{{var notes|escape|nl2br}}</p>
+{{/depend}}
+
+<p>
+    {{trans "Sign in and open your business account page: each note is shown on the field or document it is about. Change them and send the request again."}}
+</p>
+
+<p>
+    <a href="{{var account_url}}">{{trans "Open your business account"}}</a>
+</p>
+
+{{template config_path="design/email/footer_template"}}

@@ -38,7 +38,32 @@
                 <item name="spartrak_b2b_application_listing_data_source" xsi:type="string">
                     Spartrak\B2b\Model\ResourceModel\Application\Grid\Collection
                 </item>
+                <item name="spartrak_b2b_document_type_listing_data_source" xsi:type="string">
+                    Spartrak\B2b\Model\ResourceModel\DocumentType\Grid\Collection
+                </item>
+                <item name="spartrak_b2b_application_field_listing_data_source" xsi:type="string">
+                    Spartrak\B2b\Model\ResourceModel\ApplicationField\Grid\Collection
+                </item>
             </argument>
         </arguments>
     </type>
+
+    <!-- The application-documents grid: a plain table, so a virtual SearchResult. -->
+    <virtualType name="Spartrak\B2b\Model\ResourceModel\DocumentType\Grid\Collection"
+                 type="Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">spartrak_b2b_document_type</argument>
+            <argument name="resourceModel" xsi:type="string">Spartrak\B2b\Model\ResourceModel\DocumentType</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- The application-fields grid: same, keyed by the field code. -->
+    <virtualType name="Spartrak\B2b\Model\ResourceModel\ApplicationField\Grid\Collection"
+                 type="Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">spartrak_b2b_application_field</argument>
+            <argument name="resourceModel" xsi:type="string">Spartrak\B2b\Model\ResourceModel\ApplicationField</argument>
+            <argument name="identifierName" xsi:type="string">code</argument>
+        </arguments>
+    </virtualType>
 </config>

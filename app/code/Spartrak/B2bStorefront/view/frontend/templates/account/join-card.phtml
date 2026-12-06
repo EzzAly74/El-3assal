@@ -1,0 +1,46 @@
+<?php
+/**
+ * The business upgrade card on حسابي — Figma 1597:79450 (retail), 1651:66764
+ * (draft: "طلب حساب الأعمال لسه مكتملش"), mobile 1606:119821 / 1651:67296.
+ *
+ * Shown only to a customer who has not applied, or whose request is still a
+ * draft. Once submitted, حساب الأعمال in the rail carries the state.
+ *
+ * DOM order is tile, text, button: in RTL the tile sits at the right and the
+ * button at the left, as Figma draws it, and on mobile the same order stacks
+ * into Figma's column.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+use Spartrak\B2bStorefront\ViewModel\BusinessAccount;
+
+/** @var BusinessAccount $account */
+$account = $block->getData('business_account');
+$state = $account->getState();
+
+if ($state !== BusinessAccount::STATE_NONE && $state !== BusinessAccount::STATE_DRAFT) {
+    return;
+}
+
+$isDraft = $state === BusinessAccount::STATE_DRAFT;
+?>
+<div class="spartrak-b2b-upgrade">
+    <span class="spartrak-b2b-upgrade__tile" aria-hidden="true"><span class="spartrak-b2b-upgrade__icon"></span></span>
+    <div class="spartrak-b2b-upgrade__text">
+        <h2 class="spartrak-b2b-upgrade__title">
+            <?= $escaper->escapeHtml($isDraft
+                ? __('Your business account request is not finished')
+                : __('Do you have a company or a spare parts shop?')) ?>
+        </h2>
+        <p class="spartrak-b2b-upgrade__body">
+            <?= $escaper->escapeHtml($isDraft
+                ? __('Your details are saved. Complete your business details and documents and send the request.')
+                : __('Turn your account into a business account and buy at special prices. Your personal details move over automatically; you only add your business details and documents.')) ?>
+        </p>
+    </div>
+    <a class="spartrak-b2b-upgrade__button" href="<?= $escaper->escapeUrl($account->getJoinUrl()) ?>">
+        <?= $escaper->escapeHtml($isDraft ? __('Continue the request') : __('Join as a distributor or business')) ?>
+    </a>
+</div>

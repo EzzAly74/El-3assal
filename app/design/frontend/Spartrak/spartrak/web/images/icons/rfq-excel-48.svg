@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Group">
+<g id="Group_2">
+<path id="Path" d="M36.828 12.828L31.172 7.172C30.422 6.422 29.404 6 28.344 6H14C11.79 6 10 7.79 10 10V38C10 40.21 11.79 42 14 42H34C36.21 42 38 40.21 38 38V15.656C38 14.596 37.578 13.578 36.828 12.828V12.828Z" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#107C41"/>
+<path id="Path_2" d="M18 24H30C31.104 24 32 24.896 32 26V34C32 35.104 31.104 36 30 36H18C16.896 36 16 35.104 16 34V26C16 24.896 16.896 24 18 24Z" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#107C41"/>
+<path id="Path_3" d="M32 30H16" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#107C41"/>
+<path id="Path_4" d="M26 24V36" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#107C41"/>
+<path id="Path_5" d="M38 16H30C28.896 16 28 15.104 28 14V6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#107C41"/>
+</g>
+<g id="Path_6">
+</g>
+</g>
+</svg>

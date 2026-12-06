@@ -1,0 +1,107 @@
+<?php
+/**
+ * «طلب عرض سعر» — Figma A1 (empty), A2 (file chosen), A2·e (wrong type),
+ * A3 (sent dialog). Readings: .claude/b2b-figma/03-rfq-quotations.md, Part A.
+ *
+ * The form posts normally (multipart); the script only draws the dropzone
+ * states and enables «ابعت الطلب» once an Excel file is chosen. Without the
+ * script the native file input still works and the server checks the file
+ * (Model\File\UploadValidator) either way.
+ *
+ * LCP: the card heading (text). Every icon is a CSS mask of its Figma export.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/** @var \Spartrak\Rfq\ViewModel\RequestForm $form */
+$form = $block->getData('form');
+/** @var \Spartrak\Contact\ViewModel\ContactDetails $contact */
+$contact = $block->getData('contact_details');
+$hotline = $contact->getHotline();
+$whatsAppHref = $contact->getWhatsAppHref();
+$maxMb = $form->getMaxFileMb();
+$scriptConfig = ['Spartrak_Rfq/js/request-form' => $form->getScriptConfig()];
+?>
+<div class="spartrak-rfq spartrak-rfq--request"
+     data-mage-init="<?= $escaper->escapeHtmlAttr(json_encode($scriptConfig, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) ?>">
+
+    <div class="spartrak-rfq-titlebar">
+        <a class="spartrak-rfq-titlebar__back" href="<?= $escaper->escapeUrl($form->getListUrl()) ?>"
+           aria-label="<?= $escaper->escapeHtmlAttr(__('Back to quotations')) ?>"><span class="spartrak-rfq-titlebar__arrow" aria-hidden="true"></span></a>
+        <h1 class="spartrak-rfq-titlebar__title"><?= $escaper->escapeHtml(__('Request a quotation')) ?></h1>
+    </div>
+
+    <form class="spartrak-rfq-form" method="post" enctype="multipart/form-data" novalidate
+          action="<?= $escaper->escapeUrl($form->getSubmitUrl()) ?>" data-rfq-form>
+        <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+
+        <span class="spartrak-rfq-form__hero" aria-hidden="true"><span class="spartrak-rfq-form__hero-icon"></span></span>
+        <div class="spartrak-rfq-form__intro">
+            <h2 class="spartrak-rfq-form__heading"><?= $escaper->escapeHtml(__('Upload an Excel file with the parts you need')) ?></h2>
+            <p class="spartrak-rfq-form__lead"><?= $escaper->escapeHtml(__('Any layout works: the part name and the quantity are enough if you don\'t know its number. We will review it and send you a quotation.')) ?></p>
+        </div>
+
+        <div class="spartrak-rfq-form__field">
+            <span class="spartrak-rfq-form__label" id="spartrak-rfq-file-label">
+                <?= $escaper->escapeHtml(__('Request file (Excel)')) ?> <span class="spartrak-rfq-form__required">*</span>
+            </span>
+            <label class="spartrak-rfq-drop" data-rfq-drop data-state="empty">
+                <input class="spartrak-rfq-drop__input" type="file" name="rfq_file" required
+                       accept="<?= $escaper->escapeHtmlAttr($form->getAccept()) ?>"
+                       aria-labelledby="spartrak-rfq-file-label"
+                       aria-describedby="spartrak-rfq-file-meta spartrak-rfq-file-error" data-rfq-input/>
+                <span class="spartrak-rfq-drop__icon" aria-hidden="true"></span>
+                <span class="spartrak-rfq-drop__title" data-rfq-name><?= $escaper->escapeHtml(__('Drag the Excel file here or choose it from your device.')) ?></span>
+                <span class="spartrak-rfq-drop__meta" id="spartrak-rfq-file-meta" data-rfq-meta
+                      data-default="<?= $escaper->escapeHtmlAttr(__('Formats: XLSX, XLS · up to %1 MB', $maxMb)) ?>"><?= $escaper->escapeHtml(__('Formats: XLSX, XLS · up to %1 MB', $maxMb)) ?></span>
+                <span class="spartrak-rfq-drop__button" aria-hidden="true" data-rfq-button
+                      data-empty="<?= $escaper->escapeHtmlAttr(__('Choose a file')) ?>"
+                      data-chosen="<?= $escaper->escapeHtmlAttr(__('Change the file')) ?>"
+                      data-error="<?= $escaper->escapeHtmlAttr(__('Choose another file')) ?>"><?= $escaper->escapeHtml(__('Choose a file')) ?></span>
+            </label>
+            <p class="spartrak-rfq-form__error" id="spartrak-rfq-file-error" role="alert" data-rfq-error hidden
+               data-type="<?= $escaper->escapeHtmlAttr(__('The file must be Excel (xlsx or xls). Upload it again.')) ?>"
+               data-size="<?= $escaper->escapeHtmlAttr(__('The file is larger than %1 MB.', $maxMb)) ?>"
+               data-wrong="<?= $escaper->escapeHtmlAttr(__('This file is not Excel')) ?>"
+               data-big="<?= $escaper->escapeHtmlAttr(__('This file is too large')) ?>"
+               data-done="<?= $escaper->escapeHtmlAttr(__('%1 KB · uploaded')) ?>"><span class="spartrak-rfq-form__error-icon" aria-hidden="true"></span><span data-rfq-error-text></span></p>
+        </div>
+
+        <div class="spartrak-rfq-form__field">
+            <label class="spartrak-rfq-form__label spartrak-rfq-form__label--small" for="spartrak-rfq-note"><?= $escaper->escapeHtml(__('Notes (optional)')) ?></label>
+            <textarea class="spartrak-rfq-form__textarea" id="spartrak-rfq-note" name="note" maxlength="2000"
+                      placeholder="<?= $escaper->escapeHtmlAttr(__('For example: we need the order before the end of the month, or delivery to the Assiut branch')) ?>"><?= $escaper->escapeHtml($form->getKeptNote()) ?></textarea>
+        </div>
+
+        <button type="submit" class="spartrak-rfq-button spartrak-rfq-button--primary spartrak-rfq-form__submit" disabled data-rfq-submit>
+            <?= $escaper->escapeHtml(__('Send the request')) ?>
+        </button>
+
+        <p class="spartrak-rfq-form__foot">
+            <?= $escaper->escapeHtml(__('*Note: you will receive an email as soon as the quotation is ready, and you can follow it from «Quotations».')) ?>
+            <?php if ($hotline !== '' || $whatsAppHref !== ''): ?>
+                <?= $escaper->escapeHtml(__('Need help? Call us on')) ?>
+                <?php if ($hotline !== ''): ?>
+                    <a href="<?= $escaper->escapeUrl($contact->getTelHref($hotline)) ?>" dir="ltr"><?= $escaper->escapeHtml($hotline) ?></a>
+                <?php endif; ?>
+                <?php if ($whatsAppHref !== ''): ?>
+                    <?= $escaper->escapeHtml(__('or on')) ?>
+                    <a href="<?= $escaper->escapeUrl($whatsAppHref) ?>" target="_blank" rel="noopener"><?= $escaper->escapeHtml(__('WhatsApp')) ?></a>.
+                <?php endif; ?>
+            <?php endif; ?>
+        </p>
+    </form>
+
+    <?php /* A3 «تم إرسال طلبك»: opened once after a successful send. No close X in Figma. */ ?>
+    <dialog class="spartrak-rfq-dialog spartrak-rfq-dialog--done" aria-labelledby="spartrak-rfq-sent-title" data-rfq-sent>
+        <span class="spartrak-rfq-dialog__check" aria-hidden="true"></span>
+        <div class="spartrak-rfq-dialog__text">
+            <h2 class="spartrak-rfq-dialog__title" id="spartrak-rfq-sent-title"><?= $escaper->escapeHtml(__('Your request was sent')) ?></h2>
+            <p class="spartrak-rfq-dialog__lede"><?= $escaper->escapeHtml(__('We will review the file and price the parts, and you will receive an email as soon as the quotation is ready. You can follow it from Quotations.')) ?></p>
+        </div>
+        <a class="spartrak-rfq-button spartrak-rfq-button--primary spartrak-rfq-dialog__wide" href="<?= $escaper->escapeUrl($form->getListUrl()) ?>">
+            <?= $escaper->escapeHtml(__('Follow your quotations')) ?>
+        </a>
+    </dialog>
+</div>

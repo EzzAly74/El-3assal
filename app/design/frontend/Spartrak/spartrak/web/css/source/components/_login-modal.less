@@ -925,3 +925,30 @@ body.spartrak-auth-open {
         padding-inline: 4px;
     }
 }
+
+// ---------------------------------------------------------------------------
+// B2B "Join Link" — Figma component 1580:35189 (Spartrak_B2bStorefront
+// auth/join-link.phtml): Briefcase 20 + Label/Base (Medium 12/1.3) in
+// text/link, gap 6, centred under the sign-up prompt (sign-in step) or under
+// Google (sign-up step).
+// ---------------------------------------------------------------------------
+.spartrak-auth__join {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    gap: 6px;
+    color: var(--color-text-link);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+    text-decoration: none;
+
+    &:hover,
+    &:visited {
+        color: var(--color-text-link);
+    }
+}
+
+.spartrak-auth__join-icon {
+    .spartrak-icon('b2b-briefcase-20.svg'; 20px; var(--color-text-link));
+}

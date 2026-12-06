@@ -65,14 +65,17 @@ Two product attributes, beside Magento's own two:
 
 | | attribute | who it is for |
 |---|---|---|
-| list price | `price` | everybody — it is what gets struck through |
+| list price | `price` | everybody; what a retail shopper sees struck through |
 | retail offer | `special_price` + `special_from_date` / `special_to_date` | retail shoppers |
 | company price | `b2b_company_price` | approved companies |
 | distributor price | `b2b_distributor_price` | approved distributors |
 
 A business price is a **negotiated net figure, not a scheduled campaign**, so
-it carries no window of its own. It behaves as that audience's special: the
-one list price is crossed out, their own price sits beside it.
+it carries no window of its own. For that audience it **is** the product's
+price (Phase 3, Figma B2B Prices): an untiered company sees its business
+price alone, with no struck list price and no badge; a company in a tier
+sees its business price struck and the tier price beside it, and the badge
+reads the tier percentage.
 
 The first design gave each audience an original, a special and a from/to
 window — eight attributes, six prices. The client does not run time-limited
@@ -100,6 +103,9 @@ special   = this audience's own price when it has one,
             otherwise the retail special while its window is open
 effective = special when it is actually lower, otherwise original
 final     = effective − tier %
+reference = this audience's own price when it is below the list price,
+            otherwise the list price — what is shown struck, and the
+            index's original-price column
 ```
 
 The tier percentage is **last**, so it compounds rather than competing:
@@ -132,19 +138,51 @@ products and groups is the only thing standing between us and silent drift.
 
 ### How the storefront gets them
 
-One frontend-only observer projects the resolved figures onto the product
-(`price` ← original, `special_price` ← final). Everything downstream is then
-unmodified Magento: `RegularPrice` reads `$product->getPrice()`,
-`SpecialPrice` reads `$product->getSpecialPrice()`, and the final price, the
-quote item, the totals and the minicart all follow. No plugin on the pricing
-pool, nothing to re-check on upgrade.
+`Model\Price\Projector` writes the resolved figures onto the product
+(`price` ← reference, `special_price` ← final when it is lower). Everything
+downstream is then unmodified Magento: `RegularPrice` reads
+`$product->getPrice()`, `SpecialPrice` reads `$product->getSpecialPrice()`,
+the quote item's original price is `$product->getPrice()`, and the final
+price, the totals and the minicart follow. No plugin on the pricing pool.
 
-Putting the discounted figure in `special_price` rather than `price` is what
-gives the strike-through for free — the audience's own price crossed out,
-the discounted one beside it.
+Two callers. Storefront product and collection loads project under the
+session's group (`Observer\ProjectB2bPrices`, frontend only, so a projected
+product can never be saved back into the catalogue). Quote items project
+under the **quote's** group at `sales_quote_item_set_product`, in every area
+(`Observer\ProjectQuoteItemPrice`): the cart is re-totalled through REST,
+where the frontend observer does not run, and before this a business cart
+re-totalled by the shipping estimator fell back to retail prices.
 
-For a retail shopper the observer is one array lookup against a cached map,
-then a return. No query, no calculation.
+The projector keeps the catalogue values on the product and always starts
+from them, so projecting the same object twice never discounts twice, and a
+retail quote gets the catalogue values back.
+
+For a retail shopper it is one cached array lookup and a `hasData()` per
+product. No query, no calculation.
+
+### What the storefront draws (Phase 3)
+
+| | retail / pending | company, no tier | company in a tier |
+|---|---|---|---|
+| product page, cards | list struck, special | business price alone, no badge | business struck, tier price, badge = tier % |
+| cart line | as today | business price alone | business struck, tier price |
+| cart / checkout summary | as today | as today | subtotal at business prices, **وفرت** row, total |
+| product page quantity | the "1" dropdown | +/− stepper from 25 | +/− stepper from 25 |
+
+* **وفرت** is `Model\Quote\Total\Savings` (`spartrak_b2b_savings`, after the
+  subtotal): Σ (line original price − paid) × qty, business shoppers only.
+  **Display only**: it never touches the grand total and is not copied to
+  the order. Spartrak_Checkout's subtotal row adds back every `*_savings`
+  segment for display, so the summary reads subtotal − savings = total, as
+  Figma writes it. Lines with a custom price (a quotation) are not counted.
+  The row itself is Spartrak_Checkout's generic
+  `Spartrak_Checkout/js/view/summary/savings` component (config
+  `segment: spartrak_b2b_savings`), shared with Spartrak_Rfq's «خصم عرض
+  السعر» row; this module only places it in the cart and checkout layouts.
+* The starting quantity is **Stores › Configuration › Customers › B2B
+  Accounts › Business Prices on the Storefront** (default 25, website
+  scope). A starting value, not a minimum; an enforced minimum is Magento's
+  per-group *Minimum Qty Allowed in Shopping Cart*.
 
 ### Known interactions
 

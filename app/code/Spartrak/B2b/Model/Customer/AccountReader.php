@@ -43,6 +43,28 @@ class AccountReader
         return $this->accountType($customer) !== null;
     }
 
+    /**
+     * Has the application been SUBMITTED, i.e. is there something to decide?
+     *
+     * A draft carries an account type, so isApplicant() is true for it, but
+     * its details and documents may still be missing. Every review path —
+     * the Approve/Reject buttons, Reviewer, mass approve — asks this instead.
+     */
+    public function isSubmitted(CustomerInterface $customer): bool
+    {
+        return $this->isApplicant($customer)
+            && in_array($this->status($customer), ApplicationStatus::submitted(), true);
+    }
+
+    /**
+     * Started in the storefront wizard and not yet submitted.
+     */
+    public function isDraft(CustomerInterface $customer): bool
+    {
+        return $this->isApplicant($customer)
+            && $this->status($customer) === ApplicationStatus::DRAFT;
+    }
+
     public function value(CustomerInterface $customer, string $code): ?string
     {
         $attribute = $customer->getCustomAttribute($code);

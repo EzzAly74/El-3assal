@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+  «عروض الأسعار» in the account rail (Figma 1680:86659), after «حساب الأعمال»
+  (200) and before «تسجيل الخروج» — the rail sorts descending. Drawn only for
+  an approved business account (Block\Account\QuotesLink). The icon is the
+  `quotes` modifier's mask in the theme's _account.less.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceBlock name="customer_account_navigation">
+            <block class="Spartrak\Rfq\Block\Account\QuotesLink"
+                   name="spartrak-rfq-account-navigation-quotes-link"
+                   template="Magento_Customer::account/link.phtml">
+                <arguments>
+                    <argument name="label" xsi:type="string" translate="true">Quotations</argument>
+                    <argument name="path" xsi:type="string">rfq/quote</argument>
+                    <argument name="sortOrder" xsi:type="number">190</argument>
+                    <argument name="modifier" xsi:type="string">quotes</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
+    </body>
+</page>

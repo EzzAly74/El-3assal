@@ -388,12 +388,15 @@ return [
         'Smartwave_Megamenu' => 1,
         'Smartwave_Porto' => 1,
         'Smartwave_Socialfeeds' => 1,
+        'Spartrak_CustomerAuth' => 1,
+        'Spartrak_CustomerAddress' => 1,
+        'Spartrak_Contact' => 1,
         'Spartrak_Locale' => 1,
         'Spartrak_PickupLocation' => 1,
-        'Spartrak_CustomerAuth' => 1,
-        'Spartrak_Contact' => 1,
-        'Spartrak_CustomerAddress' => 1,
+        'Spartrak_B2b' => 1,
+        'Spartrak_B2bStorefront' => 1,
         'Spartrak_Checkout' => 1,
+        'Spartrak_B2bPricing' => 1,
         'Spartrak_Payment' => 1,
         'Spartrak_DataTransfer' => 1,
         'Spartrak_Catalog' => 1,
@@ -404,11 +407,10 @@ return [
         'Spartrak_Shipping' => 1,
         'Spartrak_Brand' => 1,
         'Spartrak_Review' => 1,
+        'Spartrak_Rfq' => 1,
         'Spartrak_Search' => 1,
         'Spartrak_CustomerAccount' => 1,
         'Spartrak_SocialLogin' => 1,
-        'Spartrak_Wishlist' => 1,
-        'Spartrak_B2b' => 1,
-        'Spartrak_B2bPricing' => 1
+        'Spartrak_Wishlist' => 1
     ]
 ];

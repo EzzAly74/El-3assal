@@ -1,0 +1,61 @@
+<?php
+/**
+ * The quotation pages' pagination (Figma B1 1669:115860, B3): 36px squares,
+ * previous/next chevrons, the caption under or beside them. Plain links, no
+ * script. Set by the parent template before rendering:
+ *
+ *   state    Model\Storefront\Pager::state()
+ *   numbers  Model\Storefront\Pager::numbers() (0 = a gap)
+ *   urls     page number => URL
+ *   caption  the translated caption
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/** @var array{page: int, pages: int, from: int, to: int, total: int} $state */
+$state = $block->getData('state');
+/** @var int[] $numbers */
+$numbers = (array) $block->getData('numbers');
+/** @var array<int, string> $urls */
+$urls = (array) $block->getData('urls');
+$caption = (string) $block->getData('caption');
+if (!is_array($state) || $state['total'] === 0) {
+    return;
+}
+$page = $state['page'];
+?>
+<nav class="spartrak-rfq-pager" aria-label="<?= $escaper->escapeHtmlAttr(__('Pages')) ?>">
+    <?php if ($state['pages'] > 1): ?>
+        <ul class="spartrak-rfq-pager__list">
+            <li>
+                <?php if ($page > 1): ?>
+                    <a class="spartrak-rfq-pager__item spartrak-rfq-pager__prev" href="<?= $escaper->escapeUrl($urls[$page - 1] ?? '') ?>"
+                       aria-label="<?= $escaper->escapeHtmlAttr(__('Previous page')) ?>"></a>
+                <?php else: ?>
+                    <span class="spartrak-rfq-pager__item spartrak-rfq-pager__prev" aria-disabled="true"></span>
+                <?php endif; ?>
+            </li>
+            <?php foreach ($numbers as $number): ?>
+                <li>
+                    <?php if ($number === 0): ?>
+                        <span class="spartrak-rfq-pager__gap" aria-hidden="true">…</span>
+                    <?php elseif ($number === $page): ?>
+                        <span class="spartrak-rfq-pager__item" aria-current="page"><?= (int) $number ?></span>
+                    <?php else: ?>
+                        <a class="spartrak-rfq-pager__item" href="<?= $escaper->escapeUrl($urls[$number] ?? '') ?>"><?= (int) $number ?></a>
+                    <?php endif; ?>
+                </li>
+            <?php endforeach; ?>
+            <li>
+                <?php if ($page < $state['pages']): ?>
+                    <a class="spartrak-rfq-pager__item spartrak-rfq-pager__next" href="<?= $escaper->escapeUrl($urls[$page + 1] ?? '') ?>"
+                       aria-label="<?= $escaper->escapeHtmlAttr(__('Next page')) ?>"></a>
+                <?php else: ?>
+                    <span class="spartrak-rfq-pager__item spartrak-rfq-pager__next" aria-disabled="true"></span>
+                <?php endif; ?>
+            </li>
+        </ul>
+    <?php endif; ?>
+    <p class="spartrak-rfq-pager__caption"><?= $escaper->escapeHtml($caption) ?></p>
+</nav>

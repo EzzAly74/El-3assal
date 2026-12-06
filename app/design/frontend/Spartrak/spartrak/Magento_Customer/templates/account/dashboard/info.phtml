@@ -139,4 +139,8 @@ $email = $profile?->getEmail();
         <?= $block->getChildHtml('customer.account.dashboard.info.extra') ?>
         <?= $block->getChildHtml('additional_blocks') ?>
     </div>
+
+    <?php /* The business upgrade card (Spartrak_B2bStorefront, Figma 1597:79484):
+             after the body, 24px below it, as Figma lays the card out. */ ?>
+    <?= $block->getChildHtml('spartrak_b2b_upgrade') ?>
 </div>

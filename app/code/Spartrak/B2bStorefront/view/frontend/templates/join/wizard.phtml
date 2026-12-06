@@ -1,0 +1,516 @@
+<?php
+/**
+ * The B2B join wizard — Figma "B2B/Wizard F" (desktop 1618:51416, mobile
+ * 1650:62403). Inventory: .claude/b2b-figma/01-join-wizard.md.
+ *
+ * Steps (guest): نوع الحساب → بيانات الدخول → بيانات النشاط → المستندات.
+ * Signed in: the login step is left out (Figma 1651:64968).
+ *
+ * Every step is rendered here, for BOTH account types (see the Wizard view
+ * model's docblock); js/wizard.js shows one step and one type's fields at a
+ * time. Nothing in this file decides anything: requirements, labels, terms
+ * and stored values all come from the view model.
+ *
+ * DELIBERATE DEPARTURES FROM FIGMA, each set by the client (2026-12-02):
+ *  - Step 2 adds first and last name: Step 2 creates the account and a
+ *    Magento account needs a name. They are the business contact.
+ *  - Step 3 has no "اسم المسؤول": the account's own name is the contact.
+ *  - The registration numbers, the documents and the terms come from the
+ *    admin, per account type. An optional one says "(اختياري)".
+ *  - Digits are English everywhere ("2 لـ 4", "+20", "5 ميجا").
+ *  - The phone flag is the login popup's (images/icons/phone-country-flag.svg),
+ *    not Figma's Indonesia flag in this frame.
+ *
+ * No form key is printed: the script reads the form_key cookie, exactly as
+ * the login popup does (spartrak-auth.js), and adopts the fresh key that
+ * account creation returns.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/** @var \Spartrak\B2bStorefront\ViewModel\Wizard $wizard */
+$wizard = $block->getData('wizard');
+/** @var \Spartrak\CustomerAuth\ViewModel\AuthConfig $authConfig */
+$authConfig = $block->getData('auth_config');
+/** @var \Spartrak\Contact\ViewModel\ContactDetails $contact */
+$contact = $block->getData('contact_details');
+
+$steps = $wizard->getSteps();
+$types = $wizard->getAccountTypes();
+$selectedType = $wizard->getSelectedType();
+$initialStep = $wizard->getInitialStep();
+$codeLength = $authConfig->getCodeLength();
+$maxMb = $wizard->getMaxFileSizeMb();
+
+$scriptConfig = ['spartrakB2bWizard' => $wizard->getScriptConfig() + [
+    'codeLength' => $codeLength,
+    'resendSeconds' => $authConfig->getResendCooldownSeconds(),
+    'signupPurpose' => $authConfig->getSignupPurpose(),
+]];
+
+/**
+ * A step's heading block: Heading/H2 title + Body/Small lede, centred
+ * (Figma "Heading", 1618:51593).
+ */
+$head = static function (string $id, string $title, string $lede) use ($escaper): string {
+    return '<header class="spartrak-b2b__head">'
+        . '<h1 class="spartrak-b2b__title" id="' . $escaper->escapeHtmlAttr($id) . '" tabindex="-1">'
+        . $escaper->escapeHtml($title) . '</h1>'
+        . '<p class="spartrak-b2b__lede">' . $escaper->escapeHtml($lede) . '</p>'
+        . '</header>';
+};
+
+/**
+ * The per-field error slot (Figma "Error" input state: Warning 16 + Regular 14
+ * in feedback/danger). Filled by the script from the response's `errors`.
+ */
+$fieldError = static function (string $field) use ($escaper): string {
+    return '<p class="spartrak-b2b__error" data-b2b-error="' . $escaper->escapeHtmlAttr($field) . '" '
+        . 'id="spartrak-b2b-error-' . $escaper->escapeHtmlAttr($field) . '" role="alert" hidden></p>';
+};
+
+/**
+ * A labelled text input in Figma's Text Input component (734:23630).
+ * `$requiredMark` draws the red "*" Figma shows in Step 2.
+ */
+$textField = static function (
+    string $name,
+    string $label,
+    string $value = '',
+    array $attributes = [],
+    bool $requiredMark = false
+) use ($escaper, $fieldError): string {
+    $id = 'spartrak-b2b-' . $name;
+    $extra = '';
+
+    foreach ($attributes as $attribute => $attributeValue) {
+        $extra .= ' ' . $escaper->escapeHtmlAttr($attribute) . '="' . $escaper->escapeHtmlAttr($attributeValue) . '"';
+    }
+
+    return '<div class="spartrak-b2b__field" data-b2b-field="' . $escaper->escapeHtmlAttr($name) . '">'
+        . '<label class="spartrak-b2b__label" for="' . $escaper->escapeHtmlAttr($id) . '">'
+        . $escaper->escapeHtml($label)
+        . ($requiredMark ? ' <span class="spartrak-b2b__required" aria-hidden="true">*</span>' : '')
+        . '</label>'
+        . '<input class="spartrak-b2b__input" id="' . $escaper->escapeHtmlAttr($id) . '" '
+        . 'name="' . $escaper->escapeHtmlAttr($name) . '" value="' . $escaper->escapeHtmlAttr($value) . '" '
+        . 'aria-describedby="spartrak-b2b-error-' . $escaper->escapeHtmlAttr($name) . '"' . $extra . ' />'
+        . $fieldError($name)
+        . '</div>';
+};
+
+/**
+ * A password input with Figma's eye toggle (Eye 486:1611).
+ */
+$passwordField = static function (string $name, string $label, string $placeholder) use ($escaper, $fieldError): string {
+    $id = 'spartrak-b2b-' . $name;
+
+    return '<div class="spartrak-b2b__field" data-b2b-field="' . $escaper->escapeHtmlAttr($name) . '">'
+        . '<label class="spartrak-b2b__label" for="' . $escaper->escapeHtmlAttr($id) . '">'
+        . $escaper->escapeHtml($label) . ' <span class="spartrak-b2b__required" aria-hidden="true">*</span></label>'
+        . '<div class="spartrak-b2b__control spartrak-b2b__control--password">'
+        . '<input class="spartrak-b2b__input" type="password" id="' . $escaper->escapeHtmlAttr($id) . '" '
+        . 'name="' . $escaper->escapeHtmlAttr($name) . '" autocomplete="new-password" required minlength="8" '
+        . 'placeholder="' . $escaper->escapeHtmlAttr($placeholder) . '" '
+        . 'aria-describedby="spartrak-b2b-error-' . $escaper->escapeHtmlAttr($name) . '" />'
+        . '<button type="button" class="spartrak-b2b__reveal" data-b2b-reveal aria-pressed="false" '
+        . 'aria-controls="' . $escaper->escapeHtmlAttr($id) . '" '
+        . 'aria-label="' . $escaper->escapeHtmlAttr(__('Show password')) . '">'
+        . '<span class="spartrak-b2b__icon spartrak-b2b__icon--eye" aria-hidden="true"></span></button>'
+        . '</div>'
+        . $fieldError($name)
+        . '</div>';
+};
+
+/**
+ * The "التالي" / "السابق" pair (Figma "Actions"). Next is the primary and sits
+ * at the inline-end; Previous is the secondary.
+ */
+$actions = static function (string $nextLabel, bool $withPrevious, bool $arrow = true) use ($escaper): string {
+    $html = '<div class="spartrak-b2b__actions' . ($withPrevious ? '' : ' spartrak-b2b__actions--single') . '">';
+
+    if ($withPrevious) {
+        $html .= '<button type="button" class="spartrak-b2b__button spartrak-b2b__button--secondary" data-b2b-prev>'
+            . $escaper->escapeHtml(__('Previous')) . '</button>';
+    }
+
+    return $html . '<button type="submit" class="spartrak-b2b__button spartrak-b2b__button--primary">'
+        . '<span data-b2b-submit-label>' . $escaper->escapeHtml($nextLabel) . '</span>'
+        . ($arrow ? '<span class="spartrak-b2b__icon spartrak-b2b__icon--next" aria-hidden="true"></span>' : '')
+        . '</button></div>';
+};
+
+/** Space-separated list of the account types for which a requirement is shown. */
+$shownFor = static function (array $requirements): string {
+    $types = [];
+
+    foreach ($requirements as $type => $requirement) {
+        if ($requirement !== 'hidden') {
+            $types[] = $type;
+        }
+    }
+
+    return implode(' ', $types);
+};
+
+$flagUrl = $block->getViewFileUrl('images/icons/phone-country-flag.svg');
+$whatsAppHref = $contact->getWhatsAppHref();
+$hotline = $contact->getHotline();
+?>
+<div class="spartrak-b2b"
+     data-mage-init='<?= $escaper->escapeHtmlAttr(json_encode($scriptConfig)) ?>'
+     data-b2b-step="<?= $escaper->escapeHtmlAttr($initialStep) ?>"
+     data-b2b-type="<?= $escaper->escapeHtmlAttr($selectedType) ?>">
+
+    <!-- ===================== Stepper (Figma "Progress bar") ===================== -->
+    <nav class="spartrak-b2b__stepper" aria-label="<?= $escaper->escapeHtmlAttr(__('Application steps')) ?>">
+        <?php /* Circle before label: in RTL the circle sits at the start (Figma 1618:51579). */ ?>
+        <button type="button" class="spartrak-b2b__back" data-b2b-back>
+            <span class="spartrak-b2b__back-circle" aria-hidden="true">
+                <span class="spartrak-b2b__icon spartrak-b2b__icon--back"></span>
+            </span>
+            <span class="spartrak-b2b__back-label"><?= $escaper->escapeHtml(__('Back')) ?></span>
+        </button>
+        <?php /* Each step's connector runs from its tile towards the NEXT step, so the
+                 last step has none (Figma 1618:51549, the 62-wide step). */ ?>
+        <ol class="spartrak-b2b__steps">
+            <?php $lastIndex = count($steps) - 1; ?>
+            <?php foreach ($steps as $index => $step): ?>
+                <li class="spartrak-b2b__step<?= $index === $lastIndex ? ' spartrak-b2b__step--last' : '' ?>"
+                    data-b2b-marker="<?= $escaper->escapeHtmlAttr($step['code']) ?>">
+                    <span class="spartrak-b2b__step-track" aria-hidden="true">
+                        <span class="spartrak-b2b__step-tile">
+                            <span class="spartrak-b2b__icon spartrak-b2b__icon--<?= $escaper->escapeHtmlAttr($step['icon']) ?>"></span>
+                            <span class="spartrak-b2b__icon spartrak-b2b__icon--done"></span>
+                        </span>
+                        <span class="spartrak-b2b__step-line"></span>
+                    </span>
+                    <span class="spartrak-b2b__step-label"><?= $escaper->escapeHtml($step['label']) ?></span>
+                </li>
+            <?php endforeach; ?>
+        </ol>
+    </nav>
+
+    <div class="spartrak-b2b__main">
+
+        <!-- ===================== Step 1 — نوع الحساب ===================== -->
+        <form class="spartrak-b2b__section" data-b2b-panel="type" novalidate
+              aria-labelledby="spartrak-b2b-title-type" hidden>
+            <?= /* @noEscape */ $head(
+                'spartrak-b2b-title-type',
+                __('Business account type'),
+                __('Choose your type of business so we can show you the right prices.')
+            ) ?>
+
+            <div class="spartrak-b2b__body">
+                <div class="spartrak-b2b__cards" role="radiogroup"
+                     aria-labelledby="spartrak-b2b-title-type">
+                    <?php foreach ($types as $type): ?>
+                        <label class="spartrak-b2b__card">
+                            <input class="spartrak-b2b__card-input" type="radio" name="account_type"
+                                   value="<?= $escaper->escapeHtmlAttr($type['code']) ?>"
+                                   data-b2b-type-input
+                                   <?= $type['code'] === $selectedType ? 'checked' : '' ?> />
+                            <span class="spartrak-b2b__card-top" aria-hidden="true">
+                                <span class="spartrak-b2b__card-tile">
+                                    <span class="spartrak-b2b__icon spartrak-b2b__icon--<?= $escaper->escapeHtmlAttr($type['icon']) ?>"></span>
+                                </span>
+                                <span class="spartrak-b2b__radio"></span>
+                            </span>
+                            <span class="spartrak-b2b__card-label"><?= $escaper->escapeHtml($type['label']) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+
+                <?php foreach ($types as $type): ?>
+                    <?php $termsHtml = $wizard->getTermsHtml($type['code']); ?>
+                    <?php if ($termsHtml !== ''): ?>
+                        <details class="spartrak-b2b__policy" data-b2b-for="<?= $escaper->escapeHtmlAttr($type['code']) ?>" open>
+                            <summary class="spartrak-b2b__policy-head">
+                                <span class="spartrak-b2b__policy-title"><?= $escaper->escapeHtml($wizard->getPolicyTitle($type['code'])) ?></span>
+                                <span class="spartrak-b2b__icon spartrak-b2b__icon--chevron" aria-hidden="true"></span>
+                            </summary>
+                            <div class="spartrak-b2b__rich"><?= /* @noEscape */ $termsHtml ?></div>
+                        </details>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </div>
+
+            <?= /* @noEscape */ $actions(__('Next'), false) ?>
+        </form>
+
+        <?php if (!$wizard->isSignedIn()): ?>
+        <!-- ===================== Step 2 — بيانات الدخول ===================== -->
+        <form class="spartrak-b2b__section" data-b2b-panel="login" novalidate
+              aria-labelledby="spartrak-b2b-title-login" hidden>
+            <div class="spartrak-b2b__note spartrak-b2b__note--success" data-b2b-created-note role="status" hidden>
+                <span class="spartrak-b2b__icon spartrak-b2b__icon--check-circle" aria-hidden="true"></span>
+                <span>
+                    <strong class="spartrak-b2b__note-title"><?= $escaper->escapeHtml(__('Your account has been created')) ?></strong>
+                    <span class="spartrak-b2b__note-body"><?= $escaper->escapeHtml(__('These details are saved and cannot be changed here. If you leave this page, you can finish your business account request from your account at any time.')) ?></span>
+                </span>
+            </div>
+
+            <?= /* @noEscape */ $head(
+                'spartrak-b2b-title-login',
+                __('Login details'),
+                __('Enter your mobile number and a password. You will use them to sign in and follow your request.')
+            ) ?>
+
+            <div class="spartrak-b2b__body">
+                <div class="spartrak-b2b__phone-row">
+                    <div class="spartrak-b2b__field" data-b2b-field="phone">
+                        <label class="spartrak-b2b__label" for="spartrak-b2b-phone">
+                            <?= $escaper->escapeHtml(__('Mobile number')) ?>
+                            <span class="spartrak-b2b__required" aria-hidden="true">*</span>
+                        </label>
+                        <div class="spartrak-b2b__control spartrak-b2b__control--phone">
+                            <input class="spartrak-b2b__input" type="tel" id="spartrak-b2b-phone" name="phone"
+                                   inputmode="tel" autocomplete="tel" required placeholder="01xxxxxxxxx"
+                                   aria-describedby="spartrak-b2b-error-phone" data-b2b-phone />
+                            <span class="spartrak-b2b__country" aria-hidden="true">
+                                <span class="spartrak-b2b__country-code">+<?= $escaper->escapeHtml($authConfig->getDefaultCountryCode()) ?></span>
+                                <img class="spartrak-b2b__flag" src="<?= $escaper->escapeUrl($flagUrl) ?>"
+                                     width="20" height="20" alt="" decoding="async" />
+                            </span>
+                        </div>
+                        <?= /* @noEscape */ $fieldError('phone') ?>
+                    </div>
+                    <button type="button" class="spartrak-b2b__button spartrak-b2b__button--secondary spartrak-b2b__send"
+                            data-b2b-send-code
+                            data-label-send="<?= $escaper->escapeHtmlAttr(__('Send code')) ?>"
+                            data-label-resend="<?= $escaper->escapeHtmlAttr(__('Send again')) ?>">
+                        <?= $escaper->escapeHtml(__('Send code')) ?>
+                    </button>
+                </div>
+
+                <div class="spartrak-b2b__info" data-b2b-existing hidden>
+                    <a class="spartrak-b2b__info-link"
+                       href="<?= $escaper->escapeUrl($block->getUrl('customer/account/login')) ?>"
+                       data-auth-open data-auth-step="login" data-auth-next="business">
+                        <?= $escaper->escapeHtml(__('Sign in and apply for a business account from your account page')) ?>
+                    </a>
+                </div>
+
+                <div class="spartrak-b2b__field" data-b2b-field="code" data-b2b-otp hidden>
+                    <label class="spartrak-b2b__label" for="spartrak-b2b-code">
+                        <?= $escaper->escapeHtml(__('Verification code')) ?>
+                        <span class="spartrak-b2b__required" aria-hidden="true">*</span>
+                    </label>
+                    <input class="spartrak-b2b__input" type="text" id="spartrak-b2b-code" name="code"
+                           inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*"
+                           maxlength="<?= (int) $codeLength ?>"
+                           placeholder="<?= $escaper->escapeHtmlAttr(__('Enter the %1-digit code', $codeLength)) ?>"
+                           aria-describedby="spartrak-b2b-otp-hint spartrak-b2b-error-code" />
+                    <p class="spartrak-b2b__hint" id="spartrak-b2b-otp-hint" aria-live="polite">
+                        <span class="spartrak-b2b__icon spartrak-b2b__icon--info" aria-hidden="true"></span>
+                        <span data-b2b-otp-hint
+                              data-text-wait="<?= $escaper->escapeHtmlAttr(__('We sent a code to %1 · You can send it again in %2', '{phone}', '{time}')) ?>"
+                              data-text-ready="<?= $escaper->escapeHtmlAttr(__('We sent a code to %1', '{phone}')) ?>"></span>
+                    </p>
+                    <?= /* @noEscape */ $fieldError('code') ?>
+                </div>
+
+                <p class="spartrak-b2b__verified" data-b2b-verified hidden>
+                    <span class="spartrak-b2b__icon spartrak-b2b__icon--check-circle" aria-hidden="true"></span>
+                    <?= $escaper->escapeHtml(__('Number verified')) ?>
+                </p>
+
+                <div class="spartrak-b2b__row">
+                    <?= /* @noEscape */ $textField(
+                        'firstname',
+                        __('First name'),
+                        '',
+                        ['autocomplete' => 'given-name', 'required' => 'required', 'maxlength' => '64',
+                            'placeholder' => __('Please enter your first name')],
+                        true
+                    ) ?>
+                    <?= /* @noEscape */ $textField(
+                        'lastname',
+                        __('Last name'),
+                        '',
+                        ['autocomplete' => 'family-name', 'required' => 'required', 'maxlength' => '64',
+                            'placeholder' => __('Please enter your last name')],
+                        true
+                    ) ?>
+                </div>
+
+                <?= /* @noEscape */ $passwordField('password', __('Password'), __('At least 8 letters or numbers')) ?>
+                <?= /* @noEscape */ $passwordField('password_confirmation', __('Confirm password'), __('Type the password again')) ?>
+            </div>
+
+            <?= /* @noEscape */ $actions(__('Next'), true) ?>
+        </form>
+        <?php endif; ?>
+
+        <!-- ===================== Step 3 — بيانات النشاط ===================== -->
+        <form class="spartrak-b2b__section" data-b2b-panel="details" novalidate
+              aria-labelledby="spartrak-b2b-title-details" hidden>
+            <?= /* @noEscape */ $head(
+                'spartrak-b2b-title-details',
+                __('Business details'),
+                __('These details will appear on your account and on your invoices.')
+            ) ?>
+
+            <div class="spartrak-b2b__body spartrak-b2b__grid">
+                <div class="spartrak-b2b__grid-full">
+                    <?= /* @noEscape */ $textField(
+                        'company_name',
+                        __('Company / business name'),
+                        $wizard->getDetail('company_name'),
+                        ['autocomplete' => 'organization', 'maxlength' => '128',
+                            'placeholder' => __('Enter the company or business name')],
+                        true
+                    ) ?>
+                </div>
+
+                <?php foreach ($wizard->getRegistrationFields() as $field): ?>
+                    <div class="spartrak-b2b__dynamic"
+                         data-b2b-for="<?= $escaper->escapeHtmlAttr($shownFor($field['requirements'])) ?>"
+                         <?php foreach ($field['requirements'] as $type => $requirement): ?>
+                             data-b2b-req-<?= $escaper->escapeHtmlAttr($type) ?>="<?= $escaper->escapeHtmlAttr($requirement) ?>"
+                         <?php endforeach; ?>>
+                        <div class="spartrak-b2b__field" data-b2b-field="<?= $escaper->escapeHtmlAttr($field['name']) ?>">
+                            <label class="spartrak-b2b__label" for="spartrak-b2b-<?= $escaper->escapeHtmlAttr($field['name']) ?>">
+                                <?php /* The admin names the field per account type; the
+                                         root's data-b2b-type shows the right one. */ ?>
+                                <?php foreach ($field['labels'] as $type => $typeLabel): ?>
+                                    <span data-b2b-for="<?= $escaper->escapeHtmlAttr($type) ?>"><?= $escaper->escapeHtml($typeLabel) ?></span>
+                                <?php endforeach; ?>
+                                <span class="spartrak-b2b__required" aria-hidden="true">*</span>
+                                <span class="spartrak-b2b__optional"><?= $escaper->escapeHtml(__('(optional)')) ?></span>
+                            </label>
+                            <input class="spartrak-b2b__input" id="spartrak-b2b-<?= $escaper->escapeHtmlAttr($field['name']) ?>"
+                                   name="<?= $escaper->escapeHtmlAttr($field['name']) ?>"
+                                   value="<?= $escaper->escapeHtmlAttr($field['value']) ?>"
+                                   placeholder="<?= $escaper->escapeHtmlAttr($field['placeholders']['company'] ?? '') ?>"
+                                   <?php foreach ($field['placeholders'] as $type => $typePlaceholder): ?>
+                                       data-b2b-placeholder-<?= $escaper->escapeHtmlAttr($type) ?>="<?= $escaper->escapeHtmlAttr($typePlaceholder) ?>"
+                                   <?php endforeach; ?>
+                                   maxlength="64" autocomplete="off"
+                                   <?= $field['numeric'] ? 'inputmode="numeric" dir="ltr"' : '' ?>
+                                   aria-describedby="spartrak-b2b-error-<?= $escaper->escapeHtmlAttr($field['name']) ?>" />
+                            <?= /* @noEscape */ $fieldError($field['name']) ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+
+                <div class="spartrak-b2b__field" data-b2b-field="governorate">
+                    <label class="spartrak-b2b__label" for="spartrak-b2b-governorate"><?= $escaper->escapeHtml(__('Governorate')) ?> <span class="spartrak-b2b__required" aria-hidden="true">*</span></label>
+                    <select class="spartrak-b2b__input spartrak-b2b__select" id="spartrak-b2b-governorate" name="governorate"
+                            aria-describedby="spartrak-b2b-error-governorate">
+                        <option value=""><?= $escaper->escapeHtml(__('Choose the governorate')) ?></option>
+                        <?php foreach ($wizard->getGovernorates() as $option): ?>
+                            <option value="<?= $escaper->escapeHtmlAttr($option['value']) ?>"
+                                <?= $option['value'] === $wizard->getDetail('governorate') ? 'selected' : '' ?>>
+                                <?= $escaper->escapeHtml($option['label']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <?= /* @noEscape */ $fieldError('governorate') ?>
+                </div>
+
+                <?= /* @noEscape */ $textField(
+                    'address',
+                    __('Address'),
+                    $wizard->getDetail('address'),
+                    ['autocomplete' => 'street-address', 'maxlength' => '255',
+                        'placeholder' => __('Street, building number and area')],
+                    true
+                ) ?>
+
+                <div class="spartrak-b2b__grid-full">
+                    <?= /* @noEscape */ $textField(
+                        'business_email',
+                        __('Business email'),
+                        $wizard->getDetail('business_email'),
+                        ['type' => 'email', 'autocomplete' => 'email', 'maxlength' => '255', 'dir' => 'ltr',
+                            'placeholder' => 'name@company.com'],
+                        true
+                    ) ?>
+                </div>
+            </div>
+
+            <?= /* @noEscape */ $actions(__('Next'), true) ?>
+        </form>
+
+        <!-- ===================== Step 4 — المستندات ===================== -->
+        <form class="spartrak-b2b__section" data-b2b-panel="documents" novalidate
+              aria-labelledby="spartrak-b2b-title-documents" hidden>
+            <?= /* @noEscape */ $head(
+                'spartrak-b2b-title-documents',
+                __('Documents'),
+                __('Upload clear copies. We review them within 2 to 4 working days.')
+            ) ?>
+
+            <div class="spartrak-b2b__body">
+                <?php
+                $slotBlock = $block->getChildBlock('document_slot');
+                $slotBlock->setData('accept', $wizard->getAcceptAttribute());
+                $slotBlock->setData('max_mb', $maxMb);
+                ?>
+                <?php foreach ($wizard->getDocumentSlots() as $slot): ?>
+                    <?= /* @noEscape */ $slotBlock->setData('slot', $slot)->toHtml() ?>
+                <?php endforeach; ?>
+
+                <div class="spartrak-b2b__terms" data-b2b-field="terms">
+                    <label class="spartrak-b2b__check">
+                        <input type="checkbox" name="terms_accepted" value="1" data-b2b-terms
+                               aria-describedby="spartrak-b2b-error-terms" />
+                        <span class="spartrak-b2b__check-box" aria-hidden="true"></span>
+                        <span><?= $escaper->escapeHtml(__('I agree to the')) ?></span>
+                    </label>
+                    <button type="button" class="spartrak-b2b__terms-link" data-b2b-terms-open>
+                        <?= $escaper->escapeHtml(__('business account terms and conditions')) ?>
+                    </button>
+                    <?= /* @noEscape */ $fieldError('terms') ?>
+                </div>
+            </div>
+
+            <?= /* @noEscape */ $actions(__('Submit request'), true, false) ?>
+        </form>
+
+        <!-- ===================== Help line (every step) ===================== -->
+        <?php if ($hotline !== '' || $whatsAppHref !== ''): ?>
+            <p class="spartrak-b2b__help">
+                <span class="spartrak-b2b__icon spartrak-b2b__icon--headphones" aria-hidden="true"></span>
+                <span>
+                    <?= $escaper->escapeHtml(__('Need help?')) ?>
+                    <?php if ($hotline !== ''): ?>
+                        <?= $escaper->escapeHtml(__('Call the hotline')) ?>
+                        <a href="<?= $escaper->escapeUrl($contact->getTelHref($hotline)) ?>" dir="ltr"><?= $escaper->escapeHtml($hotline) ?></a>
+                    <?php endif; ?>
+                    <?php if ($whatsAppHref !== ''): ?>
+                        <?= $escaper->escapeHtml($hotline !== '' ? __('or message us on') : __('Message us on')) ?>
+                        <a href="<?= $escaper->escapeUrl($whatsAppHref) ?>" target="_blank" rel="noopener"><?= $escaper->escapeHtml(__('WhatsApp')) ?></a>
+                    <?php endif; ?>
+                </span>
+            </p>
+        <?php endif; ?>
+    </div>
+
+    <!-- ===================== Terms popup (Figma 1669:117643) =====================
+         A native <dialog>: modal focus trap, Esc to close and an inert page
+         behind it for free, with no script library. -->
+    <dialog class="spartrak-b2b__dialog" data-b2b-terms-dialog aria-labelledby="spartrak-b2b-terms-title">
+        <div class="spartrak-b2b__dialog-head">
+            <h2 class="spartrak-b2b__dialog-title" id="spartrak-b2b-terms-title"><?= $escaper->escapeHtml(__('Business account terms and conditions')) ?></h2>
+            <p class="spartrak-b2b__dialog-lede"><?= $escaper->escapeHtml(__('Read these terms before you agree to them.')) ?></p>
+        </div>
+        <?php foreach ($types as $type): ?>
+            <div class="spartrak-b2b__dialog-scroll spartrak-b2b__rich" tabindex="0"
+                 data-b2b-for="<?= $escaper->escapeHtmlAttr($type['code']) ?>">
+                <?= /* @noEscape */ $wizard->getTermsHtml($type['code']) ?>
+            </div>
+        <?php endforeach; ?>
+        <div class="spartrak-b2b__dialog-actions">
+            <button type="button" class="spartrak-b2b__button spartrak-b2b__button--primary" data-b2b-terms-accept>
+                <?= $escaper->escapeHtml(__('Agree')) ?>
+            </button>
+            <button type="button" class="spartrak-b2b__button spartrak-b2b__button--secondary" data-b2b-terms-close>
+                <?= $escaper->escapeHtml(__('Close')) ?>
+            </button>
+        </div>
+    </dialog>
+</div>

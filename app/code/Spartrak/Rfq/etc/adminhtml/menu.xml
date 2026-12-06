@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- B2B › Quotations, under the parent Spartrak_B2b owns. -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="Spartrak_Rfq::requests"
+             title="Quotations"
+             translate="title"
+             module="Spartrak_Rfq"
+             sortOrder="15"
+             parent="Spartrak_B2b::b2b"
+             action="spartrak_rfq/request/index"
+             resource="Spartrak_Rfq::requests"/>
+    </menu>
+</config>

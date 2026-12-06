@@ -1,0 +1,183 @@
+<?xml version="1.0"?>
+<!--
+  ===========================================================================
+  SPARTRAK B2B — SCHEMA
+  ===========================================================================
+  The application itself is still customer attributes (README: "There is no
+  spartrak_b2b_application table"). Two tables exist because neither fits a
+  customer attribute:
+
+      spartrak_b2b_document_type   which documents an account type uploads
+      spartrak_b2b_terms           each account type's terms (= its policy)
+      spartrak_b2b_document        the files a customer uploaded
+
+  DOCUMENT TYPES ARE DATA, NOT CODE (client rule 2, 2026-12-02)
+  ===========================================================================
+  The admin decides which documents each account type must or may upload. A
+  row per document, one requirement column per account type, using the same
+  hidden / optional / required vocabulary as the registration-number config
+  (Model\Form\Requirement), so "hidden but required" cannot be stored.
+
+  label_en / label_ar are two columns, the project's convention for bilingual
+  admin content (Spartrak_B2bPricing's tier names, Spartrak_Homepage's
+  sections); Model\Document\TypeLabel picks one by locale.
+
+  WHY spartrak_b2b_document.type_code IS NOT A FOREIGN KEY
+  ===========================================================================
+  A document a customer submitted is evidence the admin reviewed. If the
+  admin later retires that document type, the file must not disappear with
+  it, so the row keeps the code as plain text. customer_id IS a foreign key
+  with CASCADE: a deleted customer takes the rows with them. The FILES are
+  removed by Observer\DeleteCustomerDocuments, because a database cascade
+  cannot delete files.
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+
+    <table name="spartrak_b2b_document_type" resource="default" engine="innodb" comment="Spartrak B2B Application Document Types">
+        <column xsi:type="int" name="type_id" unsigned="true" nullable="false" identity="true" comment="Document Type ID"/>
+        <column xsi:type="varchar" name="code" nullable="false" length="32"
+                comment="Stable identifier, stored on every uploaded document"/>
+        <column xsi:type="varchar" name="label_en" nullable="false" length="128" comment="Label (English store views)"/>
+        <column xsi:type="varchar" name="label_ar" nullable="false" length="128" comment="Label (Arabic store views)"/>
+        <column xsi:type="varchar" name="company_requirement" nullable="false" length="16" default="hidden"
+                comment="hidden | optional | required for company accounts"/>
+        <column xsi:type="varchar" name="distributor_requirement" nullable="false" length="16" default="hidden"
+                comment="hidden | optional | required for distributor accounts"/>
+        <column xsi:type="smallint" name="sort_order" unsigned="true" nullable="false" default="0" comment="Display order"/>
+        <column xsi:type="smallint" name="is_active" unsigned="true" nullable="false" default="1" comment="Enabled"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Created At"/>
+        <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="type_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="SPARTRAK_B2B_DOCUMENT_TYPE_CODE">
+            <column name="code"/>
+        </constraint>
+        <index referenceId="SPARTRAK_B2B_DOCUMENT_TYPE_IS_ACTIVE_SORT_ORDER" indexType="btree">
+            <column name="is_active"/>
+            <column name="sort_order"/>
+        </index>
+    </table>
+
+    <!--
+      APPLICATION FIELDS (client, 2026-12-03): the three registration numbers
+      of Step 3 — رقم السجل التجاري, رقم البطاقة الضريبية, رقم التفويض —
+      edited in B2B › Application Fields like the documents: labels and
+      placeholders in both languages, and per account type whether the field
+      is asked and required. One row per field; the code is fixed because each
+      maps to a customer attribute with its own format rule
+      (Model\Form\RegistrationField), so rows are seeded, never added.
+    -->
+    <table name="spartrak_b2b_application_field" resource="default" engine="innodb" comment="Spartrak B2B Application Fields">
+        <column xsi:type="varchar" name="code" nullable="false" length="32" comment="commercial_register | tax_card | authorization_number"/>
+        <column xsi:type="varchar" name="label_en" nullable="false" length="128" comment="Label (English store views)"/>
+        <column xsi:type="varchar" name="label_ar" nullable="false" length="128" comment="Label (Arabic store views)"/>
+        <column xsi:type="varchar" name="placeholder_en" nullable="true" length="128" comment="Placeholder (English store views)"/>
+        <column xsi:type="varchar" name="placeholder_ar" nullable="true" length="128" comment="Placeholder (Arabic store views)"/>
+        <column xsi:type="varchar" name="company_requirement" nullable="false" length="16" default="hidden"
+                comment="hidden | optional | required for company accounts"/>
+        <column xsi:type="varchar" name="distributor_requirement" nullable="false" length="16" default="hidden"
+                comment="hidden | optional | required for distributor accounts"/>
+        <column xsi:type="smallint" name="sort_order" unsigned="true" nullable="false" default="0" comment="Display order"/>
+        <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="code"/>
+        </constraint>
+    </table>
+
+    <!--
+      TERMS AND CONDITIONS (client rules 3 and 4, 2026-12-02): edited in
+      B2B › Terms and Conditions with a rich-text editor, never through CMS.
+      One row per account type; the same text is the type's policy in Step 1
+      and its terms popup in Step 4. updated_at is what an applicant accepted
+      against (b2b_terms_accepted_at is compared to it, never the reverse).
+    -->
+    <table name="spartrak_b2b_terms" resource="default" engine="innodb" comment="Spartrak B2B Terms and Conditions">
+        <column xsi:type="varchar" name="account_type" nullable="false" length="16" comment="company | distributor"/>
+        <column xsi:type="mediumtext" name="content_en" nullable="true" comment="Terms HTML (English store views)"/>
+        <column xsi:type="mediumtext" name="content_ar" nullable="true" comment="Terms HTML (Arabic store views)"/>
+        <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP" comment="Updated At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="account_type"/>
+        </constraint>
+    </table>
+
+    <table name="spartrak_b2b_document" resource="default" engine="innodb" comment="Spartrak B2B Application Documents">
+        <column xsi:type="int" name="document_id" unsigned="true" nullable="false" identity="true" comment="Document ID"/>
+        <column xsi:type="int" name="customer_id" unsigned="true" nullable="false" comment="Customer ID"/>
+        <column xsi:type="varchar" name="type_code" nullable="false" length="32" comment="Document type code at upload time"/>
+        <column xsi:type="varchar" name="original_name" nullable="false" length="255" comment="File name as uploaded (display only)"/>
+        <column xsi:type="varchar" name="file_path" nullable="false" length="255"
+                comment="Path relative to var/, never under pub/"/>
+        <column xsi:type="varchar" name="mime_type" nullable="false" length="64" comment="Content-sniffed MIME type"/>
+        <column xsi:type="int" name="file_size" unsigned="true" nullable="false" default="0" comment="Bytes"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Uploaded At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="document_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_B2B_DOCUMENT_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID"
+                    table="spartrak_b2b_document" column="customer_id"
+                    referenceTable="customer_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <!-- Every read is "this customer's documents", optionally of one type. -->
+        <index referenceId="SPARTRAK_B2B_DOCUMENT_CUSTOMER_ID_TYPE_CODE" indexType="btree">
+            <column name="customer_id"/>
+            <column name="type_code"/>
+        </index>
+    </table>
+
+    <!--
+      APPLICATION HISTORY (Phase 2, Figma 1604:87650 "سجل الطلب")
+      ===========================================================================
+      One row per thing that happened to the application: submitted, changes
+      requested, resubmitted, approved. The attributes on the customer hold the
+      CURRENT state; this holds how it got there, which is what the customer's
+      "pending again" page prints. Cancelling the business account deletes the
+      rows with everything else the application owned.
+    -->
+    <table name="spartrak_b2b_application_event" resource="default" engine="innodb" comment="Spartrak B2B Application History">
+        <column xsi:type="int" name="event_id" unsigned="true" nullable="false" identity="true" comment="Event ID"/>
+        <column xsi:type="int" name="customer_id" unsigned="true" nullable="false" comment="Customer ID"/>
+        <column xsi:type="varchar" name="event" nullable="false" length="32"
+                comment="submitted | changes_requested | resubmitted | approved"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="When"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="event_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_B2B_APPLICATION_EVENT_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID"
+                    table="spartrak_b2b_application_event" column="customer_id"
+                    referenceTable="customer_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <index referenceId="SPARTRAK_B2B_APPLICATION_EVENT_CUSTOMER_ID" indexType="btree">
+            <column name="customer_id"/>
+        </index>
+    </table>
+
+    <!--
+      REVIEW FLAGS (Phase 2, Figma 1598:81094 — the rejected edit form)
+      ===========================================================================
+      What the admin asked the applicant to fix, attached to the exact field or
+      document: "الرقم مش مطابق…" under the register number, "الصورة مقصوصة…"
+      on the tax card chip. target = field | document, code = the field name or
+      the document type code. One row per target; a new rejection replaces the
+      set. A document flag stops applying once the slot holds a file uploaded
+      after it (compared on created_at), so it is never cleared by hand.
+    -->
+    <table name="spartrak_b2b_review_flag" resource="default" engine="innodb" comment="Spartrak B2B Review Flags">
+        <column xsi:type="int" name="flag_id" unsigned="true" nullable="false" identity="true" comment="Flag ID"/>
+        <column xsi:type="int" name="customer_id" unsigned="true" nullable="false" comment="Customer ID"/>
+        <column xsi:type="varchar" name="target" nullable="false" length="16" comment="field | document"/>
+        <column xsi:type="varchar" name="code" nullable="false" length="32" comment="Field name or document type code"/>
+        <column xsi:type="varchar" name="message" nullable="false" length="512" comment="Shown to the applicant"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP" comment="Flagged At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="flag_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_B2B_REVIEW_FLAG_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID"
+                    table="spartrak_b2b_review_flag" column="customer_id"
+                    referenceTable="customer_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="unique" referenceId="SPARTRAK_B2B_REVIEW_FLAG_CUSTOMER_ID_TARGET_CODE">
+            <column name="customer_id"/>
+            <column name="target"/>
+            <column name="code"/>
+        </constraint>
+    </table>
+</schema>

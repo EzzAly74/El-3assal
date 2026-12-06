@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!--
+  /rfq/quote/view/id/N — one quotation (Figma B2–B7, D1–D5). No rail: the
+  back bar, the 960 main column and the 360 side column. LCP is the band or
+  header text; images are CSS masks and the lazy 140px illustration (B2).
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      layout="1column"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <css src="css/spartrak-rfq.css"/>
+    </head>
+    <body>
+        <attribute name="class" value="spartrak-rfq-page"/>
+        <referenceBlock name="page.main.title" remove="true"/>
+        <referenceContainer name="content">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.rfq.quote.view"
+                   template="Spartrak_Rfq::quote/view.phtml"
+                   cacheable="false">
+                <arguments>
+                    <argument name="quote" xsi:type="object">Spartrak\Rfq\ViewModel\QuoteView</argument>
+                </arguments>
+                <block class="Magento\Framework\View\Element\Template" name="spartrak.rfq.quote.view.pager" as="pager"
+                       template="Spartrak_Rfq::pager.phtml"/>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

@@ -1,0 +1,24 @@
+<?php
+/**
+ * Figma A0 «طلب عرض سعر» quick-link card (1667:64251), on the approved
+ * «حساب الأعمال» page above «بيانات النشاط». The whole card is the link; the
+ * chevron points to the inline end (left in RTL).
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/** @var \Spartrak\Rfq\ViewModel\Entry $entry */
+$entry = $block->getData('entry');
+if (!$entry->isAllowed()) {
+    return;
+}
+?>
+<a class="spartrak-rfq-card" href="<?= $escaper->escapeUrl($entry->getCreateUrl()) ?>">
+    <span class="spartrak-rfq-card__tile" aria-hidden="true"><span class="spartrak-rfq-card__icon"></span></span>
+    <span class="spartrak-rfq-card__text">
+        <span class="spartrak-rfq-card__title"><?= $escaper->escapeHtml(__('Request a quotation')) ?></span>
+        <span class="spartrak-rfq-card__body"><?= $escaper->escapeHtml(__('Upload an Excel file with the parts you need and receive a quotation')) ?></span>
+    </span>
+    <span class="spartrak-rfq-card__chevron" aria-hidden="true"></span>
+</a>

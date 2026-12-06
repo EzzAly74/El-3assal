@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!--
+  Figma A0 (1667:64251): the «طلب عرض سعر» card on the approved «حساب الأعمال»
+  page, in the container Spartrak_B2bStorefront keeps for it. The page itself
+  only prints the container for an approved account; the card asks Access
+  again, so a disabled feature draws nothing. Its rules are in the theme's
+  spartrak-rfq.less; that bundle is small, and the alternative — adding them
+  to spartrak-b2b.css — would ship quotation rules to every join-wizard
+  visitor, who can never see the card.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <css src="css/spartrak-rfq.css"/>
+    </head>
+    <body>
+        <referenceContainer name="spartrak.b2b.account.tools">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.rfq.account.card"
+                   template="Spartrak_Rfq::account/card.phtml"
+                   cacheable="false">
+                <arguments>
+                    <argument name="entry" xsi:type="object">Spartrak\Rfq\ViewModel\Entry</argument>
+                </arguments>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

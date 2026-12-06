@@ -13,4 +13,17 @@
         <observer name="spartrak_b2bpricing_invalidate_on_tier_delete"
                   instance="Spartrak\B2bPricing\Observer\InvalidatePricing"/>
     </event>
+    <!--
+      Every area: the cart is re-totalled through REST, where the frontend
+      projection does not run. See Observer\ProjectQuoteItemPrice.
+    -->
+    <event name="sales_quote_item_set_product">
+        <observer name="spartrak_b2bpricing_project_quote_item_price"
+                  instance="Spartrak\B2bPricing\Observer\ProjectQuoteItemPrice"/>
+    </event>
+    <!-- Dispatched by Spartrak\B2b\Model\Application\Cancellation. -->
+    <event name="spartrak_b2b_account_cancelled">
+        <observer name="spartrak_b2bpricing_forget_cancelled_account_tier"
+                  instance="Spartrak\B2bPricing\Observer\ForgetCancelledAccountTier"/>
+    </event>
 </config>

@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!--
+  /business/join/received — "استلمنا طلبك" (Figma 1618:51998 / 1618:53173).
+  Per-customer, so not cacheable. LCP: the 80px success glyph and the title
+  beneath it; the glyph is an inline-size SVG mask with fixed dimensions.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      layout="1column"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <css src="css/spartrak-b2b.css"/>
+    </head>
+    <body>
+        <referenceBlock name="breadcrumbs" remove="true"/>
+        <referenceBlock name="page.main.title" remove="true"/>
+
+        <referenceContainer name="content">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.b2b.received"
+                   template="Spartrak_B2bStorefront::join/received.phtml"
+                   cacheable="false">
+                <arguments>
+                    <argument name="received" xsi:type="object">Spartrak\B2bStorefront\ViewModel\Received</argument>
+                    <argument name="wizard" xsi:type="object">Spartrak\B2bStorefront\ViewModel\Wizard</argument>
+                    <argument name="contact_details" xsi:type="object">Spartrak\Contact\ViewModel\ContactDetails</argument>
+                </arguments>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

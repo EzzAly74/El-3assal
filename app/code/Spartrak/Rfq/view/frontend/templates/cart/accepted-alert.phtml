@@ -1,0 +1,19 @@
+<?php
+/**
+ * Figma C1: «وافقت على عرض السعر Q-1045» above the cart lines, once, right
+ * after accepting. The close X only hides it (the flag is already consumed),
+ * through the shared Spartrak_Rfq/js/dismiss widget.
+ *
+ * @var \Spartrak\Rfq\Block\Cart\AcceptedAlert $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+?>
+<div class="spartrak-rfq-alert spartrak-rfq-alert--cart" role="status" data-mage-init='{"Spartrak_Rfq/js/dismiss": {}}'>
+    <span class="spartrak-rfq-alert__bubble" aria-hidden="true"><span class="spartrak-rfq-alert__icon"></span></span>
+    <div class="spartrak-rfq-alert__text">
+        <p class="spartrak-rfq-alert__title"><?= $escaper->escapeHtml(__('You accepted quotation %1', $block->getAcceptedNumber())) ?></p>
+        <p class="spartrak-rfq-alert__body"><?= $escaper->escapeHtml(__('The available parts were added to your cart at the quotation discount. You can remove any part or change the quantities before you pay.')) ?></p>
+    </div>
+    <button type="button" class="spartrak-rfq-alert__close" data-rfq-dismiss
+            aria-label="<?= $escaper->escapeHtmlAttr(__('Close')) ?>"><span class="spartrak-rfq-alert__x" aria-hidden="true"></span></button>
+</div>

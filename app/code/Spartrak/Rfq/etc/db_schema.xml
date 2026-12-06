@@ -1,0 +1,133 @@
+<?xml version="1.0"?>
+<!--
+  Spartrak_Rfq. Figma readings: .claude/b2b-figma/03-rfq-quotations.md §5.
+
+  Money is decimal(20,4) like Magento's own quote and order columns. Totals
+  are stored on the request when the sales team prices it, so the list page
+  (B1) reads one row per quote rather than summing lines.
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="spartrak_rfq_request" resource="default" engine="innodb" comment="Spartrak RFQ request">
+        <column xsi:type="int" name="entity_id" unsigned="true" nullable="false" identity="true"/>
+        <column xsi:type="varchar" name="increment_id" length="32" nullable="true" comment="Q-1048"/>
+        <column xsi:type="int" name="customer_id" unsigned="true" nullable="false"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" default="0"/>
+        <column xsi:type="varchar" name="status" length="32" nullable="false" default="in_review"/>
+        <column xsi:type="text" name="customer_note" nullable="true"/>
+        <column xsi:type="text" name="sales_note" nullable="true" comment="ملاحظة من فريق المبيعات"/>
+        <column xsi:type="text" name="decline_reason" nullable="true"/>
+        <column xsi:type="smallint" name="negotiation_used" unsigned="true" nullable="false" default="0" comment="One round only"/>
+        <column xsi:type="varchar" name="negotiation_outcome" length="16" nullable="true" comment="coupon | price_kept"/>
+        <column xsi:type="smallint" name="free_shipping" unsigned="true" nullable="false" default="0"/>
+        <column xsi:type="int" name="coupon_rule_id" unsigned="true" nullable="true"/>
+        <column xsi:type="varchar" name="coupon_code" length="64" nullable="true"/>
+        <column xsi:type="decimal" name="coupon_percent" scale="4" precision="12" unsigned="true" nullable="true"/>
+        <column xsi:type="date" name="coupon_expires_at" nullable="true"/>
+        <column xsi:type="smallint" name="coupon_applied" unsigned="true" nullable="false" default="0" comment="The customer's preview choice, carried to the cart on accept"/>
+        <column xsi:type="decimal" name="subtotal_original" scale="4" precision="20" unsigned="false" nullable="false" default="0"/>
+        <column xsi:type="decimal" name="discount_amount" scale="4" precision="20" unsigned="false" nullable="false" default="0"/>
+        <column xsi:type="decimal" name="grand_total" scale="4" precision="20" unsigned="false" nullable="false" default="0"/>
+        <column xsi:type="int" name="items_count" unsigned="true" nullable="false" default="0"/>
+        <column xsi:type="timestamp" name="submitted_at" on_update="false" nullable="true"/>
+        <column xsi:type="timestamp" name="priced_at" on_update="false" nullable="true"/>
+        <column xsi:type="timestamp" name="accepted_at" on_update="false" nullable="true"/>
+        <column xsi:type="timestamp" name="declined_at" on_update="false" nullable="true"/>
+        <column xsi:type="timestamp" name="negotiation_requested_at" on_update="false" nullable="true"/>
+        <column xsi:type="timestamp" name="negotiation_answered_at" on_update="false" nullable="true"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP"/>
+        <column xsi:type="timestamp" name="updated_at" on_update="true" nullable="false" default="CURRENT_TIMESTAMP"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="entity_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="SPARTRAK_RFQ_REQUEST_INCREMENT_ID">
+            <column name="increment_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_RFQ_REQUEST_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID"
+                    table="spartrak_rfq_request" column="customer_id"
+                    referenceTable="customer_entity" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <index referenceId="SPARTRAK_RFQ_REQUEST_CUSTOMER_ID_CREATED_AT" indexType="btree">
+            <column name="customer_id"/>
+            <column name="created_at"/>
+        </index>
+        <index referenceId="SPARTRAK_RFQ_REQUEST_STATUS" indexType="btree">
+            <column name="status"/>
+        </index>
+    </table>
+
+    <table name="spartrak_rfq_item" resource="default" engine="innodb" comment="Spartrak RFQ priced line">
+        <column xsi:type="int" name="item_id" unsigned="true" nullable="false" identity="true"/>
+        <column xsi:type="int" name="request_id" unsigned="true" nullable="false"/>
+        <column xsi:type="int" name="product_id" unsigned="true" nullable="true" comment="Set when sales matched a catalogue product"/>
+        <column xsi:type="varchar" name="part_number" length="64" nullable="true" comment="رقم القطعة"/>
+        <column xsi:type="varchar" name="sku" length="64" nullable="true"/>
+        <column xsi:type="varchar" name="name" length="255" nullable="false" comment="الوصف"/>
+        <column xsi:type="decimal" name="qty" scale="4" precision="12" unsigned="true" nullable="false" default="1"/>
+        <column xsi:type="decimal" name="original_price" scale="4" precision="20" unsigned="true" nullable="true"/>
+        <column xsi:type="decimal" name="discount_percent" scale="4" precision="12" unsigned="true" nullable="true"/>
+        <column xsi:type="decimal" name="unit_price" scale="4" precision="20" unsigned="true" nullable="true"/>
+        <column xsi:type="decimal" name="row_total" scale="4" precision="20" unsigned="true" nullable="true"/>
+        <column xsi:type="smallint" name="is_available" unsigned="true" nullable="false" default="1"/>
+        <column xsi:type="int" name="sort_order" unsigned="true" nullable="false" default="0"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="item_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_RFQ_ITEM_REQUEST_ID_SPARTRAK_RFQ_REQUEST_ENTITY_ID"
+                    table="spartrak_rfq_item" column="request_id"
+                    referenceTable="spartrak_rfq_request" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_RFQ_ITEM_PRODUCT_ID_CATALOG_PRODUCT_ENTITY_ENTITY_ID"
+                    table="spartrak_rfq_item" column="product_id"
+                    referenceTable="catalog_product_entity" referenceColumn="entity_id" onDelete="SET NULL"/>
+        <index referenceId="SPARTRAK_RFQ_ITEM_REQUEST_ID_SORT_ORDER" indexType="btree">
+            <column name="request_id"/>
+            <column name="sort_order"/>
+        </index>
+    </table>
+
+    <table name="spartrak_rfq_file" resource="default" engine="innodb" comment="Spartrak RFQ file (customer Excel, quotation PDF)">
+        <column xsi:type="int" name="file_id" unsigned="true" nullable="false" identity="true"/>
+        <column xsi:type="int" name="request_id" unsigned="true" nullable="false"/>
+        <column xsi:type="varchar" name="type" length="16" nullable="false" comment="request | quotation"/>
+        <column xsi:type="varchar" name="original_name" length="255" nullable="false"/>
+        <column xsi:type="varchar" name="file_path" length="255" nullable="false" comment="Relative to var/"/>
+        <column xsi:type="varchar" name="mime_type" length="128" nullable="false"/>
+        <column xsi:type="int" name="file_size" unsigned="true" nullable="false" default="0"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="file_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_RFQ_FILE_REQUEST_ID_SPARTRAK_RFQ_REQUEST_ENTITY_ID"
+                    table="spartrak_rfq_file" column="request_id"
+                    referenceTable="spartrak_rfq_request" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <index referenceId="SPARTRAK_RFQ_FILE_REQUEST_ID" indexType="btree">
+            <column name="request_id"/>
+        </index>
+    </table>
+
+    <table name="spartrak_rfq_message" resource="default" engine="innodb" comment="Spartrak RFQ timeline (الملاحظات)">
+        <column xsi:type="int" name="message_id" unsigned="true" nullable="false" identity="true"/>
+        <column xsi:type="int" name="request_id" unsigned="true" nullable="false"/>
+        <column xsi:type="varchar" name="author" length="16" nullable="false" comment="customer | sales"/>
+        <column xsi:type="varchar" name="kind" length="32" nullable="false" comment="note | negotiation | sales_note | coupon | price_kept"/>
+        <column xsi:type="text" name="body" nullable="false"/>
+        <column xsi:type="timestamp" name="created_at" on_update="false" nullable="false" default="CURRENT_TIMESTAMP"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="message_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="SPARTRAK_RFQ_MESSAGE_REQUEST_ID_SPARTRAK_RFQ_REQUEST_ENTITY_ID"
+                    table="spartrak_rfq_message" column="request_id"
+                    referenceTable="spartrak_rfq_request" referenceColumn="entity_id" onDelete="CASCADE"/>
+        <index referenceId="SPARTRAK_RFQ_MESSAGE_REQUEST_ID" indexType="btree">
+            <column name="request_id"/>
+        </index>
+    </table>
+
+    <!--
+      The cart link: which quotation line a cart line came from. Set on
+      accept, with the quoted net price as the line's custom price; removing
+      the line removes the link, and products the customer adds have none.
+    -->
+    <table name="quote_item">
+        <column xsi:type="int" name="spartrak_rfq_item_id" unsigned="true" nullable="true" comment="Spartrak RFQ line"/>
+        <column xsi:type="int" name="spartrak_rfq_request_id" unsigned="true" nullable="true" comment="Spartrak RFQ request"/>
+    </table>
+</schema>

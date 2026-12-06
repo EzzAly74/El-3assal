@@ -1,0 +1,121 @@
+<?php
+/**
+ * One document slot — Figma "Upload Field" (1580:35036 empty, 1580:35078
+ * uploaded, 1580:35100 error). Shared by the join wizard's Step 4 and the
+ * rejected business-account form (1598:81094), so both draw, and the script
+ * drives, the same component.
+ *
+ * Data (set by the parent template for each slot):
+ *   slot    array{code, label, requirements: array<type, requirement>,
+ *           document: ?array{id, name, size, view_url}, flag?: string}
+ *   accept  the file input's accept attribute
+ *   max_mb  the configured size limit, for the help line
+ *
+ * States, all classes on the root and all styled in spartrak-b2b.less:
+ *   (none)      the dashed drop zone
+ *   is-filled   the file chip
+ *   is-failed   a failed upload: red chip with "إعادة المحاولة"
+ *   is-flagged  the admin flagged this file: red chip with the admin's note
+ *               and "تغيير الملف", which opens the file picker. Replacing the
+ *               file clears it (the script drops the class on upload; the
+ *               server stops applying the flag to a newer file).
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$slot = (array) $block->getData('slot');
+$document = $slot['document'] ?? null;
+$flag = (string) ($slot['flag'] ?? '');
+$code = (string) $slot['code'];
+$shownFor = [];
+
+foreach ($slot['requirements'] as $type => $requirement) {
+    if ($requirement !== 'hidden') {
+        $shownFor[] = $type;
+    }
+}
+
+$state = '';
+if ($document !== null) {
+    $state = $flag !== '' ? ' is-filled is-flagged' : ' is-filled';
+}
+?>
+<div class="spartrak-b2b__upload<?= /* @noEscape */ $state ?>"
+     data-b2b-slot="<?= $escaper->escapeHtmlAttr($code) ?>"
+     data-b2b-for="<?= $escaper->escapeHtmlAttr(implode(' ', $shownFor)) ?>"
+     <?php foreach ($slot['requirements'] as $type => $requirement): ?>
+         data-b2b-req-<?= $escaper->escapeHtmlAttr($type) ?>="<?= $escaper->escapeHtmlAttr($requirement) ?>"
+     <?php endforeach; ?>>
+    <p class="spartrak-b2b__label" id="spartrak-b2b-doc-<?= $escaper->escapeHtmlAttr($code) ?>">
+        <?= $escaper->escapeHtml($slot['label']) ?>
+        <span class="spartrak-b2b__required" aria-hidden="true">*</span>
+        <span class="spartrak-b2b__optional"><?= $escaper->escapeHtml(__('(optional)')) ?></span>
+    </p>
+
+    <label class="spartrak-b2b__drop" data-b2b-drop>
+        <input class="spartrak-b2b__file" type="file" name="document"
+               accept="<?= $escaper->escapeHtmlAttr($block->getData('accept')) ?>"
+               aria-labelledby="spartrak-b2b-doc-<?= $escaper->escapeHtmlAttr($code) ?>"
+               aria-describedby="spartrak-b2b-error-document-<?= $escaper->escapeHtmlAttr($code) ?>"
+               data-b2b-file />
+        <span class="spartrak-b2b__drop-tile" aria-hidden="true">
+            <span class="spartrak-b2b__icon spartrak-b2b__icon--upload"></span>
+        </span>
+        <span class="spartrak-b2b__drop-text">
+            <span class="spartrak-b2b__drop-title">
+                <span class="spartrak-b2b__drop-title--desktop"><?= $escaper->escapeHtml(__('Drag the file here or choose it from your device')) ?></span>
+                <span class="spartrak-b2b__drop-title--mobile"><?= $escaper->escapeHtml(__('Tap to choose a file')) ?></span>
+            </span>
+            <span class="spartrak-b2b__drop-help"><?= $escaper->escapeHtml(__('PDF, JPG or PNG · up to %1 MB', (int) $block->getData('max_mb'))) ?></span>
+        </span>
+        <span class="spartrak-b2b__drop-button" aria-hidden="true">
+            <span class="spartrak-b2b__icon spartrak-b2b__icon--upload-small"></span>
+            <?= $escaper->escapeHtml(__('Choose file')) ?>
+        </span>
+    </label>
+    <?php /* Mobile only (Figma 1618:53106, "صوّر المستند"): opens the camera
+             directly. A second input, because `capture` cannot be optional on one. */ ?>
+    <label class="spartrak-b2b__camera">
+        <input class="spartrak-b2b__file" type="file" name="document_photo"
+               accept="image/*" capture="environment" data-b2b-file />
+        <span class="spartrak-b2b__icon spartrak-b2b__icon--camera" aria-hidden="true"></span>
+        <?= $escaper->escapeHtml(__('Photograph the document')) ?>
+    </label>
+
+    <div class="spartrak-b2b__chip" data-b2b-chip>
+        <span class="spartrak-b2b__chip-tile" aria-hidden="true">
+            <span class="spartrak-b2b__icon spartrak-b2b__icon--file"></span>
+            <span class="spartrak-b2b__icon spartrak-b2b__icon--file-warning"></span>
+        </span>
+        <span class="spartrak-b2b__chip-text">
+            <span class="spartrak-b2b__chip-name" data-b2b-chip-name><?= $document !== null ? $escaper->escapeHtml($document['name']) : '' ?></span>
+            <span class="spartrak-b2b__chip-meta">
+                <span data-b2b-chip-size><?= $document !== null ? $escaper->escapeHtml($document['size']) : '' ?></span>
+                <span aria-hidden="true">·</span>
+                <a class="spartrak-b2b__chip-view" data-b2b-chip-view target="_blank" rel="noopener"
+                   href="<?= $document !== null ? $escaper->escapeUrl($document['view_url']) : '#' ?>"><?= $escaper->escapeHtml(__('Preview')) ?></a>
+            </span>
+            <span class="spartrak-b2b__chip-failure" data-b2b-chip-failure><?= $escaper->escapeHtml($flag) ?></span>
+        </span>
+        <button type="button" class="spartrak-b2b__chip-remove" data-b2b-remove
+                data-document-id="<?= $document !== null ? (int) $document['id'] : '' ?>"
+                aria-label="<?= $escaper->escapeHtmlAttr(__('Remove file')) ?>">
+            <span class="spartrak-b2b__icon spartrak-b2b__icon--close" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="spartrak-b2b__chip-retry" data-b2b-retry>
+            <?= $escaper->escapeHtml(__('Try again')) ?>
+            <span class="spartrak-b2b__icon spartrak-b2b__icon--retry" aria-hidden="true"></span>
+        </button>
+        <?php /* Figma 1580:35103 "تغيير الملف": a label, so it opens the picker with no script. */ ?>
+        <label class="spartrak-b2b__chip-change">
+            <input class="spartrak-b2b__file" type="file" name="document_replace"
+                   accept="<?= $escaper->escapeHtmlAttr($block->getData('accept')) ?>"
+                   aria-labelledby="spartrak-b2b-doc-<?= $escaper->escapeHtmlAttr($code) ?>"
+                   data-b2b-file />
+            <?= $escaper->escapeHtml(__('Change file')) ?>
+            <span class="spartrak-b2b__icon spartrak-b2b__icon--retry" aria-hidden="true"></span>
+        </label>
+    </div>
+    <p class="spartrak-b2b__error" data-b2b-error="document-<?= $escaper->escapeHtmlAttr($code) ?>"
+       id="spartrak-b2b-error-document-<?= $escaper->escapeHtmlAttr($code) ?>" role="alert" hidden></p>
+</div>

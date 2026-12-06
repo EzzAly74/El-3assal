@@ -109,7 +109,14 @@ class CreatePost extends AbstractJsonAction implements HttpPostActionInterface
         // and throws InputException with the right message. A second check here
         // would be a second source of truth that silently disagrees with admin
         // configuration the day someone changes the minimum length.
-        $customer = $this->registrar->register($phone, $token, $firstName, $lastName, $password);
+        $customer = $this->registrar->register(
+            $phone,
+            $token,
+            $firstName,
+            $lastName,
+            $password,
+            $this->additionalCustomAttributes()
+        );
 
         // The shopper just proved the number and chose the password; making them
         // sign in again would be pure friction.
@@ -121,5 +128,22 @@ class CreatePost extends AbstractJsonAction implements HttpPostActionInterface
             'form_key' => $this->formKey->getFormKey(),
             'message' => (string) __('Your account is ready.'),
         ];
+    }
+
+    /**
+     * Extra, already-validated custom attributes for the new account, written
+     * in the same save (Registrar::register()).
+     *
+     * None for a shopper signing up. The B2B join wizard's endpoint
+     * (Spartrak_B2bStorefront Controller\Account\CreatePost) overrides this to
+     * open a business-account draft. That keeps every rule above — names,
+     * password confirmation, token redemption, session start — in ONE place
+     * for both signups, while this class stays free of any B2B branching.
+     *
+     * @return array<string, string>
+     */
+    protected function additionalCustomAttributes(): array
+    {
+        return [];
     }
 }

@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!--
+  حسابي: the business upgrade card under the profile (Figma 1597:79450 retail,
+  1651:66764 draft). A child of the dashboard info block, rendered by the
+  theme's info.phtml after the card body, where Figma draws it.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceBlock name="customer_account_dashboard_info">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.b2b.upgrade_card" as="spartrak_b2b_upgrade"
+                   template="Spartrak_B2bStorefront::account/join-card.phtml"
+                   cacheable="false">
+                <arguments>
+                    <argument name="business_account" xsi:type="object">Spartrak\B2bStorefront\ViewModel\BusinessAccount</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
+    </body>
+</page>

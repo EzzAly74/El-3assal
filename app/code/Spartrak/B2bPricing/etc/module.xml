@@ -43,6 +43,18 @@
             <module name="Magento_Cron"/>
             <!-- The qualification settings' source models and Yes/No fields. -->
             <module name="Magento_Config"/>
+            <!--
+              The savings total (etc/sales.xml) and the quote-item projection
+              (Observer\ProjectQuoteItemPrice).
+            -->
+            <module name="Magento_Quote"/>
+            <module name="Magento_Checkout"/>
+            <!--
+              ORDERING: this module's cart and checkout layout add a row to the
+              totals Spartrak_Checkout has restyled, and that module's subtotal
+              mixin is what adds the `*_savings` segment back for display.
+            -->
+            <module name="Spartrak_Checkout"/>
         </sequence>
     </module>
 </config>

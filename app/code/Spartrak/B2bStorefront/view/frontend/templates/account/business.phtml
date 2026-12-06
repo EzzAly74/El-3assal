@@ -1,0 +1,382 @@
+<?php
+/**
+ * My Account › "حساب الأعمال" — Figma desktop 1597:78295, mobile 1650:62406.
+ * Readings: .claude/b2b-figma/02-account-and-prices.md, Part A (desktop) and
+ * Part B (mobile). One state at a time, from ViewModel\BusinessAccount.
+ *
+ * DELIBERATE DEPARTURES FROM FIGMA, each set by the client (2026-12-02):
+ *  - No "اسم المسؤول" row or field: the account's own name is the contact.
+ *  - The registration numbers and documents are the ones the admin
+ *    configured for the account type, not Figma's sample list.
+ *  - English digits everywhere, dates included ("24 نوفمبر 2026").
+ *  - The approved page's "طلب عرض سعر" card belongs to the quotations
+ *    feature (Phase 4); it plugs into the `spartrak.b2b.account.tools`
+ *    container below. Until then the slot is empty, never a dead link.
+ *
+ * LCP is the card title (text). The 75px and 140px illustrations have fixed
+ * dimensions, `loading="lazy"` and `decoding="async"`; the 75px one is not
+ * drawn on mobile (Figma hides it there), so a lazy image that is never laid
+ * out is never fetched.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+use Spartrak\B2bStorefront\ViewModel\BusinessAccount;
+
+/** @var BusinessAccount $account */
+$account = $block->getData('business_account');
+/** @var \Spartrak\Contact\ViewModel\ContactDetails $contact */
+$contact = $block->getData('contact_details');
+
+$state = $account->getState();
+$pill = $account->getPill();
+$type = $account->getAccountType();
+$isPending = in_array($state, [BusinessAccount::STATE_PENDING, BusinessAccount::STATE_PENDING_AGAIN], true);
+$isApproved = $state === BusinessAccount::STATE_APPROVED;
+$isRejected = $state === BusinessAccount::STATE_REJECTED;
+$hotline = $contact->getHotline();
+$whatsAppHref = $contact->getWhatsAppHref();
+$illustration = static fn (string $file): string => $block->getViewFileUrl('images/illustrations/' . $file);
+
+/* The script only acts on the rejected form, the approved page's cancel
+   dialog and the one-time "cancelled" dialog. Every other state ships none. */
+$justCancelled = $account->wasJustCancelled();
+$needsScript = $isRejected || $isApproved || $justCancelled;
+$scriptConfig = ['spartrakB2bAccount' => $account->getScriptConfig() + [
+    'openCancelled' => $justCancelled,
+]];
+?>
+<div class="spartrak-account-card spartrak-b2b spartrak-b2b--account"
+     data-b2b-type="<?= $escaper->escapeHtmlAttr($type) ?>"
+     <?php if ($needsScript): ?>
+     data-mage-init="<?= $escaper->escapeHtmlAttr(json_encode($scriptConfig, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) ?>"
+     <?php endif; ?>>
+
+    <div class="spartrak-account-card__header">
+        <div class="spartrak-account-card__heading">
+            <div class="spartrak-b2b-account__title-row">
+                <h1 class="spartrak-account-card__title"><?= $escaper->escapeHtml(__('Business account')) ?></h1>
+                <?php if ($pill !== null): ?>
+                    <?php /* Icon first: in an RTL row it lands on the right of the label, where Figma draws it. */ ?>
+                    <span class="spartrak-b2b-account__pill spartrak-b2b-account__pill--<?= $escaper->escapeHtmlAttr($pill['variant']) ?>">
+                        <span class="spartrak-b2b-account__pill-icon" aria-hidden="true"></span>
+                        <?= $escaper->escapeHtml($pill['label']) ?>
+                    </span>
+                <?php endif; ?>
+            </div>
+            <p class="spartrak-account-card__subtitle"><?= $escaper->escapeHtml($account->getSubtitle()) ?></p>
+        </div>
+    </div>
+
+    <?php if ($state === BusinessAccount::STATE_NONE || $state === BusinessAccount::STATE_DRAFT): ?>
+        <?php $isDraft = $state === BusinessAccount::STATE_DRAFT; ?>
+        <div class="spartrak-b2b-account__empty">
+            <img class="spartrak-b2b-account__empty-art" src="<?= $escaper->escapeUrl($illustration('b2b-not-joined.svg')) ?>"
+                 width="140" height="140" alt="" loading="lazy" decoding="async"/>
+            <h2 class="spartrak-b2b-account__empty-title">
+                <?= $escaper->escapeHtml($isDraft ? __('Your request is not finished yet') : __('You don\'t have a business account yet')) ?>
+            </h2>
+            <p class="spartrak-b2b-account__empty-body">
+                <?= $escaper->escapeHtml($isDraft
+                    ? __('You started a business account request and did not finish it. Your details are saved: continue from where you stopped and send the request.')
+                    : __('If you have a company or a spare parts shop, open a business account and buy at special prices. The review usually takes 2 to 4 working days.')) ?>
+            </p>
+            <a class="spartrak-b2b__button spartrak-b2b__button--primary spartrak-b2b-account__cta"
+               href="<?= $escaper->escapeUrl($account->getJoinUrl()) ?>">
+                <?= $escaper->escapeHtml($isDraft ? __('Continue the request') : __('Join as a distributor or business')) ?>
+            </a>
+        </div>
+    <?php else: ?>
+        <?php
+        $isDeclined = $state === BusinessAccount::STATE_DECLINED;
+        $bandVariant = $isApproved ? 'success' : ($isRejected || $isDeclined ? 'danger' : 'warning');
+        ?>
+        <div class="spartrak-b2b-account__band spartrak-b2b-account__band--<?= $escaper->escapeHtmlAttr($bandVariant) ?>">
+            <div class="spartrak-b2b-account__band-text">
+                <?php if ($isApproved): ?>
+                    <h2 class="spartrak-b2b-account__band-title">
+                        <?= $escaper->escapeHtml($type === 'distributor'
+                            ? __('Your distributor account is active')
+                            : __('Your company account is active')) ?>
+                    </h2>
+                    <p class="spartrak-b2b-account__band-body">
+                        <?= $escaper->escapeHtml($type === 'distributor'
+                            ? __('You now buy at distributor prices on every product.')
+                            : __('You now buy at company prices on every product.')) ?>
+                    </p>
+                <?php elseif ($isRejected): ?>
+                    <h2 class="spartrak-b2b-account__band-title"><?= $escaper->escapeHtml(__('Your request needs changes')) ?></h2>
+                    <p class="spartrak-b2b-account__band-body">
+                        <?= $escaper->escapeHtml(__('Fix the points below and send the request again. Until we approve it, your account works as usual at the site prices.')) ?>
+                    </p>
+                    <?php $reasons = $account->getReasons(); ?>
+                    <?php if ($reasons !== []): ?>
+                        <div class="spartrak-b2b-account__reasons">
+                            <p class="spartrak-b2b-account__reasons-title"><?= $escaper->escapeHtml(__('We need you to change:')) ?></p>
+                            <ul class="spartrak-b2b-account__reasons-list">
+                                <?php foreach ($reasons as $reason): ?>
+                                    <li><?= $escaper->escapeHtml($reason) ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                    <?php endif; ?>
+                <?php elseif ($isDeclined): ?>
+                    <h2 class="spartrak-b2b-account__band-title"><?= $escaper->escapeHtml(__('Your business account request was not approved')) ?></h2>
+                    <p class="spartrak-b2b-account__band-body">
+                        <?= $escaper->escapeHtml(__('Your account works as usual at the site prices. For any question, call the hotline.')) ?>
+                    </p>
+                    <?php $reasons = $account->getReasons(); ?>
+                    <?php if ($reasons !== []): ?>
+                        <div class="spartrak-b2b-account__reasons">
+                            <p class="spartrak-b2b-account__reasons-title"><?= $escaper->escapeHtml(__('Reason:')) ?></p>
+                            <ul class="spartrak-b2b-account__reasons-list">
+                                <?php foreach ($reasons as $reason): ?>
+                                    <li><?= $escaper->escapeHtml($reason) ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                    <?php endif; ?>
+                <?php elseif ($state === BusinessAccount::STATE_PENDING_AGAIN): ?>
+                    <h2 class="spartrak-b2b-account__band-title"><?= $escaper->escapeHtml(__('We received your changes and your request is under review again')) ?></h2>
+                    <p class="spartrak-b2b-account__band-body">
+                        <?= $escaper->escapeHtml(__(
+                            'You sent the changes on %1. The review usually takes 2 to 4 working days, and we will email you the result. Until we approve it, you can shop as usual at the site prices.',
+                            $account->getSubmittedDate()
+                        )) ?>
+                    </p>
+                    <?php $historyLine = $account->getHistoryLine(); ?>
+                    <?php if ($historyLine !== ''): ?>
+                        <p class="spartrak-b2b-account__history">
+                            <?= $escaper->escapeHtml(__('Request history: %1', $historyLine)) ?>
+                        </p>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <h2 class="spartrak-b2b-account__band-title"><?= $escaper->escapeHtml(__('Your request is under review')) ?></h2>
+                    <p class="spartrak-b2b-account__band-body">
+                        <?= $escaper->escapeHtml(__(
+                            'We received your request on %1. The review usually takes 2 to 4 working days, and we will email you the result. Until we approve your request, you can shop as usual at the site prices.',
+                            $account->getSubmittedDate()
+                        )) ?>
+                    </p>
+                <?php endif; ?>
+            </div>
+            <?php /* After the text: in an RTL row it sits at the far left, as Figma draws it. */ ?>
+            <?php /* Figma has no frame for a refused request, so no art is borrowed for it. */ ?>
+            <?php if (!$isApproved && !$isDeclined): ?>
+                <img class="spartrak-b2b-account__band-art"
+                     src="<?= $escaper->escapeUrl($illustration($isRejected ? 'b2b-task-management.svg' : 'b2b-status-pending.svg')) ?>"
+                     width="75" height="75" alt="" loading="lazy" decoding="async"/>
+            <?php endif; ?>
+        </div>
+
+        <?php if ($isRejected): ?>
+            <form class="spartrak-b2b-account__content" data-b2b-panel="resubmit" novalidate>
+                <section class="spartrak-b2b-account__group" aria-labelledby="spartrak-b2b-group-details">
+                    <h3 class="spartrak-b2b-account__group-title" id="spartrak-b2b-group-details"><?= $escaper->escapeHtml(__('Business details')) ?></h3>
+                    <div class="spartrak-b2b-account__group-body spartrak-b2b-account__fields">
+                        <?php foreach ($account->getFormFields() as $field): ?>
+                            <?php
+                            $name = $field['name'];
+                            $id = 'spartrak-b2b-' . $name;
+                            $wide = $name === 'company_name';
+                            ?>
+                            <div class="spartrak-b2b__field<?= $field['flag'] !== '' ? ' is-invalid' : '' ?><?= $wide ? ' spartrak-b2b-account__field--wide' : '' ?>"
+                                 data-b2b-field="<?= $escaper->escapeHtmlAttr($name) ?>">
+                                <label class="spartrak-b2b__label" for="<?= $escaper->escapeHtmlAttr($id) ?>">
+                                    <?= $escaper->escapeHtml($field['label']) ?>
+                                    <?php if ($field['required']): ?>
+                                        <span class="spartrak-b2b__required" aria-hidden="true">*</span>
+                                    <?php else: ?>
+                                        <span class="spartrak-b2b__optional"><?= $escaper->escapeHtml(__('(optional)')) ?></span>
+                                    <?php endif; ?>
+                                </label>
+                                <?php if ($field['kind'] === 'governorate'): ?>
+                                    <select class="spartrak-b2b__input spartrak-b2b__select" id="<?= $escaper->escapeHtmlAttr($id) ?>"
+                                            name="<?= $escaper->escapeHtmlAttr($name) ?>"
+                                            aria-describedby="spartrak-b2b-error-<?= $escaper->escapeHtmlAttr($name) ?>"
+                                            <?= $field['flag'] !== '' ? 'aria-invalid="true"' : '' ?>>
+                                        <option value=""><?= $escaper->escapeHtml(__('Choose the governorate')) ?></option>
+                                        <?php foreach ($account->getGovernorates() as $option): ?>
+                                            <option value="<?= $escaper->escapeHtmlAttr($option['value']) ?>"
+                                                <?= $option['value'] === $field['value'] ? 'selected' : '' ?>>
+                                                <?= $escaper->escapeHtml($option['label']) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                <?php else: ?>
+                                    <input class="spartrak-b2b__input" id="<?= $escaper->escapeHtmlAttr($id) ?>"
+                                           name="<?= $escaper->escapeHtmlAttr($name) ?>"
+                                           value="<?= $escaper->escapeHtmlAttr($field['value']) ?>"
+                                           <?php if ($field['placeholder'] !== ''): ?>
+                                               placeholder="<?= $escaper->escapeHtmlAttr($field['placeholder']) ?>"
+                                           <?php endif; ?>
+                                           <?php if ($field['kind'] === 'email'): ?>
+                                               type="email" autocomplete="email" dir="ltr" maxlength="255"
+                                           <?php elseif ($field['kind'] === 'numeric'): ?>
+                                               inputmode="numeric" dir="ltr" maxlength="64" autocomplete="off"
+                                           <?php else: ?>
+                                               maxlength="255"
+                                           <?php endif; ?>
+                                           aria-describedby="spartrak-b2b-error-<?= $escaper->escapeHtmlAttr($name) ?>"
+                                           <?= $field['flag'] !== '' ? 'aria-invalid="true"' : '' ?> />
+                                <?php endif; ?>
+                                <p class="spartrak-b2b__error" data-b2b-error="<?= $escaper->escapeHtmlAttr($name) ?>"
+                                   id="spartrak-b2b-error-<?= $escaper->escapeHtmlAttr($name) ?>" role="alert"
+                                   <?= $field['flag'] === '' ? 'hidden' : '' ?>><?= $escaper->escapeHtml($field['flag']) ?></p>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+
+                <section class="spartrak-b2b-account__group" aria-labelledby="spartrak-b2b-group-documents">
+                    <h3 class="spartrak-b2b-account__group-title" id="spartrak-b2b-group-documents"><?= $escaper->escapeHtml(__('Documents')) ?></h3>
+                    <div class="spartrak-b2b-account__group-body">
+                        <?php
+                        $slotBlock = $block->getChildBlock('document_slot');
+                        $slotBlock->setData('accept', $account->getAcceptAttribute());
+                        $slotBlock->setData('max_mb', $account->getMaxFileSizeMb());
+                        ?>
+                        <?php foreach ($account->getDocumentSlots() as $slot): ?>
+                            <?= /* @noEscape */ $slotBlock->setData('slot', $slot)->toHtml() ?>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+
+                <button type="submit" class="spartrak-b2b__button spartrak-b2b__button--primary spartrak-b2b-account__resubmit">
+                    <?= $escaper->escapeHtml(__('Send the request again')) ?>
+                </button>
+            </form>
+        <?php else: ?>
+            <div class="spartrak-b2b-account__content">
+                <?php if ($isApproved): ?>
+                    <?= $block->getChildHtml('spartrak.b2b.account.tools') ?>
+                <?php endif; ?>
+
+                <section class="spartrak-b2b-account__section" aria-labelledby="spartrak-b2b-section-details">
+                    <h3 class="spartrak-b2b-account__section-title" id="spartrak-b2b-section-details">
+                        <?= $escaper->escapeHtml(match (true) {
+                            $isApproved => __('Business details'),
+                            $state === BusinessAccount::STATE_PENDING_AGAIN => __('Request details (after the changes)'),
+                            default => __('Request details'),
+                        }) ?>
+                    </h3>
+                    <dl class="spartrak-b2b-account__table">
+                        <?php foreach ($account->getRows() as $row): ?>
+                            <?php if ($row['value'] !== ''): ?>
+                                <div class="spartrak-b2b-account__table-row">
+                                    <dt><?= $escaper->escapeHtml($row['label']) ?></dt>
+                                    <dd><?= $escaper->escapeHtml($row['value']) ?></dd>
+                                </div>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    </dl>
+                </section>
+
+                <?php $documents = $account->getDocuments(); ?>
+                <?php if ($documents !== []): ?>
+                    <section class="spartrak-b2b-account__section" aria-labelledby="spartrak-b2b-section-documents">
+                        <h3 class="spartrak-b2b-account__section-title" id="spartrak-b2b-section-documents"><?= $escaper->escapeHtml(__('Documents')) ?></h3>
+                        <ul class="spartrak-b2b-account__documents<?= $isApproved ? ' spartrak-b2b-account__documents--grouped' : '' ?>">
+                            <?php foreach ($documents as $document): ?>
+                                <li class="spartrak-b2b-account__document-group">
+                                    <span class="spartrak-b2b-account__document-label spartrak-b2b-account__document-label--outside"><?= $escaper->escapeHtml($document['label']) ?></span>
+                                    <div class="spartrak-b2b-account__document">
+                                        <span class="spartrak-b2b-account__document-tile" aria-hidden="true"><span class="spartrak-b2b-account__document-icon"></span></span>
+                                        <span class="spartrak-b2b-account__document-text">
+                                            <span class="spartrak-b2b-account__document-label spartrak-b2b-account__document-label--inside"><?= $escaper->escapeHtml($document['label']) ?></span>
+                                            <span class="spartrak-b2b-account__document-name"><?= $escaper->escapeHtml($document['name']) ?></span>
+                                        </span>
+                                        <a class="spartrak-b2b-account__document-view" href="<?= $escaper->escapeUrl($document['view_url']) ?>"
+                                           target="_blank" rel="noopener"
+                                           aria-label="<?= $escaper->escapeHtmlAttr(__('View %1', $document['label'])) ?>"><?= $escaper->escapeHtml(__('View')) ?></a>
+                                    </div>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </section>
+                <?php endif; ?>
+
+                <?php if ($hotline !== '' || $whatsAppHref !== ''): ?>
+                    <p class="spartrak-b2b-account__note">
+                        <span class="spartrak-b2b-account__note-icon" aria-hidden="true"></span>
+                        <span>
+                            <?= $escaper->escapeHtml($isApproved
+                                ? __('To change your business details, call the hotline')
+                                : __('Need to change something in your request? Call the hotline')) ?>
+                            <?php if ($hotline !== ''): ?>
+                                <a href="<?= $escaper->escapeUrl($contact->getTelHref($hotline)) ?>" dir="ltr"><?= $escaper->escapeHtml($hotline) ?></a>
+                            <?php endif; ?>
+                            <?php if ($whatsAppHref !== ''): ?>
+                                <?= $escaper->escapeHtml(__('or on')) ?>
+                                <a href="<?= $escaper->escapeUrl($whatsAppHref) ?>" target="_blank" rel="noopener"><?= $escaper->escapeHtml(__('WhatsApp')) ?></a>
+                            <?php endif; ?>
+                        </span>
+                    </p>
+                <?php endif; ?>
+            </div>
+
+            <?php if ($isApproved): ?>
+                <div class="spartrak-b2b-account__cancel">
+                    <div class="spartrak-b2b-account__cancel-text">
+                        <p class="spartrak-b2b-account__cancel-title"><?= $escaper->escapeHtml(__('Cancel the business account')) ?></p>
+                        <p class="spartrak-b2b-account__cancel-body">
+                            <?= $escaper->escapeHtml(__('Your account goes back to a regular account and you buy at the site prices. Your orders, addresses and wishlist stay as they are.')) ?>
+                        </p>
+                    </div>
+                    <button type="button" class="spartrak-b2b-account__cancel-button" data-b2b-cancel-open>
+                        <?= $escaper->escapeHtml(__('Cancel business account')) ?>
+                    </button>
+                </div>
+
+                <dialog class="spartrak-b2b-account__dialog" data-b2b-cancel-dialog aria-labelledby="spartrak-b2b-cancel-title">
+                    <h2 class="spartrak-b2b-account__dialog-title" id="spartrak-b2b-cancel-title">
+                        <?= $escaper->escapeHtml(__('Are you sure you want to cancel the business account?')) ?>
+                    </h2>
+                    <p class="spartrak-b2b-account__dialog-lede">
+                        <?= $escaper->escapeHtml(__('Your account goes back to a regular account. If you want to come back, you can apply again at any time.')) ?>
+                    </p>
+                    <div class="spartrak-b2b-account__loss">
+                        <p class="spartrak-b2b-account__loss-title"><?= $escaper->escapeHtml(__('You will lose:')) ?></p>
+                        <ul class="spartrak-b2b-account__loss-list">
+                            <li><?= $escaper->escapeHtml(__('Business prices and the business account tools')) ?></li>
+                            <li><?= $escaper->escapeHtml(__('Quotations that are still open will be cancelled')) ?></li>
+                            <li><?= $escaper->escapeHtml(__('Your business details and the documents you uploaded')) ?></li>
+                        </ul>
+                    </div>
+                    <p class="spartrak-b2b-account__dialog-note">
+                        <?= $escaper->escapeHtml($hotline !== ''
+                            ? __('Your orders, addresses and wishlist stay in your account. Tax invoices stay saved, and we can send them to you if you ask on %1.', $hotline)
+                            : __('Your orders, addresses and wishlist stay in your account. Tax invoices stay saved, and we can send them to you if you ask.')) ?>
+                    </p>
+                    <p class="spartrak-b2b__error" data-b2b-error="cancel" role="alert" hidden></p>
+                    <div class="spartrak-b2b-account__dialog-actions">
+                        <button type="button" class="spartrak-b2b-account__danger-button" data-b2b-cancel-confirm>
+                            <?= $escaper->escapeHtml(__('Cancel business account')) ?>
+                        </button>
+                        <button type="button" class="spartrak-b2b__button spartrak-b2b__button--secondary" data-b2b-cancel-close>
+                            <?= $escaper->escapeHtml(__('Go back')) ?>
+                        </button>
+                    </div>
+                </dialog>
+            <?php endif; ?>
+        <?php endif; ?>
+    <?php endif; ?>
+
+    <?php if ($state === BusinessAccount::STATE_NONE && $account->wasJustCancelled()): ?>
+        <dialog class="spartrak-b2b-account__dialog spartrak-b2b-account__dialog--done" data-b2b-cancelled-dialog
+                aria-labelledby="spartrak-b2b-cancelled-title">
+            <img class="spartrak-b2b-account__dialog-art" src="<?= $escaper->escapeUrl($illustration('b2b-task-management.svg')) ?>"
+                 width="120" height="120" alt="" loading="lazy" decoding="async"/>
+            <h2 class="spartrak-b2b-account__dialog-title" id="spartrak-b2b-cancelled-title"><?= $escaper->escapeHtml(__('The business account was cancelled')) ?></h2>
+            <p class="spartrak-b2b-account__dialog-lede">
+                <?= $escaper->escapeHtml(__('Your account is now a regular account and you buy at the site prices. You can apply for a business account again at any time.')) ?>
+            </p>
+            <div class="spartrak-b2b-account__dialog-actions">
+                <button type="button" class="spartrak-b2b__button spartrak-b2b__button--primary" data-b2b-cancelled-close>
+                    <?= $escaper->escapeHtml(__('OK')) ?>
+                </button>
+            </div>
+        </dialog>
+    <?php endif; ?>
+</div>

@@ -10,4 +10,13 @@
         <observer name="spartrak_b2b_derive_customer_group"
                   instance="Spartrak\B2b\Observer\DeriveCustomerGroup"/>
     </event>
+    <!--
+      After COMMIT, not after delete: the document rows go by foreign-key
+      cascade inside the transaction, and the files must only go once that
+      transaction can no longer roll back.
+    -->
+    <event name="customer_delete_commit_after">
+        <observer name="spartrak_b2b_delete_customer_documents"
+                  instance="Spartrak\B2b\Observer\DeleteCustomerDocuments"/>
+    </event>
 </config>

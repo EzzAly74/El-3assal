@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!--
+  Step 2 creates the account and signs the shopper in, exactly as the B2C
+  sign-up does, so every private section is stale afterwards (the header
+  would keep showing the signed-out state). Same invalidation as
+  phone-auth/account/createPost.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Customer:etc/sections.xsd">
+    <action name="business/account/createPost">
+        <section name="*"/>
+    </action>
+    <!--
+      Cancelling a business account changes the customer group, and with it
+      every price in the minicart and the checkout sections.
+    -->
+    <action name="business/account/cancel">
+        <section name="*"/>
+    </action>
+</config>

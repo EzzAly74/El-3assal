@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!--
+  The storefront half of the B2B feature: the "Join" entry points, the
+  four-step join wizard (Figma 1618:51416 / mobile 1650:62403) and the
+  application-received page. Every rule lives in Spartrak_B2b; this module
+  is controllers, view models, templates and one HTTP-context flag.
+
+  WHY A SEPARATE MODULE: the wizard's Step 2 creates the account through
+  Spartrak_CustomerAuth's Registrar — a real dependency, but one that belongs
+  to the storefront, not to Spartrak_B2b, which deliberately depends on
+  nothing of CustomerAuth's (see its module.xml).
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Module/etc/module.xsd">
+    <module name="Spartrak_B2bStorefront">
+        <sequence>
+            <module name="Magento_Customer"/>
+            <module name="Magento_Theme"/>
+            <!-- Model\GroupChangeSync re-prices the cart after a cancellation. -->
+            <module name="Magento_Quote"/>
+            <!-- The domain: statuses, attributes, requirements, documents, terms. -->
+            <module name="Spartrak_B2b"/>
+            <!-- Step 2: OTP endpoints, Registrar, the sign-up controller extended here. -->
+            <module name="Spartrak_CustomerAuth"/>
+            <!-- Step 3's governorate list. -->
+            <module name="Spartrak_CustomerAddress"/>
+            <!-- The help line's hotline and WhatsApp number (admin config). -->
+            <module name="Spartrak_Contact"/>
+        </sequence>
+    </module>
+</config>

@@ -38,8 +38,41 @@ class GroupResolver
         private readonly BaseGroups $baseGroups,
         private readonly TierGroupResolverInterface $tierGroups,
         private readonly GroupManagementInterface $groupManagement,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly ManagedGroups $managedGroups
     ) {
+    }
+
+    /**
+     * The group for a customer who has NO account type, given the group they
+     * sit in now.
+     *
+     * null — leave it alone — for every ordinary retail shopper and for any
+     * group an admin chose by hand (wholesale, staff). The one exception is a
+     * customer with no account type still sitting in a group this module
+     * manages ("B2B Company", "B2B Distributor" or a tier group): that is a
+     * business account that was cancelled (Application\Cancellation) or whose
+     * type an admin cleared, and keeping the group would keep business prices
+     * for somebody who is no longer a business customer. They go to the
+     * store's default group, the same place a pending applicant shops from.
+     *
+     * The caller only asks when the type was explicitly cleared on the record
+     * being saved (DeriveCustomerGroup), so a retail shopper's own saves cost
+     * nothing.
+     */
+    public function retailFallback(?int $currentGroupId, ?int $storeId): ?int
+    {
+        if ($currentGroupId === null) {
+            return null;
+        }
+
+        $code = $this->managedGroups->codeOf($currentGroupId);
+
+        if ($code === null || !GroupCode::isManaged($code)) {
+            return null;
+        }
+
+        return $this->retailGroupId($storeId);
     }
 
     /**

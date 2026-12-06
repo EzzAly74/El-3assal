@@ -1,0 +1,29 @@
+{
+    "name": "spartrak/module-rfq",
+    "description": "Requests for quotation for approved SpareTrak business accounts: Excel upload, admin pricing, accept (the priced lines go to the cart at the quoted prices), decline, one round of negotiation answered with a customer-only coupon or a kept price. Figma section 'طلب عرض سعر'.",
+    "type": "magento2-module",
+    "license": "proprietary",
+    "require": {
+        "php": "~8.2.0||~8.3.0||~8.4.0",
+        "magento/framework": "*",
+        "magento/module-backend": "*",
+        "magento/module-catalog": "*",
+        "magento/module-checkout": "*",
+        "magento/module-customer": "*",
+        "magento/module-email": "*",
+        "magento/module-media-storage": "*",
+        "magento/module-offline-shipping": "*",
+        "magento/module-quote": "*",
+        "magento/module-sales-rule": "*",
+        "magento/module-store": "*",
+        "magento/module-ui": "*",
+        "spartrak/module-b2b": "*",
+        "spartrak/module-b2b-storefront": "*",
+        "spartrak/module-checkout": "*",
+        "spartrak/module-shipping": "*"
+    },
+    "autoload": {
+        "files": ["registration.php"],
+        "psr-4": {"Spartrak\\Rfq\\": ""}
+    }
+}

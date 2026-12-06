@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <!-- Model\ApplicationState: seed the session flag from the logged-in customer. -->
+    <event name="customer_login">
+        <observer name="spartrak_b2b_remember_application_state"
+                  instance="Spartrak\B2bStorefront\Observer\RememberApplicationState"/>
+    </event>
+</config>

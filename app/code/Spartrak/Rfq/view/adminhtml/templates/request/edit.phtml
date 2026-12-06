@@ -1,0 +1,232 @@
+<?php
+/**
+ * B2B › Quotations › a request.
+ *
+ * Top: who sent it, their file and note, the status. Then the pricing form —
+ * one table of lines, posted whole (Model\Admin\Pricing recalculates every
+ * price); "Add a part" clones the empty row. While a better price is
+ * requested, the answer form (coupon or kept price) follows the timeline.
+ *
+ * Plain admin markup, one form per decision, nothing loaded asynchronously.
+ *
+ * @var \Spartrak\Rfq\Block\Adminhtml\Request\Edit $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+use Spartrak\Rfq\Model\Request;
+use Spartrak\Rfq\Model\ResourceModel\File;
+
+$request = $block->getQuoteRequest();
+if ($request === null) {
+    return;
+}
+$canPrice = $block->canPrice();
+$files = $block->getFiles();
+$lines = $block->getLines();
+$timeline = $block->getTimeline();
+$readonly = $canPrice ? '' : ' disabled';
+$kindLabels = [
+    'note' => __('Customer note'),
+    'negotiation' => __('Better price requested'),
+    'sales_note' => __('Sales note'),
+    'coupon' => __('Coupon sent'),
+    'price_kept' => __('Price kept'),
+];
+$row = static function (?\Spartrak\Rfq\Model\Item $line, string $index) use ($block, $escaper, $readonly): string {
+    $field = static fn (string $name): string => 'lines[' . $index . '][' . $name . ']';
+    $value = static fn (string $key): string => $line === null ? '' : (string) $line->getData($key);
+    $available = $line === null || $line->isAvailable();
+    ob_start(); ?>
+    <tr data-rfq-line>
+        <td><input class="admin__control-text" type="text" name="<?= $escaper->escapeHtmlAttr($field('part_number')) ?>" value="<?= $escaper->escapeHtmlAttr($value('part_number')) ?>" maxlength="64"<?= /* @noEscape */ $readonly ?>/></td>
+        <td><input class="admin__control-text" type="text" name="<?= $escaper->escapeHtmlAttr($field('sku')) ?>" value="<?= $escaper->escapeHtmlAttr($value('sku')) ?>" maxlength="64"<?= /* @noEscape */ $readonly ?>/>
+            <?php if ($line !== null && $value('sku') !== '' && $line->getProductId() === null): ?>
+                <div class="admin__field-note spartrak-rfq-admin__warning"><?= $escaper->escapeHtml(__('Not in the catalogue: this part cannot go to the cart.')) ?></div>
+            <?php endif; ?>
+        </td>
+        <td><input class="admin__control-text" type="text" name="<?= $escaper->escapeHtmlAttr($field('name')) ?>" value="<?= $escaper->escapeHtmlAttr($value('name')) ?>" maxlength="255"<?= /* @noEscape */ $readonly ?>/></td>
+        <td><input class="admin__control-text" type="text" inputmode="decimal" name="<?= $escaper->escapeHtmlAttr($field('qty')) ?>" value="<?= $escaper->escapeHtmlAttr($block->plain($line?->getData('qty'))) ?>"<?= /* @noEscape */ $readonly ?>/></td>
+        <td><input class="admin__control-text" type="text" inputmode="decimal" name="<?= $escaper->escapeHtmlAttr($field('original_price')) ?>" value="<?= $escaper->escapeHtmlAttr($block->plain($line?->getData('original_price'))) ?>"<?= /* @noEscape */ $readonly ?>/></td>
+        <td><input class="admin__control-text" type="text" inputmode="decimal" name="<?= $escaper->escapeHtmlAttr($field('discount_percent')) ?>" value="<?= $escaper->escapeHtmlAttr($block->plain($line?->getData('discount_percent'))) ?>"<?= /* @noEscape */ $readonly ?>/></td>
+        <td class="spartrak-rfq-admin__center"><input class="admin__control-checkbox" type="checkbox" value="1" name="<?= $escaper->escapeHtmlAttr($field('is_available')) ?>"<?= $available ? ' checked' : '' ?><?= /* @noEscape */ $readonly ?>/><label></label></td>
+        <td><?= $line !== null && $line->getData('unit_price') !== null ? $escaper->escapeHtml($block->money($line->getUnitPrice())) : '—' ?></td>
+        <td><?= $line !== null && $line->getData('row_total') !== null ? $escaper->escapeHtml($block->money($line->getRowTotal())) : '—' ?></td>
+        <td><?php if ($readonly === ''): ?><button type="button" class="action-delete" data-rfq-remove title="<?= $escaper->escapeHtmlAttr(__('Remove')) ?>"><span><?= $escaper->escapeHtml(__('Remove')) ?></span></button><?php endif; ?></td>
+    </tr>
+    <?php return (string) ob_get_clean();
+};
+?>
+<div class="spartrak-rfq-admin">
+<section class="admin__page-section">
+    <div class="admin__page-section-title">
+        <span class="title"><?= $escaper->escapeHtml(__('Quotation %1', $request->getIncrementId())) ?></span>
+        <a href="<?= $escaper->escapeUrl($block->getBackUrl()) ?>"><?= $escaper->escapeHtml(__('Back to quotations')) ?></a>
+    </div>
+    <table class="admin__table-secondary">
+        <tbody>
+            <tr><th scope="row"><?= $escaper->escapeHtml(__('Status')) ?></th><td><strong><?= $escaper->escapeHtml($block->getStatusLabel()) ?></strong></td></tr>
+            <tr><th scope="row"><?= $escaper->escapeHtml(__('Company')) ?></th><td><?= $escaper->escapeHtml($block->getCompanyName()) ?></td></tr>
+            <tr><th scope="row"><?= $escaper->escapeHtml(__('Customer')) ?></th>
+                <td><a href="<?= $escaper->escapeUrl($block->getCustomerUrl()) ?>"><?= $escaper->escapeHtml($block->getCustomerName()) ?></a>
+                    <?= $escaper->escapeHtml($block->getCustomerContact()) ?></td></tr>
+            <tr><th scope="row"><?= $escaper->escapeHtml(__('Sent')) ?></th><td><?= $escaper->escapeHtml($block->date($request->getData('submitted_at'))) ?></td></tr>
+            <?php if ($request->getData('priced_at')): ?>
+                <tr><th scope="row"><?= $escaper->escapeHtml(__('Quotation sent')) ?></th><td><?= $escaper->escapeHtml($block->date($request->getData('priced_at'))) ?></td></tr>
+            <?php endif; ?>
+            <?php foreach ([File::TYPE_REQUEST => __('Customer file'), File::TYPE_QUOTATION => __('Quotation PDF')] as $type => $label): ?>
+                <?php if (isset($files[$type])): ?>
+                    <tr><th scope="row"><?= $escaper->escapeHtml($label) ?></th>
+                        <td><a href="<?= $escaper->escapeUrl($files[$type]['url']) ?>"><?= $escaper->escapeHtml($files[$type]['name']) ?></a> (<?= $escaper->escapeHtml($files[$type]['size']) ?>)</td></tr>
+                <?php endif; ?>
+            <?php endforeach; ?>
+            <?php if ((string) $request->getData('customer_note') !== ''): ?>
+                <tr><th scope="row"><?= $escaper->escapeHtml(__('Customer note')) ?></th><td><?= /* @noEscape */ nl2br($escaper->escapeHtml((string) $request->getData('customer_note'))) ?></td></tr>
+            <?php endif; ?>
+            <?php if ((string) $request->getData('decline_reason') !== ''): ?>
+                <tr><th scope="row"><?= $escaper->escapeHtml(__('Decline reason')) ?></th><td><?= /* @noEscape */ nl2br($escaper->escapeHtml((string) $request->getData('decline_reason'))) ?></td></tr>
+            <?php endif; ?>
+            <?php if ($request->getCouponCode() !== null): ?>
+                <tr><th scope="row"><?= $escaper->escapeHtml(__('Coupon')) ?></th>
+                    <td><?= $escaper->escapeHtml($request->getCouponCode() . ' · ' . $block->plain($request->getCouponPercent()) . '% · ' . (string) $request->getData('coupon_expires_at')) ?></td></tr>
+            <?php endif; ?>
+        </tbody>
+    </table>
+</section>
+
+<form method="post" enctype="multipart/form-data" action="<?= $escaper->escapeUrl($block->getSaveUrl()) ?>"
+      data-mage-init='{"Spartrak_Rfq/js/request-lines": {}}'>
+    <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+
+    <section class="admin__page-section">
+        <div class="admin__page-section-title">
+            <span class="title"><?= $escaper->escapeHtml(__('Quoted parts')) ?></span>
+        </div>
+        <p class="admin__field-note"><?= $escaper->escapeHtml(__('Original price: the catalogue price the customer sees, struck through in the cart. The net price and the totals are calculated on save. Only parts whose SKU matches a catalogue product go to the cart when the customer accepts.')) ?></p>
+        <table class="data-grid spartrak-rfq-admin__lines">
+            <thead>
+                <tr>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Part number')) ?></th>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('SKU')) ?></th>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Description')) ?></th>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Qty')) ?></th>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Original price')) ?></th>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Discount %')) ?></th>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Available')) ?></th>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Net price')) ?></th>
+                    <th class="data-grid-th"><?= $escaper->escapeHtml(__('Total')) ?></th>
+                    <th class="data-grid-th"></th>
+                </tr>
+            </thead>
+            <tbody data-rfq-lines>
+                <?php foreach ($lines as $index => $line): ?>
+                    <?= /* @noEscape */ $row($line, (string) $index) ?>
+                <?php endforeach; ?>
+                <?php if ($lines === [] && $canPrice): ?>
+                    <?= /* @noEscape */ $row(null, '0') ?>
+                <?php endif; ?>
+            </tbody>
+            <tfoot>
+                <tr><th colspan="8"><?= $escaper->escapeHtml(__('Subtotal before discount')) ?></th><td colspan="2"><?= $escaper->escapeHtml($block->money($request->getSubtotalOriginal())) ?></td></tr>
+                <tr><th colspan="8"><?= $escaper->escapeHtml(__('Quotation discount')) ?></th><td colspan="2"><?= $escaper->escapeHtml($block->money($request->getDiscountAmount())) ?></td></tr>
+                <tr><th colspan="8"><?= $escaper->escapeHtml(__('Total')) ?></th><td colspan="2"><strong><?= $escaper->escapeHtml($block->money($request->getGrandTotal())) ?></strong></td></tr>
+            </tfoot>
+        </table>
+        <?php if ($canPrice): ?>
+            <template data-rfq-template><?= /* @noEscape */ $row(null, '__index__') ?></template>
+            <button type="button" class="action-secondary" data-rfq-add><span><?= $escaper->escapeHtml(__('Add a part')) ?></span></button>
+        <?php endif; ?>
+    </section>
+
+    <section class="admin__page-section">
+        <div class="admin__page-section-title">
+            <span class="title"><?= $escaper->escapeHtml(__('For the customer')) ?></span>
+        </div>
+        <div class="admin__field">
+            <label class="admin__field-label" for="spartrak-rfq-sales-note"><span><?= $escaper->escapeHtml(__('Note from the sales team (optional)')) ?></span></label>
+            <div class="admin__field-control">
+                <textarea class="admin__control-textarea" id="spartrak-rfq-sales-note" name="sales_note" rows="3" maxlength="2000"<?= /* @noEscape */ $readonly ?>><?= $escaper->escapeHtml((string) $request->getData('sales_note')) ?></textarea>
+            </div>
+        </div>
+        <div class="admin__field">
+            <div class="admin__field-control">
+                <input type="checkbox" class="admin__control-checkbox" id="spartrak-rfq-free-shipping" name="free_shipping" value="1"<?= $request->hasFreeShipping() ? ' checked' : '' ?><?= /* @noEscape */ $readonly ?>/>
+                <label class="admin__field-label" for="spartrak-rfq-free-shipping"><?= $escaper->escapeHtml(__('Free shipping for this quotation')) ?></label>
+            </div>
+        </div>
+        <?php if ($canPrice): ?>
+            <div class="admin__field">
+                <label class="admin__field-label" for="spartrak-rfq-pdf"><span><?= $escaper->escapeHtml(__('Quotation PDF (optional, up to %1 MB)', $block->getMaxFileMb())) ?></span></label>
+                <div class="admin__field-control">
+                    <input type="file" id="spartrak-rfq-pdf" name="quotation_pdf" accept=".pdf,application/pdf"/>
+                </div>
+            </div>
+            <div class="spartrak-rfq-admin__actions">
+                <button type="submit" class="action-secondary"><span><?= $escaper->escapeHtml(__('Save')) ?></span></button>
+                <?php if ($block->canSend()): ?>
+                    <button type="submit" class="action-primary" name="send" value="1"><span><?= $escaper->escapeHtml(__('Save and send to the customer')) ?></span></button>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+    </section>
+</form>
+
+<?php if ($timeline !== []): ?>
+    <section class="admin__page-section">
+        <div class="admin__page-section-title">
+            <span class="title"><?= $escaper->escapeHtml(__('Notes')) ?></span>
+        </div>
+        <table class="admin__table-secondary">
+            <tbody>
+                <?php foreach ($timeline as $entry): ?>
+                    <tr>
+                        <th scope="row"><?= $escaper->escapeHtml(($kindLabels[$entry['kind']] ?? $entry['kind']) . ' · ' . $entry['date']) ?></th>
+                        <td><?= /* @noEscape */ nl2br($escaper->escapeHtml($entry['body'])) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </section>
+<?php endif; ?>
+
+<?php if ($block->canAnswer()): ?>
+    <form method="post" action="<?= $escaper->escapeUrl($block->getAnswerUrl()) ?>">
+        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+        <section class="admin__page-section">
+            <div class="admin__page-section-title">
+                <span class="title"><?= $escaper->escapeHtml(__('Answer the better-price request')) ?></span>
+            </div>
+            <div class="admin__field">
+                <div class="admin__field-control">
+                    <input type="radio" class="admin__control-radio" id="spartrak-rfq-outcome-coupon" name="outcome" value="<?= $escaper->escapeHtmlAttr(Request::OUTCOME_COUPON) ?>" checked/>
+                    <label class="admin__field-label" for="spartrak-rfq-outcome-coupon"><?= $escaper->escapeHtml(__('Send a coupon for this customer only')) ?></label>
+                </div>
+                <div class="admin__field-control">
+                    <input type="radio" class="admin__control-radio" id="spartrak-rfq-outcome-kept" name="outcome" value="<?= $escaper->escapeHtmlAttr(Request::OUTCOME_PRICE_KEPT) ?>"/>
+                    <label class="admin__field-label" for="spartrak-rfq-outcome-kept"><?= $escaper->escapeHtml(__('Keep the price: this is the best we can offer')) ?></label>
+                </div>
+            </div>
+            <div class="admin__field">
+                <label class="admin__field-label" for="spartrak-rfq-coupon-percent"><span><?= $escaper->escapeHtml(__('Coupon discount %')) ?></span></label>
+                <div class="admin__field-control">
+                    <input class="admin__control-text" type="number" min="0.01" max="99.99" step="0.01" id="spartrak-rfq-coupon-percent" name="coupon_percent" value="5"/>
+                </div>
+            </div>
+            <div class="admin__field">
+                <label class="admin__field-label" for="spartrak-rfq-coupon-expiry"><span><?= $escaper->escapeHtml(__('Coupon valid until')) ?></span></label>
+                <div class="admin__field-control">
+                    <input class="admin__control-text" type="date" id="spartrak-rfq-coupon-expiry" name="coupon_expires_at" value="<?= $escaper->escapeHtmlAttr($block->getDefaultCouponExpiry()) ?>"/>
+                </div>
+            </div>
+            <div class="admin__field">
+                <label class="admin__field-label" for="spartrak-rfq-answer-message"><span><?= $escaper->escapeHtml(__('Message to the customer (optional)')) ?></span></label>
+                <div class="admin__field-control">
+                    <textarea class="admin__control-textarea" id="spartrak-rfq-answer-message" name="message" rows="3" maxlength="2000"></textarea>
+                </div>
+            </div>
+            <div class="spartrak-rfq-admin__actions">
+                <button type="submit" class="action-primary"><span><?= $escaper->escapeHtml(__('Send the answer')) ?></span></button>
+            </div>
+        </section>
+    </form>
+<?php endif; ?>
+</div>

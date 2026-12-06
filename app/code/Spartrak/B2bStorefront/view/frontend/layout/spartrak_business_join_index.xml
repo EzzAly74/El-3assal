@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!--
+  /business/join — the join wizard (Figma 1618:51416 desktop, 1650:62403 mobile).
+
+  NOT CACHEABLE, deliberately: the page carries the shopper's own draft
+  (their saved details and uploaded files). Same call Magento makes for the
+  checkout. The header and footer stay cached blocks everywhere else.
+
+  LCP: the step heading ("نوع حساب الأعمال", 24px text). No image is above the
+  fold — every glyph is a small SVG mask — so nothing on this page competes
+  with it for bandwidth, and the page bundle is the only extra stylesheet.
+
+  The wizard's stylesheet is its own bundle (css/spartrak-b2b.css, from the
+  Spartrak theme): spartrak-components.css is render-blocking on every route,
+  and none of these rules match anything outside /business.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      layout="1column"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <css src="css/spartrak-b2b.css"/>
+    </head>
+    <body>
+        <!-- Figma draws no breadcrumb and no page title above the stepper. -->
+        <referenceBlock name="breadcrumbs" remove="true"/>
+        <referenceBlock name="page.main.title" remove="true"/>
+
+        <referenceContainer name="content">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.b2b.wizard"
+                   template="Spartrak_B2bStorefront::join/wizard.phtml"
+                   cacheable="false">
+                <arguments>
+                    <argument name="wizard" xsi:type="object">Spartrak\B2bStorefront\ViewModel\Wizard</argument>
+                    <argument name="auth_config" xsi:type="object">Spartrak\CustomerAuth\ViewModel\AuthConfig</argument>
+                    <argument name="contact_details" xsi:type="object">Spartrak\Contact\ViewModel\ContactDetails</argument>
+                </arguments>
+                <!-- Step 4's slot, shared with the rejected business-account form. -->
+                <block class="Magento\Framework\View\Element\Template"
+                       name="spartrak.b2b.wizard.document_slot" as="document_slot"
+                       template="Spartrak_B2bStorefront::application/document-slot.phtml"/>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

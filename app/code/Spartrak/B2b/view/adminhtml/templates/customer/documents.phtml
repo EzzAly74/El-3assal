@@ -1,0 +1,37 @@
+<?php
+/**
+ * The applicant's uploaded documents, on the admin customer page.
+ *
+ * @var \Spartrak\B2b\Block\Adminhtml\Customer\Documents $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$documents = $block->getDocuments();
+?>
+<?php if ($documents === []): ?>
+    <p><?= $escaper->escapeHtml(__('This customer has not uploaded any business documents.')) ?></p>
+<?php else: ?>
+    <table class="admin__table-secondary">
+        <thead>
+            <tr>
+                <th scope="col"><?= $escaper->escapeHtml(__('Document')) ?></th>
+                <th scope="col"><?= $escaper->escapeHtml(__('File')) ?></th>
+                <th scope="col"><?= $escaper->escapeHtml(__('Size')) ?></th>
+                <th scope="col"><?= $escaper->escapeHtml(__('Uploaded')) ?></th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($documents as $document): ?>
+                <tr>
+                    <td><?= $escaper->escapeHtml($block->getTypeLabel($document)) ?></td>
+                    <td>
+                        <a href="<?= $escaper->escapeUrl($block->getDownloadUrl($document)) ?>">
+                            <?= $escaper->escapeHtml($document->getOriginalName()) ?>
+                        </a>
+                    </td>
+                    <td><?= $escaper->escapeHtml($block->formatSize($document)) ?></td>
+                    <td><?= $escaper->escapeHtml($block->formatUploadedAt($document)) ?></td>
+                </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+<?php endif; ?>

@@ -78,7 +78,12 @@
             <div class="spartrak-header__actions">
                 <?php /* RTL reading order: the chip sits nearest the centre
                          (Figma x=104 of the 224-wide cluster), the wishlist
-                         furthest out (x=0). */ ?>
+                         furthest out (x=0). The B2B "Business Button" comes
+                         first, nearer the centre than the chip (Figma
+                         1618:51482, x=236 of the 417-wide cluster). It renders
+                         nothing once an application is in, or without
+                         Spartrak_B2bStorefront. */ ?>
+                <?= $block->getChildHtml('spartrak.b2b.join_button') ?>
                 <div class="spartrak-header__account" data-account-chip>
                     <?= $block->getChildHtml('spartrak.account_chip') ?>
                 </div>

@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<!--
+  /business/account — My Account › "حساب الأعمال" (Figma 1597:78295 /
+  1650:62406). An account page like the others: it takes the customer_account
+  shell (the rail, the account stylesheet, no page title), plus the B2B bundle
+  for the status band, the details table and — on the rejected page — the
+  wizard's own field and upload components, which already live there.
+
+  Per customer and never cached, like every account page. LCP: the card
+  title (text); the illustrations are fixed-size and lazy.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      layout="2columns-left"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <update handle="customer_account"/>
+    <head>
+        <css src="css/spartrak-b2b.css"/>
+    </head>
+    <body>
+        <referenceContainer name="content">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.b2b.account"
+                   template="Spartrak_B2bStorefront::account/business.phtml"
+                   cacheable="false">
+                <arguments>
+                    <argument name="business_account" xsi:type="object">Spartrak\B2bStorefront\ViewModel\BusinessAccount</argument>
+                    <argument name="contact_details" xsi:type="object">Spartrak\Contact\ViewModel\ContactDetails</argument>
+                </arguments>
+                <block class="Magento\Framework\View\Element\Template"
+                       name="spartrak.b2b.account.document_slot" as="document_slot"
+                       template="Spartrak_B2bStorefront::application/document-slot.phtml"/>
+                <!--
+                  The approved page's tools: Figma's "طلب عرض سعر" card
+                  (1680:86692). Filled by the quotations module (Phase 4).
+                -->
+                <container name="spartrak.b2b.account.tools" as="spartrak.b2b.account.tools"/>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

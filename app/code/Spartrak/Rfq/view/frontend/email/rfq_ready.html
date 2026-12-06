@@ -1,0 +1,20 @@
+<!--@subject {{trans "Your quotation %number is ready" number=$increment_id}} @-->
+<!--@vars {
+"var customer_name":"Customer Name",
+"var increment_id":"Request Number",
+"var quote_url":"Quotation URL"
+} @-->
+
+{{template config_path="design/email/header_template"}}
+
+<p class="greeting">{{trans "Hello %name," name=$customer_name}}</p>
+
+<p>
+    {{trans "Your quotation %number is ready. Review the prices and the discount; if you agree, the parts go to your cart and you can still change them before you pay." number=$increment_id}}
+</p>
+
+<p>
+    <a href="{{var quote_url}}">{{trans "Review the quotation"}}</a>
+</p>
+
+{{template config_path="design/email/footer_template"}}

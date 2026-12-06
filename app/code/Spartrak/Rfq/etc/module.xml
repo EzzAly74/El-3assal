@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Module/etc/module.xsd">
+    <module name="Spartrak_Rfq">
+        <sequence>
+            <!-- Who may ask: an approved business account (AccountReader), and the cancel event. -->
+            <module name="Spartrak_B2b"/>
+            <!-- The business account page this module adds its card to (spartrak.b2b.account.tools). -->
+            <module name="Spartrak_B2bStorefront"/>
+            <!-- The cart/checkout summary rows this module adds a row to, and the shared savings row component. -->
+            <module name="Spartrak_Checkout"/>
+            <!-- The carrier that now honours the free-shipping flag a quotation sets. -->
+            <module name="Spartrak_Shipping"/>
+            <module name="Magento_Customer"/>
+            <module name="Magento_Catalog"/>
+            <module name="Magento_Quote"/>
+            <module name="Magento_Checkout"/>
+            <!-- The negotiation coupon is a cart price rule. -->
+            <module name="Magento_SalesRule"/>
+            <!-- Free shipping per quotation feeds its free-shipping check. -->
+            <module name="Magento_OfflineShipping"/>
+            <!-- Model\File\Storage uploads through its Uploader. -->
+            <module name="Magento_MediaStorage"/>
+            <module name="Magento_Email"/>
+            <module name="Magento_Backend"/>
+            <module name="Magento_Ui"/>
+        </sequence>
+    </module>
+</config>

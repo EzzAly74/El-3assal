@@ -190,6 +190,19 @@ foreach ($l1Nodes as $l1) {
         </div>
 
         <?php
+        /*
+         * "Join as a distributor or company" (Spartrak_B2bStorefront, client
+         * request 2026-12-03). Empty once an application is submitted, and when
+         * that module is disabled. This block's cache varies on that state
+         * (the module's TopmenuApplicationStateCacheKey plugin).
+         */
+        $drawerJoin = $block->getChildHtml('spartrak.b2b.drawer_join');
+        ?>
+        <?php if (trim($drawerJoin) !== '') : ?>
+            <div class="spartrak-mobile-drawer__join"><?= /* @noEscape */ $drawerJoin ?></div>
+        <?php endif; ?>
+
+        <?php
         /**
          * Node 645:39280 "Profile". Children are [avatar, name, chevron] in
          * RTL order — Figma's LTR order is chevron / name / avatar.

@@ -1,0 +1,99 @@
+{
+    "spartrak_b2b_document_type": {
+        "column": {
+            "type_id": true,
+            "code": true,
+            "label_en": true,
+            "label_ar": true,
+            "company_requirement": true,
+            "distributor_requirement": true,
+            "sort_order": true,
+            "is_active": true,
+            "created_at": true,
+            "updated_at": true
+        },
+        "index": {
+            "SPARTRAK_B2B_DOCUMENT_TYPE_IS_ACTIVE_SORT_ORDER": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_B2B_DOCUMENT_TYPE_CODE": true
+        }
+    },
+    "spartrak_b2b_terms": {
+        "column": {
+            "account_type": true,
+            "content_en": true,
+            "content_ar": true,
+            "updated_at": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "spartrak_b2b_document": {
+        "column": {
+            "document_id": true,
+            "customer_id": true,
+            "type_code": true,
+            "original_name": true,
+            "file_path": true,
+            "mime_type": true,
+            "file_size": true,
+            "created_at": true
+        },
+        "index": {
+            "SPARTRAK_B2B_DOCUMENT_CUSTOMER_ID_TYPE_CODE": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_B2B_DOCUMENT_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID": true
+        }
+    },
+    "spartrak_b2b_application_event": {
+        "column": {
+            "event_id": true,
+            "customer_id": true,
+            "event": true,
+            "created_at": true
+        },
+        "index": {
+            "SPARTRAK_B2B_APPLICATION_EVENT_CUSTOMER_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_B2B_APPLICATION_EVENT_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID": true
+        }
+    },
+    "spartrak_b2b_review_flag": {
+        "column": {
+            "flag_id": true,
+            "customer_id": true,
+            "target": true,
+            "code": true,
+            "message": true,
+            "created_at": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_B2B_REVIEW_FLAG_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID": true,
+            "SPARTRAK_B2B_REVIEW_FLAG_CUSTOMER_ID_TARGET_CODE": true
+        }
+    },
+    "spartrak_b2b_application_field": {
+        "column": {
+            "code": true,
+            "label_en": true,
+            "label_ar": true,
+            "placeholder_en": true,
+            "placeholder_ar": true,
+            "company_requirement": true,
+            "distributor_requirement": true,
+            "sort_order": true,
+            "updated_at": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    }
+}

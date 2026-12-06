@@ -37,6 +37,17 @@
                               title="B2B Applications" translate="title" sortOrder="10"/>
                     <resource id="Spartrak_B2b::review"
                               title="Approve or reject a B2B application" translate="title" sortOrder="20"/>
+                    <!--
+                      What an applicant must provide. Separate from the queue:
+                      changing the requirements changes every future
+                      application, which is a policy decision, not support work.
+                    -->
+                    <resource id="Spartrak_B2b::application_fields"
+                              title="B2B Application Fields" translate="title" sortOrder="25"/>
+                    <resource id="Spartrak_B2b::document_types"
+                              title="B2B Application Documents" translate="title" sortOrder="30"/>
+                    <resource id="Spartrak_B2b::terms"
+                              title="B2B Terms and Conditions" translate="title" sortOrder="40"/>
                 </resource>
                 <resource id="Magento_Backend::stores">
                     <resource id="Magento_Backend::stores_settings">

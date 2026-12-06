@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!--
+  After the subtotal (100), which sets each line's original price and row
+  total, and after the business savings row (150). Display only: it adds
+  nothing to the grand total (Model\Quote\Total\Savings).
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Sales:etc/sales.xsd">
+    <section name="quote">
+        <group name="totals">
+            <item name="spartrak_rfq_savings" instance="Spartrak\Rfq\Model\Quote\Total\Savings" sort_order="160"/>
+        </group>
+    </section>
+</config>

@@ -20,6 +20,7 @@ use Psr\Log\LoggerInterface;
 use Spartrak\CustomerAuth\Exception\FieldValidationException;
 use Spartrak\CustomerAuth\Exception\InvalidPhoneNumberException;
 use Spartrak\CustomerAuth\Exception\OtpVerificationException;
+use Spartrak\CustomerAuth\Exception\PhoneAlreadyRegisteredException;
 use Spartrak\CustomerAuth\Exception\RateLimitExceededException;
 use Spartrak\CustomerAuth\Model\Phone\Normalizer;
 
@@ -100,7 +101,15 @@ abstract class AbstractJsonAction extends Action
             // MUST stay above the LocalizedException arm below — this extends it,
             // and PHP takes the first matching catch, so ordering is what keeps
             // the `field` hint from being swallowed by the generic handler.
-            return $this->error($e->getMessage(), self::HTTP_BAD_REQUEST, ['field' => $e->getField()]);
+            $payload = ['field' => $e->getField()];
+
+            // A stable, untranslated key for the one case a caller must tell
+            // apart from other phone errors (the B2B wizard's sign-in prompt).
+            if ($e instanceof PhoneAlreadyRegisteredException) {
+                $payload['reason'] = PhoneAlreadyRegisteredException::REASON;
+            }
+
+            return $this->error($e->getMessage(), self::HTTP_BAD_REQUEST, $payload);
         } catch (LocalizedException $e) {
             // LocalizedException is Magento's contract for "this message was
             // written to be shown to a user", so it is safe to surface.

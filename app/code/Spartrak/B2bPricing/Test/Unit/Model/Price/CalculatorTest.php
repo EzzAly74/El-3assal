@@ -105,4 +105,34 @@ class CalculatorTest extends TestCase
     {
         self::assertSame(0.0, $this->calculator->finalPrice(0.0, null, 20.0));
     }
+
+    /**
+     * Figma B2B Prices: the business price is what a business shopper sees
+     * as the product's price (struck under a tier, alone without one).
+     */
+    public function testTheReferenceIsTheAudiencePriceWhenItIsLower(): void
+    {
+        self::assertSame(810.0, $this->calculator->reference(896.25, 810.0));
+    }
+
+    /**
+     * @dataProvider listPriceReferences
+     */
+    public function testTheReferenceFallsBackToTheListPrice(?float $audiencePrice): void
+    {
+        self::assertSame(896.25, $this->calculator->reference(896.25, $audiencePrice));
+    }
+
+    /**
+     * @return array<string, array{0: float|null}>
+     */
+    public static function listPriceReferences(): array
+    {
+        return [
+            'no audience price' => [null],
+            'keyed in above the list price' => [950.0],
+            'equal to the list price' => [896.25],
+            'zero' => [0.0],
+        ];
+    }
 }

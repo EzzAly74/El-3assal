@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!--
+  The business savings row (Figma 1606:125752 / 1616:140218) in the cart's
+  order summary, under the subtotal. Sort order 15 (subtotal 10, discount 20)
+  also comes from config: sales/totals_sort/spartrak_b2b_savings.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceBlock name="checkout.cart.totals">
+            <arguments>
+                <argument name="jsLayout" xsi:type="array">
+                    <item name="components" xsi:type="array">
+                        <item name="block-totals" xsi:type="array">
+                            <item name="children" xsi:type="array">
+                                <item name="spartrak_b2b_savings" xsi:type="array">
+                                    <item name="component" xsi:type="string">Spartrak_Checkout/js/view/summary/savings</item>
+                                    <item name="sortOrder" xsi:type="string">15</item>
+                                    <item name="config" xsi:type="array">
+                                        <item name="segment" xsi:type="string">spartrak_b2b_savings</item>
+                                        <item name="title" xsi:type="string" translate="true">You saved</item>
+                                    </item>
+                                </item>
+                            </item>
+                        </item>
+                    </item>
+                </argument>
+            </arguments>
+        </referenceBlock>
+    </body>
+</page>

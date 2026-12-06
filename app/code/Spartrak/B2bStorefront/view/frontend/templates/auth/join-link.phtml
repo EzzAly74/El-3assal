@@ -1,0 +1,22 @@
+<?php
+/**
+ * The popups' "Join Link" — Figma component 1580:35189 (Briefcase 20 +
+ * "انضم كموزع أو شركة", Medium 12 in text/link). In the sign-in popup it sits
+ * under the sign-up prompt (1650:61251); in the sign-up popup, under Google
+ * (1650:61746). Rendered by the login popup template at both places.
+ *
+ * A plain link: the wizard is a page, not a popup step.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/** @var \Spartrak\B2bStorefront\ViewModel\JoinEntry $joinEntry */
+$joinEntry = $block->getData('join_entry');
+?>
+<?php if ($joinEntry->isVisible()): ?>
+    <a class="spartrak-auth__join" href="<?= $escaper->escapeUrl($joinEntry->getUrl()) ?>">
+        <span class="spartrak-auth__join-icon" aria-hidden="true"></span>
+        <span><?= $escaper->escapeHtml(__('Join as a distributor or business')) ?></span>
+    </a>
+<?php endif; ?>

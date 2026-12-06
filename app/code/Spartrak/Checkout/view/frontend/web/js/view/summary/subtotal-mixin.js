@@ -96,11 +96,55 @@ define([
                     inclTax = typeof this.isIncludingTaxDisplayed === 'function' &&
                         this.isIncludingTaxDisplayed();
 
+                var saved = this.spartrakDisplayedSavings(),
+                    totals = quote.getTotals()();
+
+                if (saved > 0 && totals) {
+                    return this.getFormattedPrice(
+                        Number((bothPrices || inclTax) && totals['subtotal_incl_tax'] !== undefined ?
+                            totals['subtotal_incl_tax'] : totals.subtotal) + saved
+                    );
+                }
+
                 if ((bothPrices || inclTax) && typeof this.getValueInclTax === 'function') {
                     return this.getValueInclTax();
                 }
 
                 return this.getValue();
+            },
+
+            /**
+             * DISPLAY-ONLY SAVINGS, added back so the subtotal reads BEFORE them.
+             *
+             * A total segment whose code ends in `_savings` states how much of
+             * the subtotal already came off the line prices; it changes no
+             * amount. Figma draws those summaries as "subtotal at the struck
+             * prices, minus the saving, equals the total":
+             *
+             *   spartrak_b2b_savings   a business tier (Spartrak_B2bPricing)
+             *   spartrak_rfq_savings   a quotation's discount (Spartrak_Rfq)
+             *
+             * Without adding them back the subtotal would already be net and
+             * the rows would not add up. The convention lives here, beside the
+             * subtotal it changes, so each module only has to name its segment.
+             *
+             * @return {Number}
+             */
+            spartrakDisplayedSavings: function () {
+                var totals = quote.getTotals()(),
+                    saved = 0;
+
+                if (!totals || !totals['total_segments']) {
+                    return 0;
+                }
+
+                totals['total_segments'].forEach(function (segment) {
+                    if (/_savings$/.test(segment.code)) {
+                        saved += -Number(segment.value) || 0;
+                    }
+                });
+
+                return saved > 0 ? saved : 0;
             }
         });
     };

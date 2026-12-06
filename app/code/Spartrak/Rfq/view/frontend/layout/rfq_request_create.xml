@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+  /rfq/request/create — Figma A1–A3. No account rail (Figma draws none): a
+  title bar and one centred card. Per customer, never cached. LCP is the
+  card heading (text); the only image is the 48px Excel icon, a CSS mask.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      layout="1column"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <head>
+        <css src="css/spartrak-rfq.css"/>
+    </head>
+    <body>
+        <attribute name="class" value="spartrak-rfq-page"/>
+        <referenceBlock name="page.main.title" remove="true"/>
+        <referenceContainer name="content">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.rfq.request.form"
+                   template="Spartrak_Rfq::request/form.phtml"
+                   cacheable="false">
+                <arguments>
+                    <argument name="form" xsi:type="object">Spartrak\Rfq\ViewModel\RequestForm</argument>
+                    <argument name="contact_details" xsi:type="object">Spartrak\Contact\ViewModel\ContactDetails</argument>
+                </arguments>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

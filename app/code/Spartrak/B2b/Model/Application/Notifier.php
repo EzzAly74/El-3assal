@@ -11,6 +11,7 @@ use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Framework\App\Area;
 use Magento\Framework\Mail\Template\TransportBuilder;
 use Magento\Framework\Translate\Inline\StateInterface;
+use Magento\Framework\Url as FrontendUrl;
 use Psr\Log\LoggerInterface;
 use Spartrak\B2b\Model\Config;
 use Spartrak\B2b\Model\Customer\AccountReader;
@@ -41,6 +42,7 @@ class Notifier
         private readonly AccountReader $accountReader,
         private readonly TransportBuilder $transportBuilder,
         private readonly StateInterface $inlineTranslation,
+        private readonly FrontendUrl $frontendUrl,
         private readonly LoggerInterface $logger
     ) {
     }
@@ -56,6 +58,10 @@ class Notifier
         );
     }
 
+    /**
+     * "Reject": refused for good. The reason is required (Reviewer::decline())
+     * and is the point of the email.
+     */
     public function rejected(CustomerInterface $customer, string $reason): void
     {
         $storeId = (int) $customer->getStoreId();
@@ -64,6 +70,27 @@ class Notifier
             $customer,
             $this->config->rejectedTemplate($storeId),
             ['reason' => $reason]
+        );
+    }
+
+    /**
+     * "Request changes": the admin's per-field and per-document notes, one per
+     * line, and a link to the page where the applicant edits them.
+     */
+    public function changesRequested(CustomerInterface $customer, string $notes): void
+    {
+        $storeId = (int) $customer->getStoreId();
+
+        $this->send(
+            $customer,
+            $this->config->changesTemplate($storeId),
+            [
+                'notes' => $notes,
+                'account_url' => $this->frontendUrl->setScope($storeId)->getUrl(
+                    'business/account',
+                    ['_scope' => $storeId, '_nosid' => true, '_secure' => true]
+                ),
+            ]
         );
     }
 
@@ -78,7 +105,13 @@ class Notifier
             return;
         }
 
-        $email = (string) $customer->getEmail();
+        // The business email from the application (Step 3, "البريد الإلكتروني
+        // للنشاط") first: it is the address the applicant gave for exactly
+        // this, and the received page promises the decision by email. An
+        // account created by phone has only a synthesized address, so the
+        // account email is the fallback, not the default.
+        $email = (string) ($this->accountReader->value($customer, Attributes::BUSINESS_EMAIL)
+            ?? $customer->getEmail());
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             // Spartrak_CustomerAuth signs shoppers in by phone and gives
             // accounts without an address a placeholder email. There is

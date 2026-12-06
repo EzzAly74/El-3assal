@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!--
+  Defaults for Stores › Configuration › Customers › B2B Accounts › Requests
+  for Quotation. The numbers are the ones Figma prints in its captions
+  (.claude/b2b-figma/03-rfq-quotations.md): «حتى ٥ ميجا», «عرض 1–4 من 16
+  طلب», «عرض 1–6 من 24 منتج». They are settings, not constants.
+
+  Each *_template default is the template id from etc/email_templates.xml,
+  which must be the config path with "/" turned into "_" (see the note in
+  Spartrak_B2b's email_templates.xml for what breaks otherwise).
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <spartrak_b2b>
+            <rfq>
+                <enabled>1</enabled>
+                <max_file_mb>5</max_file_mb>
+                <quotes_per_page>4</quotes_per_page>
+                <lines_per_page>6</lines_per_page>
+                <coupon_validity_days>7</coupon_validity_days>
+                <sender_identity>sales</sender_identity>
+                <sales_email/>
+                <received_template>spartrak_b2b_rfq_received_template</received_template>
+                <ready_template>spartrak_b2b_rfq_ready_template</ready_template>
+                <answered_template>spartrak_b2b_rfq_answered_template</answered_template>
+                <sales_template>spartrak_b2b_rfq_sales_template</sales_template>
+            </rfq>
+        </spartrak_b2b>
+        <sales>
+            <totals_sort>
+                <!-- Under the business savings row (15), above the discount (20). -->
+                <spartrak_rfq_savings>16</spartrak_rfq_savings>
+            </totals_sort>
+        </sales>
+    </default>
+</config>

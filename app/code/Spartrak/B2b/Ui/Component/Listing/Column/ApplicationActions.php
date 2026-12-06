@@ -52,7 +52,7 @@ class ApplicationActions extends Column
             }
 
             $item[$fieldName]['review'] = [
-                'href' => $this->urlBuilder->getUrl('customer/index/edit', ['id' => $item['entity_id']]),
+                'href' => $this->urlBuilder->getUrl('spartrak_b2b/application/review', ['id' => $item['entity_id']]),
                 'label' => __('Review'),
                 'hidden' => false,
             ];

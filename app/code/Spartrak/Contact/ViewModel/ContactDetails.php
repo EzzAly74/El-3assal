@@ -135,6 +135,18 @@ class ContactDetails implements ArgumentInterface
     }
 
     /**
+     * wa.me link for the configured WhatsApp number, or '' when none is set.
+     * For inline mentions such as the B2B wizard's help line (Figma
+     * 1618:51603, "… أو كلمنا على واتساب"), which link the word, not the number.
+     */
+    public function getWhatsAppHref(): string
+    {
+        $whatsApp = $this->config->getWhatsApp();
+
+        return $whatsApp === '' ? '' : 'https://wa.me/' . $this->digits($whatsApp, false);
+    }
+
+    /**
      * The one number the footer's bottom bar prints beside a handset icon.
      *
      * The first SHOWROOM line, not the hotline: the hotline already has its own

@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<!--
+  The "Join as a distributor or company" entry points, on every page.
+
+  Both are children of blocks the Spartrak theme already renders, and the
+  theme templates print them with getChildHtml(), which renders nothing when
+  this module is disabled — so the header and popup stay intact without it.
+
+  Visibility comes from the HTTP context (ViewModel\JoinEntry), never the
+  session, so both stay correct inside the full-page-cached header.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <!-- Desktop header "Business Button" (Figma 1618:51482). -->
+        <referenceBlock name="porto_header">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.b2b.join_button"
+                   template="Spartrak_B2bStorefront::header/join-button.phtml">
+                <arguments>
+                    <argument name="join_entry" xsi:type="object">Spartrak\B2bStorefront\ViewModel\JoinEntry</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
+
+        <!--
+          The same Business Button in the mobile menu drawer (client request
+          2026-12-03: Figma's mobile header has no button and no drawer frame
+          for it). The drawer block is ttl-cached, so it opts in to vary its
+          cache on the application state (Plugin\TopmenuApplicationStateCacheKey).
+        -->
+        <referenceBlock name="spartrak.mobile_nav_drawer">
+            <arguments>
+                <argument name="vary_by_b2b_application_state" xsi:type="boolean">true</argument>
+            </arguments>
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.b2b.drawer_join"
+                   template="Spartrak_B2bStorefront::header/join-button.phtml">
+                <arguments>
+                    <argument name="join_entry" xsi:type="object">Spartrak\B2bStorefront\ViewModel\JoinEntry</argument>
+                    <argument name="modifier" xsi:type="string">drawer</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
+
+        <!-- The popups' "Join Link" (Figma 1580:35189), in sign-in and sign-up. -->
+        <referenceBlock name="spartrak.auth_modal">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.b2b.join_link"
+                   template="Spartrak_B2bStorefront::auth/join-link.phtml">
+                <arguments>
+                    <argument name="join_entry" xsi:type="object">Spartrak\B2bStorefront\ViewModel\JoinEntry</argument>
+                </arguments>
+            </block>
+        </referenceBlock>
+    </body>
+</page>

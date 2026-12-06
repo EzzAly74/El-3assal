@@ -174,7 +174,51 @@
             $qtyOptions[] = $selectedQty;
             sort($qtyOptions);
         }
+
+        /*
+         * AN APPROVED BUSINESS ACCOUNT GETS A STEPPER, starting at 25 (Figma
+         * B2B Prices 1605:115537 desktop, 1615:138542 mobile). The view model
+         * is Spartrak_B2bPricing's, injected by that module's layout; without
+         * the module this is the retail dropdown, unchanged. The control is a
+         * native number input, so it is usable before and without the script
+         * that wires the two buttons.
+         */
+        /** @var \Spartrak\B2bPricing\ViewModel\BusinessQuantity|null $businessQty */
+        $businessQty = $block->getData('business_quantity');
+        $isBusinessQty = $businessQty !== null && $businessQty->isBusiness();
+        if ($isBusinessQty) {
+            $selectedQty = $businessQty->startingQty($_product, $selectedQty, $first, $step, $maxAllowed);
+        }
         ?>
+        <?php if ($isBusinessQty): ?>
+        <div class="field qty">
+            <label class="label" for="qty"><span><?= $escaper->escapeHtml(__('Qty')) ?>:</span></label>
+            <div class="control spartrak-qty-stepper"
+                 data-mage-init='{"Spartrak_B2bPricing/js/qty-stepper":{}}'>
+                <button type="button"
+                        class="spartrak-qty-stepper__button spartrak-qty-stepper__button--decrease"
+                        data-step="-1"
+                        aria-controls="qty"
+                        aria-label="<?= $escaper->escapeHtmlAttr(__('Decrease quantity')) ?>"></button>
+                <input type="number"
+                       name="qty"
+                       id="qty"
+                       inputmode="numeric"
+                       class="input-text qty spartrak-qty-stepper__value"
+                       title="<?= $escaper->escapeHtmlAttr(__('Qty')) ?>"
+                       value="<?= (int) $selectedQty ?>"
+                       min="<?= (int) $first ?>"
+                       step="<?= (int) $step ?>"
+                       <?php if ($maxAllowed > 0): ?>max="<?= (int) $maxAllowed ?>"<?php endif; ?>
+                       data-validate="<?= $escaper->escapeHtmlAttr(json_encode($block->getQuantityValidators())) ?>">
+                <button type="button"
+                        class="spartrak-qty-stepper__button spartrak-qty-stepper__button--increase"
+                        data-step="1"
+                        aria-controls="qty"
+                        aria-label="<?= $escaper->escapeHtmlAttr(__('Increase quantity')) ?>"></button>
+            </div>
+        </div>
+        <?php else: ?>
         <div class="field qty">
             <label class="label" for="qty"><span><?= $escaper->escapeHtml(__('Qty')) ?>:</span></label>
             <div class="control">
@@ -189,6 +233,7 @@
                 </select>
             </div>
         </div>
+        <?php endif; ?>
         <?php endif; ?>
         <div class="actions">
             <button type="submit"

@@ -114,5 +114,8 @@ return [
                 ]
             ]
         ]
-    ]
+    ],
+        'admin_locales_for_deploy' => [
+        'ar_EG'
+    ],
 ];

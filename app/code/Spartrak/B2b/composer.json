@@ -12,7 +12,8 @@
         "magento/module-eav": "*",
         "magento/module-email": "*",
         "magento/module-store": "*",
-        "magento/module-ui": "*"
+        "magento/module-ui": "*",
+        "spartrak/module-customer-address": "*"
     },
     "autoload": {
         "files": ["registration.php"],

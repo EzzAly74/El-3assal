@@ -19,7 +19,12 @@
                 -->
                 <approved_template>spartrak_b2b_notifications_approved_template</approved_template>
                 <rejected_template>spartrak_b2b_notifications_rejected_template</rejected_template>
+                <changes_template>spartrak_b2b_notifications_changes_template</changes_template>
             </notifications>
+            <documents>
+                <!-- Figma dropzone: "PDF أو JPG أو PNG · حتى ٥ ميجا". -->
+                <max_size_mb>5</max_size_mb>
+            </documents>
         </spartrak_b2b>
     </default>
 </config>

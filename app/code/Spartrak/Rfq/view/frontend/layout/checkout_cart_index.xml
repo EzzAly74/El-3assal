@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<!--
+  Figma C1 / C2 on the cart:
+   - the «وافقت على عرض السعر Q-1045» alert above the lines, once after
+     accepting (Block\Cart\AcceptedAlert; never cached — the cart is not);
+   - the «خصم عرض السعر Q-1045» summary row under the business savings row
+     (15), sort order 16 (also sales/totals_sort/spartrak_rfq_savings). Its
+     label comes from the total segment, which knows the request numbers.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceContainer name="checkout.cart.items">
+            <block class="Spartrak\Rfq\Block\Cart\AcceptedAlert"
+                   name="spartrak.rfq.cart.accepted"
+                   template="Spartrak_Rfq::cart/accepted-alert.phtml"
+                   before="-"
+                   cacheable="false"/>
+        </referenceContainer>
+        <referenceBlock name="checkout.cart.totals">
+            <arguments>
+                <argument name="jsLayout" xsi:type="array">
+                    <item name="components" xsi:type="array">
+                        <item name="block-totals" xsi:type="array">
+                            <item name="children" xsi:type="array">
+                                <item name="spartrak_rfq_savings" xsi:type="array">
+                                    <item name="component" xsi:type="string">Spartrak_Checkout/js/view/summary/savings</item>
+                                    <item name="sortOrder" xsi:type="string">16</item>
+                                    <item name="config" xsi:type="array">
+                                        <item name="segment" xsi:type="string">spartrak_rfq_savings</item>
+                                        <item name="useSegmentTitle" xsi:type="boolean">true</item>
+                                        <item name="title" xsi:type="string" translate="true">Quotation discount</item>
+                                    </item>
+                                </item>
+                            </item>
+                        </item>
+                    </item>
+                </argument>
+            </arguments>
+        </referenceBlock>
+    </body>
+</page>

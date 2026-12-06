@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+  The same savings row in the checkout's order summary. Needed as soon as the
+  cart has it: the subtotal row adds the savings back on both pages (the
+  subtotal component is shared), so a summary without this row would show a
+  subtotal that does not add up to its total.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceBlock name="checkout.root">
+            <arguments>
+                <argument name="jsLayout" xsi:type="array">
+                    <item name="components" xsi:type="array">
+                        <item name="checkout" xsi:type="array">
+                            <item name="children" xsi:type="array">
+                                <item name="sidebar" xsi:type="array">
+                                    <item name="children" xsi:type="array">
+                                        <item name="summary" xsi:type="array">
+                                            <item name="children" xsi:type="array">
+                                                <item name="totals" xsi:type="array">
+                                                    <item name="children" xsi:type="array">
+                                                        <item name="spartrak_b2b_savings" xsi:type="array">
+                                                            <item name="component" xsi:type="string">Spartrak_Checkout/js/view/summary/savings</item>
+                                                            <item name="sortOrder" xsi:type="string">15</item>
+                                                            <item name="config" xsi:type="array">
+                                                                <item name="segment" xsi:type="string">spartrak_b2b_savings</item>
+                                                                <item name="title" xsi:type="string" translate="true">You saved</item>
+                                                            </item>
+                                                        </item>
+                                                    </item>
+                                                </item>
+                                            </item>
+                                        </item>
+                                    </item>
+                                </item>
+                            </item>
+                        </item>
+                    </item>
+                </argument>
+            </arguments>
+        </referenceBlock>
+    </body>
+</page>

@@ -1,0 +1,25 @@
+<!--@subject {{trans "Quotation %number: %event" number=$increment_id event=$event_label}} @-->
+<!--@vars {
+"var increment_id":"Request Number",
+"var event_label":"What Happened",
+"var company_name":"Company Name",
+"var text":"Customer Text",
+"var admin_url":"Admin URL"
+} @-->
+
+{{template config_path="design/email/header_template"}}
+
+<p>{{trans "Quotation %number: %event" number=$increment_id event=$event_label}}</p>
+
+{{depend company_name}}
+<p>{{trans "Company: %company" company=$company_name}}</p>
+{{/depend}}
+
+{{depend text}}
+<p>{{trans "The customer wrote:"}}</p>
+<p>{{var text}}</p>
+{{/depend}}
+
+<p>{{trans "Open B2B › Quotations in the admin to handle it."}}</p>
+
+{{template config_path="design/email/footer_template"}}

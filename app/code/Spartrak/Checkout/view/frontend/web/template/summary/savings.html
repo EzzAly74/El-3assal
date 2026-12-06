@@ -1,0 +1,17 @@
+<!--
+/**
+ * A savings row (js/view/summary/savings.js). The markup is the theme's
+ * savings row (Magento_SalesRule/summary/discount.html: label, the info icon,
+ * the green amount), so every savings row looks the same in the cart and the
+ * checkout.
+ */
+-->
+<!-- ko if: isDisplayed() -->
+<div class="spartrak-total spartrak-total--savings">
+    <span class="spartrak-total__label">
+        <span data-bind="text: getTitle()"></span>
+        <span class="spartrak-total__info" aria-hidden="true"></span>
+    </span>
+    <span class="spartrak-total__value" data-bind="text: getValue()"></span>
+</div>
+<!-- /ko -->

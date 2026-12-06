@@ -1,0 +1,74 @@
+<?php
+/**
+ * Copyright © ElAssal for Trading & Supply. All rights reserved.
+ */
+
+declare(strict_types=1);
+
+namespace Spartrak\B2b\Model\DocumentType;
+
+use Magento\Framework\App\Request\DataPersistorInterface;
+use Magento\Ui\DataProvider\AbstractDataProvider;
+use Spartrak\B2b\Model\ResourceModel\DocumentType\CollectionFactory;
+
+/**
+ * Feeds the document-type edit form. A rejected save is restored from the
+ * data persistor, so the admin sees what they typed next to the error.
+ */
+class DataProvider extends AbstractDataProvider
+{
+    public const PERSIST_KEY = 'spartrak_b2b_document_type';
+
+    /** @var array<int, array<string, mixed>>|null */
+    private ?array $loadedData = null;
+
+    /**
+     * @param string $name
+     * @param string $primaryFieldName
+     * @param string $requestFieldName
+     * @param CollectionFactory $collectionFactory
+     * @param DataPersistorInterface $dataPersistor
+     * @param array<string, mixed> $meta
+     * @param array<string, mixed> $data
+     */
+    public function __construct(
+        $name,
+        $primaryFieldName,
+        $requestFieldName,
+        CollectionFactory $collectionFactory,
+        private readonly DataPersistorInterface $dataPersistor,
+        array $meta = [],
+        array $data = []
+    ) {
+        $this->collection = $collectionFactory->create();
+
+        parent::__construct($name, $primaryFieldName, $requestFieldName, $meta, $data);
+    }
+
+    /**
+     * @inheritDoc
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getData(): array
+    {
+        if ($this->loadedData !== null) {
+            return $this->loadedData;
+        }
+
+        $this->loadedData = [];
+
+        foreach ($this->collection->getItems() as $type) {
+            $this->loadedData[(int) $type->getId()] = $type->getData();
+        }
+
+        $persisted = $this->dataPersistor->get(self::PERSIST_KEY);
+
+        if (is_array($persisted)) {
+            $this->loadedData[(int) ($persisted['type_id'] ?? 0)] = $persisted;
+            $this->dataPersistor->clear(self::PERSIST_KEY);
+        }
+
+        return $this->loadedData;
+    }
+}

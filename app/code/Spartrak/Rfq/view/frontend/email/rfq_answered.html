@@ -1,0 +1,34 @@
+<!--@subject {{trans "We answered your request for a better price on %number" number=$increment_id}} @-->
+<!--@vars {
+"var customer_name":"Customer Name",
+"var increment_id":"Request Number",
+"var quote_url":"Quotation URL",
+"var message":"Sales Team Message",
+"var coupon_code":"Coupon Code",
+"var has_coupon":"Has Coupon"
+} @-->
+
+{{template config_path="design/email/header_template"}}
+
+<p class="greeting">{{trans "Hello %name," name=$customer_name}}</p>
+
+{{if has_coupon}}
+<p>
+    {{trans "The sales team sent you an extra discount coupon for quotation %number. Apply it from the coupon card on the quotation and see the new price." number=$increment_id}}
+</p>
+<p><strong>{{var coupon_code}}</strong></p>
+{{else}}
+<p>
+    {{trans "We reviewed your request on quotation %number. This is the best price we can offer for these quantities; you can accept the quotation or decline it." number=$increment_id}}
+</p>
+{{/if}}
+
+{{depend message}}
+<p>{{var message}}</p>
+{{/depend}}
+
+<p>
+    <a href="{{var quote_url}}">{{trans "Review the quotation"}}</a>
+</p>
+
+{{template config_path="design/email/footer_template"}}

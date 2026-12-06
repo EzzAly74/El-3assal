@@ -23,6 +23,8 @@ namespace Spartrak\B2bPricing\Model\Price;
  *               retail special while its window is open
  *   effective = the special when it is actually lower, otherwise the original
  *   final     = effective, less the tier's percentage
+ *   reference = what the B2B shopper sees struck: the audience price when it
+ *               has one, otherwise the list price (see reference())
  *
  * The caller decides which figures those are (Observer\ProjectB2bPrices in
  * PHP, Model\Indexer\Price\B2bPriceModifier in SQL); this class only knows
@@ -44,6 +46,29 @@ namespace Spartrak\B2bPricing\Model\Price;
 class Calculator
 {
     public const SCALE = 4;
+
+    /**
+     * The price a B2B shopper sees as the product's own price: the one a tier
+     * discount is struck against, and the only one shown without a tier.
+     *
+     * Figma's B2B prices frames (desktop 1605:115537 / 1606:124871, mobile
+     * 1615:138542 / 1615:139179): an approved company sees ONE price, its
+     * business price, with no struck list price and no badge; a company in a
+     * tier sees that business price struck and the tier price beside it. So
+     * the business price is the base, not a special against the list price.
+     *
+     * No audience price for this product (or one keyed in at or above the
+     * list price) leaves the list price as the base, and the shopper buys on
+     * retail terms, retail special included.
+     */
+    public function reference(float $original, ?float $audiencePrice): float
+    {
+        if ($audiencePrice === null || $audiencePrice <= 0.0 || $audiencePrice >= $original) {
+            return $original;
+        }
+
+        return $audiencePrice;
+    }
 
     /**
      * The price in force before any tier discount.

@@ -234,6 +234,21 @@ body.spartrak-drawer-open {
 }
 
 // ---------------------------------------------------------------------------
+// "Join as a distributor or company" (Spartrak_B2bStorefront, client request
+// 2026-12-03). Figma has no drawer frame for it, so it is the header's own
+// Business Button (Figma 1618:51482, _utility-header.less) unchanged, on the
+// row panel's 16px gutter. The header hides that button below the collapse
+// breakpoint; this (0,2,0) rule keeps the drawer copy visible there.
+// ---------------------------------------------------------------------------
+.spartrak-mobile-drawer__join {
+  padding-inline: 16px;
+}
+
+.spartrak-header__business.spartrak-header__business--drawer {
+  display: inline-flex;
+}
+
+// ---------------------------------------------------------------------------
 // Profile row — node 645:39280
 // ---------------------------------------------------------------------------
 .spartrak-mobile-drawer__profile {

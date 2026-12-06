@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace Spartrak\B2bPricing\Model;
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Store\Model\ScopeInterface;
 
 /**
  * How the automatic tiers decide who qualifies.
@@ -32,6 +33,8 @@ class Config
     public const XML_WINDOW_MONTHS = 'spartrak_b2b/tier_qualification/window_months';
 
     public const XML_ORDER_STATES = 'spartrak_b2b/tier_qualification/order_states';
+
+    public const XML_BUSINESS_DEFAULT_QTY = 'spartrak_b2b/storefront_pricing/default_qty';
 
     public function __construct(
         private readonly ScopeConfigInterface $scopeConfig
@@ -71,5 +74,23 @@ class Config
         $raw = (string) $this->scopeConfig->getValue(self::XML_ORDER_STATES);
 
         return array_values(array_filter(array_map('trim', explode(',', $raw))));
+    }
+
+    /**
+     * The quantity a business shopper's product page starts at (Figma: 25 on
+     * every approved B2B frame). A prefill, not a minimum: an enforced
+     * minimum is Magento's own per-group "Minimum Qty Allowed in Shopping
+     * Cart", which this does not duplicate. Website scope, unlike the tier
+     * settings above: it is a storefront presentation choice.
+     */
+    public function businessDefaultQty(int|string|null $websiteId = null): int
+    {
+        $qty = (int) $this->scopeConfig->getValue(
+            self::XML_BUSINESS_DEFAULT_QTY,
+            ScopeInterface::SCOPE_WEBSITE,
+            $websiteId
+        );
+
+        return max(1, $qty);
     }
 }

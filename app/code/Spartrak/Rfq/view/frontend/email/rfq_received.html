@@ -1,0 +1,20 @@
+<!--@subject {{trans "We received your quotation request %number" number=$increment_id}} @-->
+<!--@vars {
+"var customer_name":"Customer Name",
+"var increment_id":"Request Number",
+"var quote_url":"Quotation URL"
+} @-->
+
+{{template config_path="design/email/header_template"}}
+
+<p class="greeting">{{trans "Hello %name," name=$customer_name}}</p>
+
+<p>
+    {{trans "We received your request %number. We will review your file, price the parts and email you as soon as the quotation is ready." number=$increment_id}}
+</p>
+
+<p>
+    <a href="{{var quote_url}}">{{trans "Follow your quotations"}}</a>
+</p>
+
+{{template config_path="design/email/footer_template"}}

@@ -48,15 +48,17 @@ class Reject extends Action implements HttpPostActionInterface
             $changed = $this->reviewer->reject(
                 $customerId,
                 (string) $this->getRequest()->getParam('reason', ''),
-                $this->adminUserId()
+                $this->adminUserId(),
+                $this->notes('field_notes'),
+                $this->notes('document_notes')
             );
 
             if ($changed) {
                 $this->messageManager->addSuccessMessage(
-                    __('The application is rejected. The customer keeps their account at retail prices.')
+                    __('The application is sent back to the applicant with your notes. They have been emailed.')
                 );
             } else {
-                $this->messageManager->addNoticeMessage(__('This application was already rejected.'));
+                $this->messageManager->addNoticeMessage(__('This application is already waiting for changes from the applicant.'));
             }
         } catch (NoSuchEntityException $e) {
             $this->messageManager->addErrorMessage(__('That customer no longer exists.'));
@@ -70,6 +72,32 @@ class Reject extends Action implements HttpPostActionInterface
         }
 
         return $this->redirectBack($customerId);
+    }
+
+    /**
+     * The review page's per-field / per-document notes (`field_notes[code]`).
+     * Anything that is not a flat string map is ignored rather than trusted;
+     * ReviewFlags drops empty notes and bounds the rest.
+     *
+     * @return array<string, string>
+     */
+    private function notes(string $param): array
+    {
+        $raw = $this->getRequest()->getParam($param);
+
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $notes = [];
+
+        foreach ($raw as $code => $message) {
+            if (is_string($code) && is_scalar($message)) {
+                $notes[$code] = (string) $message;
+            }
+        }
+
+        return $notes;
     }
 
     private function adminUserId(): ?int

@@ -1,0 +1,20 @@
+{
+    "name": "spartrak/module-b2b-storefront",
+    "description": "The storefront side of SpareTrak B2B accounts: the 'Join as a distributor or company' entry points, the four-step join wizard (phone + OTP account creation, business details, admin-managed documents and terms) and the application-received page. Rules live in spartrak/module-b2b; this module only renders and routes.",
+    "type": "magento2-module",
+    "license": "proprietary",
+    "require": {
+        "php": "~8.2.0||~8.3.0||~8.4.0",
+        "magento/framework": "*",
+        "magento/module-customer": "*",
+        "magento/module-quote": "*",
+        "magento/module-theme": "*",
+        "spartrak/module-b2b": "*",
+        "spartrak/module-customer-auth": "*",
+        "spartrak/module-customer-address": "*"
+    },
+    "autoload": {
+        "files": ["registration.php"],
+        "psr-4": {"Spartrak\\B2bStorefront\\": ""}
+    }
+}

@@ -16,6 +16,7 @@ use Spartrak\B2b\Model\AccountType;
 use Spartrak\B2b\Model\ApplicationStatus;
 use Spartrak\B2b\Model\Group\BaseGroups;
 use Spartrak\B2b\Model\Group\GroupResolver;
+use Spartrak\B2b\Model\Group\ManagedGroups;
 use Spartrak\B2b\Model\Group\TierGroupResolverInterface;
 
 /**
@@ -36,10 +37,13 @@ class GroupResolverTest extends TestCase
 
     private GroupResolver $resolver;
 
+    private ManagedGroups&MockObject $managedGroups;
+
     protected function setUp(): void
     {
         $this->baseGroups = $this->createMock(BaseGroups::class);
         $this->tierGroups = $this->createMock(TierGroupResolverInterface::class);
+        $this->managedGroups = $this->createMock(ManagedGroups::class);
 
         $retailGroup = $this->createMock(GroupInterface::class);
         $retailGroup->method('getId')->willReturn(self::RETAIL_GROUP_ID);
@@ -51,7 +55,8 @@ class GroupResolverTest extends TestCase
             $this->baseGroups,
             $this->tierGroups,
             $groupManagement,
-            $this->createMock(LoggerInterface::class)
+            $this->createMock(LoggerInterface::class),
+            $this->managedGroups
         );
     }
 
@@ -137,5 +142,39 @@ class GroupResolverTest extends TestCase
             self::DISTRIBUTOR_GROUP_ID,
             $this->resolver->resolve(AccountType::DISTRIBUTOR, ApplicationStatus::APPROVED, null, 1)
         );
+    }
+
+    /**
+     * A cancelled business account: no type any more, still in "B2B
+     * Distributor". Keeping that group would keep business prices.
+     */
+    public function testACustomerWithNoTypeInAManagedGroupGoesBackToRetail(): void
+    {
+        $this->managedGroups->method('codeOf')->with(self::DISTRIBUTOR_GROUP_ID)->willReturn('B2B Distributor');
+
+        self::assertSame(
+            self::RETAIL_GROUP_ID,
+            $this->resolver->retailFallback(self::DISTRIBUTOR_GROUP_ID, 1)
+        );
+    }
+
+    public function testATierGroupIsManagedToo(): void
+    {
+        $this->managedGroups->method('codeOf')->willReturn('B2B Distributor - Gold');
+
+        self::assertSame(
+            self::RETAIL_GROUP_ID,
+            $this->resolver->retailFallback(self::GOLD_DISTRIBUTOR_GROUP_ID, 1)
+        );
+    }
+
+    /**
+     * A group an admin chose by hand (wholesale, staff) is never overridden.
+     */
+    public function testACustomerWithNoTypeInAnUnmanagedGroupIsLeftAlone(): void
+    {
+        $this->managedGroups->method('codeOf')->willReturn('Wholesale');
+
+        self::assertNull($this->resolver->retailFallback(3, 1));
     }
 }

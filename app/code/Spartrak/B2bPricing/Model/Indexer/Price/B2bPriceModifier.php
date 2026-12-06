@@ -234,10 +234,19 @@ class B2bPriceModifier implements PriceModifierInterface
         $retailPrice = (string) $this->joinAttributeProcessor->process($select, 'price');
         $retailSpecial = $this->activeRetailSpecial($select);
 
-        // ONE LIST PRICE FOR EVERYBODY. `price` is what the storefront
-        // strikes through whoever is looking, so it is also what belongs in
-        // the index's original-price column.
         $original = (string) $connection->getIfNullSql($retailPrice, 0);
+
+        // THE REFERENCE, for the index's original-price column: the audience
+        // price when the product has one below the list price, otherwise the
+        // list price — what Model\Price\Projector writes into `price` at
+        // runtime (Calculator::reference()). Figma's B2B frames strike the
+        // business price under a tier and show it alone without one, so the
+        // list price is not this audience's regular price.
+        $reference = (string) $connection->getCheckSql(
+            sprintf('%1$s IS NOT NULL AND %1$s > 0 AND %1$s < %2$s', $b2bPrice, $original),
+            $b2bPrice,
+            $original
+        );
 
         // AN AUDIENCE PRICE *IS* THAT AUDIENCE'S SPECIAL, and it REPLACES the
         // retail offer rather than competing with it: a price negotiated with
@@ -290,7 +299,7 @@ class B2bPriceModifier implements PriceModifierInterface
         }
 
         $select->columns([
-            $priceTable->getOriginalPriceField() => $original,
+            $priceTable->getOriginalPriceField() => $reference,
             $priceTable->getFinalPriceField() => $final,
             $priceTable->getMinPriceField() => $final,
             $priceTable->getMaxPriceField() => $final,

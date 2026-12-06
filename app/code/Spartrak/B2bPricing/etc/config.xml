@@ -23,6 +23,16 @@
                 <order_states>complete</order_states>
                 <cron_expr>0 3 * * *</cron_expr>
             </tier_qualification>
+            <!-- Figma's B2B frames prefill 25 on the product page. -->
+            <storefront_pricing>
+                <default_qty>25</default_qty>
+            </storefront_pricing>
         </spartrak_b2b>
+        <!-- The business savings row, between the subtotal (10) and the discount (20). -->
+        <sales>
+            <totals_sort>
+                <spartrak_b2b_savings>15</spartrak_b2b_savings>
+            </totals_sort>
+        </sales>
     </default>
 </config>

@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- B2B › Quotations › a request: one template block (Block\Adminhtml\Request\Edit). -->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceContainer name="content">
+            <block class="Spartrak\Rfq\Block\Adminhtml\Request\Edit"
+                   name="spartrak_rfq.request.edit"
+                   template="Spartrak_Rfq::request/edit.phtml"
+                   aclResource="Spartrak_Rfq::requests"/>
+        </referenceContainer>
+    </body>
+</page>

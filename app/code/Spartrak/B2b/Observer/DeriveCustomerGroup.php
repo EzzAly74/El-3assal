@@ -56,6 +56,8 @@ class DeriveCustomerGroup implements ObserverInterface
 
         $accountType = $this->stringOrNull($customer->getData(Attributes::ACCOUNT_TYPE));
         if ($accountType === null) {
+            $this->applyRetailFallback($customer);
+
             return;
         }
 
@@ -81,6 +83,43 @@ class DeriveCustomerGroup implements ObserverInterface
         }
 
         if ($groupId !== null && (int) $customer->getGroupId() !== $groupId) {
+            $customer->setGroupId($groupId);
+        }
+    }
+
+    /**
+     * A record that CARRIES an empty account type — the key is present, the
+     * value is blank — had its type cleared: a cancelled business account
+     * (Application\Cancellation) or an admin emptying the field. That is the
+     * only case GroupResolver::retailFallback() is asked about.
+     *
+     * A record that does not carry the key at all is a partial save, and the
+     * rule in the class header still holds for it: it is left alone, so the
+     * failure direction stays "keeps the group they had".
+     */
+    private function applyRetailFallback(Customer $customer): void
+    {
+        if (!$customer->hasData(Attributes::ACCOUNT_TYPE)) {
+            return;
+        }
+
+        $currentGroupId = $customer->getGroupId() === null ? null : (int) $customer->getGroupId();
+
+        try {
+            $groupId = $this->groupResolver->retailFallback(
+                $currentGroupId,
+                $customer->getStoreId() === null ? null : (int) $customer->getStoreId()
+            );
+        } catch (LocalizedException $e) {
+            $this->logger->error(
+                'Spartrak_B2b: could not check the group of customer ' . var_export($customer->getId(), true),
+                ['exception' => $e]
+            );
+
+            return;
+        }
+
+        if ($groupId !== null && $currentGroupId !== $groupId) {
             $customer->setGroupId($groupId);
         }
     }

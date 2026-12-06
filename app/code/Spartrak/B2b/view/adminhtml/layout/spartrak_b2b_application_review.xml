@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!--
+  B2B › Applications › Review. One template block; see
+  Controller\Adminhtml\Application\Review.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceContainer name="content">
+            <block class="Spartrak\B2b\Block\Adminhtml\Application\Review"
+                   name="spartrak_b2b.application.review"
+                   template="Spartrak_B2b::application/review.phtml"
+                   aclResource="Spartrak_B2b::applications"/>
+        </referenceContainer>
+    </body>
+</page>

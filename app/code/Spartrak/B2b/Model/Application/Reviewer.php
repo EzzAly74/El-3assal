@@ -18,7 +18,7 @@ use Spartrak\B2b\Model\Customer\AccountReader;
 use Spartrak\B2b\Model\Customer\Attributes;
 
 /**
- * Approving and rejecting a B2B application — the only two writes that change
+ * Approving, sending back and rejecting a B2B application — the only two writes that change
  * what a business customer pays.
  *
  * The group is NOT set here. Observer\DeriveCustomerGroup does it on save,
@@ -38,7 +38,9 @@ class Reviewer
         private readonly AccountReader $accountReader,
         private readonly Notifier $notifier,
         private readonly ManagerInterface $eventManager,
-        private readonly DateTime $dateTime
+        private readonly DateTime $dateTime,
+        private readonly History $history,
+        private readonly ReviewFlags $reviewFlags
     ) {
     }
 
@@ -62,6 +64,10 @@ class Reviewer
 
         $saved = $this->customerRepository->save($customer);
 
+        // Requests for changes are answered once the account is approved.
+        $this->reviewFlags->clear($customerId);
+        $this->history->record($customerId, History::APPROVED);
+
         $this->eventManager->dispatch(
             'spartrak_b2b_application_approved',
             ['customer' => $saved, 'admin_user_id' => $adminUserId]
@@ -73,15 +79,38 @@ class Reviewer
     }
 
     /**
+     * "Request changes": the application goes back to the applicant, who
+     * edits it in place on My Account › حساب الأعمال (Figma 1598:81094).
+     *
+     * The admin's notes ARE the request (client, 2026-12-03: no separate
+     * reason box): each attaches a message to one field (keyed by the Step 3
+     * field name) or one document (keyed by its type code), replaces whatever
+     * the previous request flagged, and is listed in the email. At least one
+     * note is required — otherwise the applicant is told to change something
+     * without being told what. `$reason` is optional extra text (the customer
+     * page's "Revoke" prompt still sends one).
+     *
+     * @param array<string, string> $fieldNotes
+     * @param array<string, string> $documentNotes
      * @throws LocalizedException
      * @throws NoSuchEntityException
      */
-    public function reject(int $customerId, string $reason, ?int $adminUserId): bool
-    {
+    public function reject(
+        int $customerId,
+        string $reason,
+        ?int $adminUserId,
+        array $fieldNotes = [],
+        array $documentNotes = []
+    ): bool {
         $reason = trim($reason);
-        if ($reason === '') {
+        $notes = array_values(array_filter(
+            array_map('trim', array_merge(array_values($fieldNotes), array_values($documentNotes))),
+            static fn (string $note): bool => $note !== ''
+        ));
+
+        if ($reason === '' && $notes === []) {
             throw new LocalizedException(
-                __('Enter a reason for rejecting this application.')
+                __('Write a note on at least one field or document so the applicant knows what to change.')
             );
         }
 
@@ -96,8 +125,59 @@ class Reviewer
 
         $saved = $this->customerRepository->save($customer);
 
+        $this->reviewFlags->replace($customerId, $fieldNotes, $documentNotes);
+        $this->history->record($customerId, History::CHANGES_REQUESTED);
+
         $this->eventManager->dispatch(
             'spartrak_b2b_application_rejected',
+            ['customer' => $saved, 'admin_user_id' => $adminUserId, 'reason' => $reason]
+        );
+
+        $this->notifier->changesRequested(
+            $saved,
+            implode("\n", array_map(static fn (string $line): string => '• ' . $line, array_merge(
+                $reason !== '' ? [$reason] : [],
+                $notes
+            )))
+        );
+
+        return true;
+    }
+
+    /**
+     * "Reject": the application is refused for good. The reason is required,
+     * kept on the record and emailed — it is the only thing the applicant is
+     * told. The customer keeps their account at retail prices; the
+     * application can no longer be edited (Draft::isEditable()).
+     *
+     * @throws LocalizedException
+     * @throws NoSuchEntityException
+     */
+    public function decline(int $customerId, string $reason, ?int $adminUserId): bool
+    {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            throw new LocalizedException(__('Enter the reason for rejecting this application.'));
+        }
+
+        $customer = $this->loadApplicant($customerId);
+
+        if ($this->accountReader->status($customer) === ApplicationStatus::DECLINED) {
+            return false;
+        }
+
+        $this->stamp($customer, ApplicationStatus::DECLINED, $adminUserId);
+        $customer->setCustomAttribute(Attributes::REJECTION_REASON, $reason);
+
+        $saved = $this->customerRepository->save($customer);
+
+        // Notes from an earlier "request changes" no longer apply.
+        $this->reviewFlags->clear($customerId);
+        $this->history->record($customerId, History::DECLINED);
+
+        $this->eventManager->dispatch(
+            'spartrak_b2b_application_declined',
             ['customer' => $saved, 'admin_user_id' => $adminUserId, 'reason' => $reason]
         );
 
@@ -117,6 +197,14 @@ class Reviewer
         if (!$this->accountReader->isApplicant($customer)) {
             throw new LocalizedException(
                 __('Customer %1 has not applied for a business account.', $customerId)
+            );
+        }
+
+        // A draft is an unfinished form: approving it would grant business
+        // prices to an account whose required documents may not exist.
+        if (!$this->accountReader->isSubmitted($customer)) {
+            throw new LocalizedException(
+                __('Customer %1 has not submitted their business application yet.', $customerId)
             );
         }
 

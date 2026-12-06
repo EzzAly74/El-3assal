@@ -33,5 +33,35 @@
              parent="Spartrak_B2b::b2b"
              action="spartrak_b2b/application/index"
              resource="Spartrak_B2b::applications"/>
+        <!--
+          Client rules 2-4 (2026-12-02): what the storefront application asks
+          for is managed here: the registration-number fields (Application
+          Fields, client 2026-12-03), the documents and the terms.
+          sortOrder leaves 20-40 for Spartrak_B2bPricing's entries.
+        -->
+        <add id="Spartrak_B2b::application_fields"
+             title="Application Fields"
+             translate="title"
+             module="Spartrak_B2b"
+             sortOrder="55"
+             parent="Spartrak_B2b::b2b"
+             action="spartrak_b2b/applicationfield/index"
+             resource="Spartrak_B2b::application_fields"/>
+        <add id="Spartrak_B2b::document_types"
+             title="Application Documents"
+             translate="title"
+             module="Spartrak_B2b"
+             sortOrder="60"
+             parent="Spartrak_B2b::b2b"
+             action="spartrak_b2b/documenttype/index"
+             resource="Spartrak_B2b::document_types"/>
+        <add id="Spartrak_B2b::terms"
+             title="Terms and Conditions"
+             translate="title"
+             module="Spartrak_B2b"
+             sortOrder="70"
+             parent="Spartrak_B2b::b2b"
+             action="spartrak_b2b/terms/index"
+             resource="Spartrak_B2b::terms"/>
     </menu>
 </config>

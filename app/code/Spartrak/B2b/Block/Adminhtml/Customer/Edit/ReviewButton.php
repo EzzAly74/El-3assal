@@ -64,7 +64,8 @@ abstract class ReviewButton extends GenericButton
             return null;
         }
 
-        return $this->accountReader->isApplicant($customer) ? $customer : null;
+        // Submitted only: a draft has nothing to decide yet (ApplicationStatus).
+        return $this->accountReader->isSubmitted($customer) ? $customer : null;
     }
 
     protected function accountReader(): AccountReader

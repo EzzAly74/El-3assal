@@ -446,6 +446,10 @@ $googleButton = static function () use ($block, $googleSignIn): string {
                         <?= $block->escapeHtml(__('Sign up')) ?>
                     </button>
                 </p>
+
+                <?php /* B2B "Join Link" — under the sign-up prompt here (Figma
+                         1650:61251), under Google in the sign-up step. */ ?>
+                <?= $block->getChildHtml('spartrak.b2b.join_link') ?>
             </form>
 
             <?= /* @noEscape */ $orText() ?>
@@ -487,6 +491,7 @@ $googleButton = static function () use ($block, $googleSignIn): string {
 
             <?= /* @noEscape */ $orText() ?>
             <?= /* @noEscape */ $googleButton() ?>
+            <?= $block->getChildHtml('spartrak.b2b.join_link') ?>
         </section>
 
         <!-- ======================= Sign up — verify ======================== -->

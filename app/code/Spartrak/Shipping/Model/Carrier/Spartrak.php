@@ -116,9 +116,16 @@ class Spartrak extends AbstractCarrier implements CarrierInterface
         /** @var Result $result */
         $result = $this->rateResultFactory->create();
 
+        // Free shipping granted to this cart — a cart price rule's "Free
+        // Shipping" action, or a quotation the sales team marked «الشحن
+        // مجاني» (Spartrak_Rfq) — prices every tier at 0, as core's flat-rate
+        // and table-rate carriers do. Without this the flag was ignored and a
+        // free-shipping promise was charged.
+        $free = (bool) $request->getFreeShipping();
+
         foreach ([self::METHOD_STANDARD, self::METHOD_EXPRESS] as $method) {
             if ($this->isMethodEnabled($method)) {
-                $result->append($this->buildRate($method));
+                $result->append($this->buildRate($method, $free));
             }
         }
 
@@ -133,9 +140,9 @@ class Spartrak extends AbstractCarrier implements CarrierInterface
      * separate cost to record. Setting cost to 0 instead would misreport margin
      * on every shipping line in the sales reports.
      */
-    private function buildRate(string $methodCode): Method
+    private function buildRate(string $methodCode, bool $free = false): Method
     {
-        $price = $this->methodPrice($methodCode);
+        $price = $free ? 0.0 : $this->methodPrice($methodCode);
 
         /** @var Method $rate */
         $rate = $this->rateMethodFactory->create();

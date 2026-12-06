@@ -1,0 +1,302 @@
+<?php
+/**
+ * One quotation — Figma B2 (in review), B3/D1 (ready), B5 (accepted), B7
+ * (declined), D3 (better price requested), D4/D4·a (coupon), D5 (price kept).
+ * What each state shows is ViewModel\QuoteView's decision; this only draws.
+ *
+ * Layout: the back bar, then a 960 main column (band, header, content) and a
+ * 360 side column (summary + actions, coupon, decline reason, files, notes).
+ * Mobile: one column, main first; the parts table keeps every column and
+ * scrolls sideways (Figma does not turn it into cards).
+ *
+ * B6 (decline) and D2 (better price) are native <dialog>s holding real forms
+ * with the form key; quote-view.js only calls showModal()/close(). Accept and
+ * the coupon toggle are plain POST forms that need no script.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/** @var \Spartrak\Rfq\ViewModel\QuoteView $view */
+$view = $block->getData('quote');
+$quote = $view->getQuote();
+if ($quote === null) {
+    return;
+}
+$id = (int) $quote->getId();
+$pill = $view->getPill();
+$band = $view->getBand();
+$priced = $view->isPriced();
+$files = $view->getFiles();
+$coupon = $view->getCoupon();
+$timeline = $view->getTimeline();
+$customerNote = $view->getCustomerNote();
+$declineReason = $view->getDeclineReason();
+$salesNote = $view->getSalesNote();
+$formKey = $block->getBlockHtml('formkey');
+$illustration = $block->getViewFileUrl('images/illustrations/rfq-files-folders.svg');
+$ticket = static fn (string $file): string => $block->getViewFileUrl('images/icons/' . $file);
+?>
+<div class="spartrak-rfq spartrak-rfq--quote" data-mage-init='{"Spartrak_Rfq/js/quote-view": {}}'>
+
+    <div class="spartrak-rfq-titlebar">
+        <a class="spartrak-rfq-titlebar__back" href="<?= $escaper->escapeUrl($view->getListUrl()) ?>"
+           aria-label="<?= $escaper->escapeHtmlAttr(__('Back to quotations')) ?>"><span class="spartrak-rfq-titlebar__arrow" aria-hidden="true"></span></a>
+        <p class="spartrak-rfq-titlebar__title"><?= $escaper->escapeHtml(__('Back to quotations')) ?></p>
+    </div>
+
+    <div class="spartrak-rfq-quote">
+        <div class="spartrak-rfq-quote__main">
+            <?php if ($band !== null): ?>
+                <div class="spartrak-rfq-band spartrak-rfq-band--<?= $escaper->escapeHtmlAttr($band['modifier']) ?>" role="status">
+                    <h2 class="spartrak-rfq-band__title"><?= $escaper->escapeHtml($band['title']) ?></h2>
+                    <p class="spartrak-rfq-band__body"><?= $escaper->escapeHtml($band['body']) ?></p>
+                </div>
+            <?php endif; ?>
+
+            <div class="spartrak-rfq-quote__header">
+                <span class="spartrak-rfq-pill spartrak-rfq-pill--<?= $escaper->escapeHtmlAttr($pill['modifier']) ?>"><?= $escaper->escapeHtml($pill['label']) ?></span>
+                <h1 class="spartrak-rfq-quote__number"><?= $escaper->escapeHtml(__('Request %1', $view->getNumber())) ?></h1>
+                <p class="spartrak-rfq-quote__sent"><?= $escaper->escapeHtml($view->getSentLine()) ?></p>
+            </div>
+
+            <?php if (!$priced): ?>
+                <div class="spartrak-rfq-empty">
+                    <img class="spartrak-rfq-empty__art" src="<?= $escaper->escapeUrl($illustration) ?>"
+                         width="140" height="140" alt="" loading="lazy" decoding="async"/>
+                    <h2 class="spartrak-rfq-empty__title"><?= $escaper->escapeHtml(__('We are still preparing the quotation')) ?></h2>
+                    <p class="spartrak-rfq-empty__body"><?= $escaper->escapeHtml(__('We are reviewing your file and pricing the parts; you will receive an email as soon as the quotation is ready.')) ?></p>
+                </div>
+            <?php else: ?>
+                <?php $lines = $view->getLines(); $linePager = $view->getLinePager(); ?>
+                <section class="spartrak-rfq-items" id="spartrak-rfq-lines" aria-labelledby="spartrak-rfq-items-title">
+                    <h2 class="spartrak-rfq-items__title" id="spartrak-rfq-items-title">
+                        <?= $escaper->escapeHtml(__('Products')) ?>
+                        <span class="spartrak-rfq-items__count"><?= (int) $view->getItemsCount() ?></span>
+                    </h2>
+                    <div class="spartrak-rfq-table" tabindex="0" role="region" aria-labelledby="spartrak-rfq-items-title">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="spartrak-rfq-table__part"><?= $escaper->escapeHtml(__('Part number')) ?></th>
+                                    <th scope="col" class="spartrak-rfq-table__sku"><?= $escaper->escapeHtml(__('SKU')) ?></th>
+                                    <th scope="col" class="spartrak-rfq-table__name"><?= $escaper->escapeHtml(__('Description')) ?></th>
+                                    <th scope="col" class="spartrak-rfq-table__qty"><?= $escaper->escapeHtml(__('Quantity')) ?></th>
+                                    <th scope="col" class="spartrak-rfq-table__price"><?= $escaper->escapeHtml(__('Unit price (EGP)')) ?></th>
+                                    <th scope="col" class="spartrak-rfq-table__discount"><?= $escaper->escapeHtml(__('Discount')) ?></th>
+                                    <th scope="col" class="spartrak-rfq-table__total"><?= $escaper->escapeHtml(__('Total (EGP)')) ?></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($lines as $line): ?>
+                                    <tr>
+                                        <td dir="ltr"><?= $escaper->escapeHtml($line['part_number']) ?></td>
+                                        <td dir="ltr"><?= $escaper->escapeHtml($line['sku']) ?></td>
+                                        <td class="spartrak-rfq-table__name"><?= $escaper->escapeHtml($line['name']) ?></td>
+                                        <td><?= $escaper->escapeHtml($line['qty']) ?></td>
+                                        <td class="spartrak-rfq-table__price">
+                                            <?php if (!$line['available']): ?>
+                                                <span class="spartrak-rfq-table__missing"><?= $escaper->escapeHtml(__('Not available')) ?></span>
+                                            <?php else: ?>
+                                                <?php if ($line['struck']): ?>
+                                                    <s class="spartrak-rfq-table__was"><?= $escaper->escapeHtml($line['original']) ?></s>
+                                                <?php endif; ?>
+                                                <span><?= $escaper->escapeHtml($line['net']) ?></span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="spartrak-rfq-table__discount"><?= $escaper->escapeHtml($line['discount']) ?></td>
+                                        <td><?= $escaper->escapeHtml($line['total']) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?= /* @noEscape */ $block->getChildBlock('pager')
+                        ?->setData('state', $linePager)
+                        ->setData('numbers', $view->getLinePageNumbers())
+                        ->setData('urls', $view->getLinePageUrls())
+                        ->setData('caption', (string) __('Showing %1–%2 of %3 products', $linePager['from'], $linePager['to'], $linePager['total']))
+                        ->toHtml() ?>
+                </section>
+
+                <?php if ($salesNote !== ''): ?>
+                    <div class="spartrak-rfq-alert" role="note">
+                        <span class="spartrak-rfq-alert__bubble" aria-hidden="true"><span class="spartrak-rfq-alert__icon"></span></span>
+                        <div class="spartrak-rfq-alert__text">
+                            <p class="spartrak-rfq-alert__title"><?= $escaper->escapeHtml(__('Note from the sales team')) ?></p>
+                            <p class="spartrak-rfq-alert__body"><?= /* @noEscape */ nl2br($escaper->escapeHtml($salesNote)) ?></p>
+                        </div>
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
+        </div>
+
+        <aside class="spartrak-rfq-quote__side">
+            <?php if ($priced): ?>
+                <?php $summary = $view->getSummary(); ?>
+                <section class="spartrak-rfq-side" aria-labelledby="spartrak-rfq-summary-title">
+                    <h2 class="spartrak-rfq-side__title" id="spartrak-rfq-summary-title"><?= $escaper->escapeHtml(__('Quotation summary')) ?></h2>
+                    <dl class="spartrak-rfq-summary">
+                        <?php foreach ($summary['rows'] as $row): ?>
+                            <div class="spartrak-rfq-summary__row<?= $row['modifier'] !== '' ? ' spartrak-rfq-summary__row--' . $escaper->escapeHtmlAttr($row['modifier']) : '' ?>">
+                                <dt><?= $escaper->escapeHtml($row['label']) ?></dt>
+                                <dd><?= $escaper->escapeHtml($row['value']) ?></dd>
+                            </div>
+                        <?php endforeach; ?>
+                        <div class="spartrak-rfq-summary__row spartrak-rfq-summary__row--total">
+                            <dt><?= $escaper->escapeHtml(__('Total')) ?></dt>
+                            <dd><?= $escaper->escapeHtml($summary['total']) ?></dd>
+                        </div>
+                    </dl>
+
+                    <div class="spartrak-rfq-actions">
+                        <?php if ($view->canAccept()): ?>
+                            <form method="post" action="<?= $escaper->escapeUrl($view->getActionUrl('accept')) ?>">
+                                <?= /* @noEscape */ $formKey ?>
+                                <input type="hidden" name="id" value="<?= $id ?>"/>
+                                <button type="submit" class="spartrak-rfq-button spartrak-rfq-button--primary"><?= $escaper->escapeHtml(__('Accept the quotation')) ?></button>
+                            </form>
+                        <?php endif; ?>
+                        <?php if ($view->canNegotiate()): ?>
+                            <button type="button" class="spartrak-rfq-button spartrak-rfq-button--neutral" data-rfq-open="negotiate">
+                                <span class="spartrak-rfq-button__refresh" aria-hidden="true"></span>
+                                <?= $escaper->escapeHtml(__('Ask for a better price')) ?>
+                            </button>
+                        <?php endif; ?>
+                        <?php if ($view->canDecline()): ?>
+                            <button type="button" class="spartrak-rfq-button spartrak-rfq-button--danger-outline" data-rfq-open="decline"><?= $escaper->escapeHtml(__('Decline')) ?></button>
+                        <?php endif; ?>
+                        <?php if ($view->canNegotiate()): ?>
+                            <p class="spartrak-rfq-actions__note"><?= $escaper->escapeHtml(__('You can ask for a better price only once.')) ?></p>
+                        <?php endif; ?>
+                        <?php if ($view->getStatus() === \Spartrak\Rfq\Model\Status::ACCEPTED): ?>
+                            <a class="spartrak-rfq-button spartrak-rfq-button--primary" href="<?= $escaper->escapeUrl($view->getCartUrl()) ?>">
+                                <span class="spartrak-rfq-button__bag" aria-hidden="true"></span>
+                                <?= $escaper->escapeHtml(__('Go to cart')) ?>
+                            </a>
+                        <?php elseif ($view->getStatus() === \Spartrak\Rfq\Model\Status::DECLINED): ?>
+                            <a class="spartrak-rfq-button spartrak-rfq-button--primary" href="<?= $escaper->escapeUrl($view->getCreateUrl()) ?>">
+                                <?= $escaper->escapeHtml(__('Request a new quotation')) ?>
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                </section>
+            <?php endif; ?>
+
+            <?php if ($coupon !== null): ?>
+                <section class="spartrak-rfq-side" aria-labelledby="spartrak-rfq-coupon-title">
+                    <h2 class="spartrak-rfq-side__title" id="spartrak-rfq-coupon-title"><?= $escaper->escapeHtml(__('A discount coupon for you')) ?></h2>
+                    <div class="spartrak-rfq-coupon<?= $coupon['applied'] ? ' spartrak-rfq-coupon--applied' : '' ?>">
+                        <img class="spartrak-rfq-coupon__shape" src="<?= $escaper->escapeUrl($ticket($coupon['applied'] ? 'rfq-ticket-applied.svg' : 'rfq-ticket.svg')) ?>"
+                             width="328" height="74" alt="" decoding="async"/>
+                        <span class="spartrak-rfq-coupon__icon" aria-hidden="true"></span>
+                        <span class="spartrak-rfq-coupon__text">
+                            <span class="spartrak-rfq-coupon__code" dir="ltr"><?= $escaper->escapeHtml($coupon['code']) ?></span>
+                            <span class="spartrak-rfq-coupon__offer"><?= $escaper->escapeHtml($coupon['applied'] ? $coupon['saving'] : $coupon['offer']) ?></span>
+                        </span>
+                        <span class="spartrak-rfq-coupon__perforation" aria-hidden="true"></span>
+                        <form class="spartrak-rfq-coupon__form" method="post" action="<?= $escaper->escapeUrl($view->getActionUrl('coupon')) ?>">
+                            <?= /* @noEscape */ $formKey ?>
+                            <input type="hidden" name="id" value="<?= $id ?>"/>
+                            <input type="hidden" name="apply" value="<?= $coupon['applied'] ? '0' : '1' ?>"/>
+                            <button type="submit" class="spartrak-rfq-button spartrak-rfq-button--inverse">
+                                <?= $escaper->escapeHtml($coupon['applied'] ? __('Remove') : __('Apply')) ?>
+                            </button>
+                        </form>
+                    </div>
+                    <p class="spartrak-rfq-coupon__footer"><?= $escaper->escapeHtml($coupon['footer']) ?></p>
+                </section>
+            <?php endif; ?>
+
+            <?php if ($declineReason !== ''): ?>
+                <section class="spartrak-rfq-side" aria-labelledby="spartrak-rfq-reason-title">
+                    <h2 class="spartrak-rfq-side__title" id="spartrak-rfq-reason-title"><?= $escaper->escapeHtml(__('Reason for declining')) ?></h2>
+                    <p class="spartrak-rfq-side__text"><?= /* @noEscape */ nl2br($escaper->escapeHtml($declineReason)) ?></p>
+                </section>
+            <?php endif; ?>
+
+            <?php if ($files['request'] !== null || $files['quotation'] !== null): ?>
+                <section class="spartrak-rfq-side" aria-labelledby="spartrak-rfq-files-title">
+                    <h2 class="spartrak-rfq-side__title" id="spartrak-rfq-files-title"><?= $escaper->escapeHtml(__('Files')) ?></h2>
+                    <?php foreach (['quotation' => __('Quotation (PDF)'), 'request' => __('The file you uploaded')] as $type => $label): ?>
+                        <?php if ($files[$type] !== null): ?>
+                            <div class="spartrak-rfq-file">
+                                <span class="spartrak-rfq-file__label"><?= $escaper->escapeHtml($label) ?></span>
+                                <div class="spartrak-rfq-file__row">
+                                    <span class="spartrak-rfq-file__tile" aria-hidden="true"><span class="spartrak-rfq-file__icon"></span></span>
+                                    <span class="spartrak-rfq-file__name" dir="ltr"><?= $escaper->escapeHtml($files[$type]['name']) ?></span>
+                                    <a class="spartrak-rfq-file__download" href="<?= $escaper->escapeUrl($files[$type]['url']) ?>"
+                                       aria-label="<?= $escaper->escapeHtmlAttr(__('Download %1', $files[$type]['name'])) ?>"><?= $escaper->escapeHtml(__('Download')) ?></a>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </section>
+            <?php endif; ?>
+
+            <?php if ($timeline !== []): ?>
+                <section class="spartrak-rfq-side" aria-labelledby="spartrak-rfq-notes-title">
+                    <h2 class="spartrak-rfq-side__title" id="spartrak-rfq-notes-title"><?= $escaper->escapeHtml(__('Notes')) ?></h2>
+                    <ol class="spartrak-rfq-timeline">
+                        <?php foreach ($timeline as $entry): ?>
+                            <li class="spartrak-rfq-timeline__entry<?= $entry['sales'] ? ' spartrak-rfq-timeline__entry--sales' : '' ?>">
+                                <span class="spartrak-rfq-timeline__title"><?= $escaper->escapeHtml($entry['title']) ?></span>
+                                <span class="spartrak-rfq-timeline__body"><?= /* @noEscape */ nl2br($escaper->escapeHtml($entry['body'])) ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ol>
+                </section>
+            <?php elseif ($customerNote !== ''): ?>
+                <section class="spartrak-rfq-side" aria-labelledby="spartrak-rfq-note-title">
+                    <h2 class="spartrak-rfq-side__title" id="spartrak-rfq-note-title"><?= $escaper->escapeHtml(__('Your notes')) ?></h2>
+                    <p class="spartrak-rfq-side__text"><?= /* @noEscape */ nl2br($escaper->escapeHtml($customerNote)) ?></p>
+                </section>
+            <?php endif; ?>
+        </aside>
+    </div>
+
+    <?php if ($view->canDecline()): ?>
+        <?php /* B6 / B6·f */ ?>
+        <dialog class="spartrak-rfq-dialog" aria-labelledby="spartrak-rfq-decline-title" data-rfq-dialog="decline">
+            <form method="post" action="<?= $escaper->escapeUrl($view->getActionUrl('decline')) ?>" class="spartrak-rfq-dialog__form">
+                <?= /* @noEscape */ $formKey ?>
+                <input type="hidden" name="id" value="<?= $id ?>"/>
+                <div class="spartrak-rfq-dialog__text">
+                    <h2 class="spartrak-rfq-dialog__title" id="spartrak-rfq-decline-title"><?= $escaper->escapeHtml(__('You don\'t agree with the quotation?')) ?></h2>
+                    <p class="spartrak-rfq-dialog__lede"><?= $escaper->escapeHtml(__('The quotation will be closed and the discount will not be added to your cart. You can request a new quotation at any time.')) ?></p>
+                </div>
+                <div class="spartrak-rfq-form__field">
+                    <label class="spartrak-rfq-form__label spartrak-rfq-form__label--small" for="spartrak-rfq-decline-reason"><?= $escaper->escapeHtml(__('Reason (optional)')) ?></label>
+                    <textarea class="spartrak-rfq-form__textarea" id="spartrak-rfq-decline-reason" name="reason" maxlength="2000"
+                              placeholder="<?= $escaper->escapeHtmlAttr(__('For example: we found a lower price, or we don\'t need these parts now')) ?>"></textarea>
+                </div>
+                <div class="spartrak-rfq-dialog__actions">
+                    <button type="submit" class="spartrak-rfq-button spartrak-rfq-button--danger"><?= $escaper->escapeHtml(__('Decline the quotation')) ?></button>
+                    <button type="button" class="spartrak-rfq-button spartrak-rfq-button--ghost" data-rfq-close><?= $escaper->escapeHtml(__('Go back')) ?></button>
+                </div>
+            </form>
+        </dialog>
+    <?php endif; ?>
+
+    <?php if ($view->canNegotiate()): ?>
+        <?php /* D2 */ ?>
+        <dialog class="spartrak-rfq-dialog" aria-labelledby="spartrak-rfq-negotiate-title" data-rfq-dialog="negotiate">
+            <form method="post" action="<?= $escaper->escapeUrl($view->getActionUrl('negotiate')) ?>" class="spartrak-rfq-dialog__form">
+                <?= /* @noEscape */ $formKey ?>
+                <input type="hidden" name="id" value="<?= $id ?>"/>
+                <div class="spartrak-rfq-dialog__text">
+                    <h2 class="spartrak-rfq-dialog__title" id="spartrak-rfq-negotiate-title"><?= $escaper->escapeHtml(__('Request a price change')) ?></h2>
+                    <p class="spartrak-rfq-dialog__lede"><?= $escaper->escapeHtml(__('The sales team will review your note and answer you. You can request a price change only once.')) ?></p>
+                </div>
+                <div class="spartrak-rfq-form__field">
+                    <label class="spartrak-rfq-form__label spartrak-rfq-form__label--small" for="spartrak-rfq-negotiate-note"><?= $escaper->escapeHtml(__('Your note (optional)')) ?></label>
+                    <textarea class="spartrak-rfq-form__textarea" id="spartrak-rfq-negotiate-note" name="note" maxlength="2000"></textarea>
+                </div>
+                <div class="spartrak-rfq-dialog__actions">
+                    <button type="submit" class="spartrak-rfq-button spartrak-rfq-button--primary"><?= $escaper->escapeHtml(__('Send the request')) ?></button>
+                    <button type="button" class="spartrak-rfq-button spartrak-rfq-button--ghost" data-rfq-close><?= $escaper->escapeHtml(__('Go back')) ?></button>
+                </div>
+            </form>
+        </dialog>
+    <?php endif; ?>
+</div>

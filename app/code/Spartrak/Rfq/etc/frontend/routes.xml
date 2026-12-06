@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!--
+  /rfq/* — route id and frontName are both `rfq`, so the layout handles are
+  rfq_request_create, rfq_quote_index, rfq_quote_view.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:App/etc/routes.xsd">
+    <router id="standard">
+        <route id="rfq" frontName="rfq">
+            <module name="Spartrak_Rfq"/>
+        </route>
+    </router>
+</config>

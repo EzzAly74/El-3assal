@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+  /rfq/quote — «عروض الأسعار» (Figma B1 / B1·e): an account page with the
+  rail, like «حساب الأعمال». LCP is the card title; the empty state's 140px
+  illustration is lazy with fixed dimensions.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      layout="2columns-left"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <update handle="customer_account"/>
+    <head>
+        <css src="css/spartrak-rfq.css"/>
+    </head>
+    <body>
+        <referenceContainer name="content">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="spartrak.rfq.quote.list"
+                   template="Spartrak_Rfq::quote/list.phtml"
+                   cacheable="false">
+                <arguments>
+                    <argument name="quotes" xsi:type="object">Spartrak\Rfq\ViewModel\QuoteList</argument>
+                </arguments>
+                <block class="Magento\Framework\View\Element\Template" name="spartrak.rfq.quote.list.pager" as="pager"
+                       template="Spartrak_Rfq::pager.phtml"/>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

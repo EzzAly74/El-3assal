@@ -1,5 +1,34 @@
 Home Page (CMS) & HEADER & FOOTER
 
+VERIFIED (read off the file 2026-09-08 via the Figma MCP):
+  595-15067  desktop CATEGORY TILES stage ("الفئات الأكثر بحثا").
+  595-15115  desktop "Flash Deals Section" — the best-sellers RAIL. OWNS the
+             blueprint backdrop, as its first child 595:15116 ("Screenshot
+             2026-06-16 at 4.02.07 PM 2", x=-3 y=228, 1444x800). The frame
+             clips, so the plate shows only in the band below the rail panel.
+  595-15329  desktop "Top Products Container" — the split/promo section
+             (.spartrak-home-split--has-promo). Does NOT have the blueprint.
+             Its only decorations are the two ellipses (595:15464/15465) and
+             the promo photograph (595:15472). The plate's absolute box does
+             overlap this section, which is what makes it LOOK like it owns
+             it — it does not.
+  647-57295  MOBILE category tiles. 647-57296 is its stage, i.e. the two are
+             parent and child, not two sections. Renders as header + card
+             rail on the navy+blueprint stage; the eyebrow (647:57298 at
+             x=781), the 70px headline (647:57303 at x=606) and the product
+             artwork are OUTSIDE the 440 frame, which is overflow-clip, so
+             the design does not show them.
+  647-57337  MOBILE "Trending Products Section" — the rail after the tiles.
+             Also no blueprint child, on either breakpoint.
+  647-57783  MOBILE video showcase list. 647-57785 is one card's media frame
+             and 647-57787 its overlay. NOTE: get_metadata returns 647:57785
+             as an EMPTY frame — use get_design_context on it instead, which
+             returns the full overlay structure. The overlay is metrically
+             identical to desktop (p-20, three 48px controls, gap 12, 179px
+             text column) and carries margin-right:-159px, i.e. the design
+             resolves 159px of overflow by overlapping the caption with the
+             buttons. That overlap IS the "video text disappears" defect.
+
 DESKTOP
 https://www.figma.com/design/6FRlQfPIncVUvNiJLn2kbT/Elassal-e-commerce?node-id=595-14462&m=dev
 https://www.figma.com/design/6FRlQfPIncVUvNiJLn2kbT/Elassal-e-commerce?node-id=473-2531&m=dev
@@ -78,6 +107,7 @@ https://www.figma.com/design/6FRlQfPIncVUvNiJLn2kbT/Elassal-e-commerce?node-id=5
 https://www.figma.com/design/6FRlQfPIncVUvNiJLn2kbT/Elassal-e-commerce?node-id=572-15611&m=dev
 https://www.figma.com/design/6FRlQfPIncVUvNiJLn2kbT/Elassal-e-commerce?node-id=573-20993&m=dev
 https://www.figma.com/design/6FRlQfPIncVUvNiJLn2kbT/Elassal-e-commerce?node-id=562-18126&m=dev
+https://www.figma.com/design/6FRlQfPIncVUvNiJLn2kbT/Elassal-e-commerce?node-id=821-17158&m=dev
 
 MOBILE (RESPONSIVE)
 https://www.figma.com/design/6FRlQfPIncVUvNiJLn2kbT/Elassal-e-commerce?node-id=689-19897&m=dev

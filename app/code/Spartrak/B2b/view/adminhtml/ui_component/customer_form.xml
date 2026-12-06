@@ -45,4 +45,22 @@
             </settings>
         </field>
     </fieldset>
+    <!--
+      3. The documents the applicant uploaded in the storefront wizard, with a
+         download link each (Block\Adminhtml\Customer\Documents). The files are
+         outside the web root; the links go through an ACL-checked controller.
+    -->
+    <fieldset name="spartrak_b2b_documents" sortOrder="900">
+        <settings>
+            <label translate="true">B2B Application Documents</label>
+            <collapsible>true</collapsible>
+        </settings>
+        <htmlContent name="spartrak_b2b_documents_content">
+            <!-- aclResource, not core's `acl`: the layout reader treats `acl` as a deprecated alias. -->
+            <block aclResource="Spartrak_B2b::applications"
+                   class="Spartrak\B2b\Block\Adminhtml\Customer\Documents"
+                   name="spartrak_b2b_customer_documents"
+                   template="Spartrak_B2b::customer/documents.phtml"/>
+        </htmlContent>
+    </fieldset>
 </form>

@@ -1010,3 +1010,62 @@ button.spartrak-search__submit {
         display: none;
     }
 }
+
+// ---------------------------------------------------------------------------
+// B2B "Business Button" — Figma 1618:51482 (Spartrak_B2bStorefront
+// header/join-button.phtml). A 40px pill: 1px border/default on bg/surface,
+// radius 100, padding 6 at the circle's side and 14 at the label's, gap 8;
+// label Price/Small (Medium 14/1.3, text/primary); 28px bg/brand-subtle circle
+// with the exported Briefcase 16. Desktop only: Figma's mobile header has no
+// such button (1669:121678), and the popups carry the Join link instead.
+// ---------------------------------------------------------------------------
+.spartrak-header__business {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 40px;
+    padding-block: 0;
+    padding-inline: 6px 14px;
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-pill);
+    background: var(--color-bg-surface);
+    color: var(--color-text-primary);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    text-decoration: none;
+
+    &:hover,
+    &:visited {
+        color: var(--color-text-primary);
+        text-decoration: none;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-border-focus);
+        outline-offset: 2px;
+    }
+}
+
+.spartrak-header__business-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-pill);
+    background: var(--color-bg-brand-subtle);
+}
+
+.spartrak-header__business-icon {
+    .spartrak-icon('b2b-briefcase-16.svg'; 16px; var(--color-text-brand));
+}
+
+@media (max-width: @breakpoint-header-collapse) {
+    .spartrak-header__business {
+        display: none;
+    }
+}

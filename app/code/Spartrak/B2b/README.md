@@ -105,6 +105,36 @@ Verify afterwards:
   The server-side derivation is unconditional; a JavaScript `disabled` binding
   would be a second, weaker copy of the same rule.
 
+## The storefront application (2026-12-02)
+
+`Spartrak_B2bStorefront` renders the join wizard. The rules it uses live here:
+
+| | where |
+|---|---|
+| `draft` status: started in the wizard, not submitted; not reviewable | `Model\ApplicationStatus`, `AccountReader::isSubmitted()` |
+| Which registration numbers each type is asked for, and which are required | Config › B2B Accounts › Application Form; `Model\Form\FieldRequirements` |
+| Which documents each type uploads, and which are required | **B2B › Application Documents**; `Model\DocumentTypeRepository` |
+| Terms and conditions, which are also the account-type policy | **B2B › Terms and Conditions** (rich-text editor, Arabic and English); `Model\Terms\TermsRepository` |
+| Step 3 validation, run again at submit | `Model\Application\DetailsValidator` |
+| Draft lifecycle and submit | `Model\Application\Draft` |
+| Uploaded files: under `var/`, type sniffed from content, ACL-checked download | `Model\Document\Storage`, `UploadValidator`; the customer page's "B2B Application Documents" tab |
+
+Phase 2 (My Account › حساب الأعمال) adds:
+
+| | where |
+|---|---|
+| Review page: the application, per-field and per-document notes, "Request changes", Approve | **B2B › Applications › Review**; `Controller\Adminhtml\Application\Review` |
+| What the admin asked to fix, on the exact field or document | `spartrak_b2b_review_flag`; `Model\Application\ReviewFlags` |
+| The application's history ("سجل الطلب") | `spartrak_b2b_application_event`; `Model\Application\History` |
+| A rejected application edited and sent again | `Draft::resubmit()` |
+| The application as label/value rows, for the customer and the admin alike | `Model\Application\Summary` |
+| Cancelling an approved business account | `Model\Application\Cancellation`; events `spartrak_b2b_account_cancel_before` / `spartrak_b2b_account_cancelled` |
+| No account type but still in a B2B group → the default group | `GroupResolver::retailFallback()`, asked only when the save carries a cleared type |
+
+No CMS blocks are involved anywhere (client instruction). Decision emails go
+to the application's business email; an account created by phone has only a
+synthesized address.
+
 ## Extending it
 
 Adding a field to the application is a data patch that registers one more

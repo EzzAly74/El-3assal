@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<!--
+  The «خصم عرض السعر» row in the checkout's order summary too: the shared
+  subtotal row adds every *_savings segment back on both pages, so a summary
+  without the row would not add up.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceBlock name="checkout.root">
+            <arguments>
+                <argument name="jsLayout" xsi:type="array">
+                    <item name="components" xsi:type="array">
+                        <item name="checkout" xsi:type="array">
+                            <item name="children" xsi:type="array">
+                                <item name="sidebar" xsi:type="array">
+                                    <item name="children" xsi:type="array">
+                                        <item name="summary" xsi:type="array">
+                                            <item name="children" xsi:type="array">
+                                                <item name="totals" xsi:type="array">
+                                                    <item name="children" xsi:type="array">
+                                                        <item name="spartrak_rfq_savings" xsi:type="array">
+                                                            <item name="component" xsi:type="string">Spartrak_Checkout/js/view/summary/savings</item>
+                                                            <item name="sortOrder" xsi:type="string">16</item>
+                                                            <item name="config" xsi:type="array">
+                                                                <item name="segment" xsi:type="string">spartrak_rfq_savings</item>
+                                                                <item name="useSegmentTitle" xsi:type="boolean">true</item>
+                                                                <item name="title" xsi:type="string" translate="true">Quotation discount</item>
+                                                            </item>
+                                                        </item>
+                                                    </item>
+                                                </item>
+                                            </item>
+                                        </item>
+                                    </item>
+                                </item>
+                            </item>
+                        </item>
+                    </item>
+                </argument>
+            </arguments>
+        </referenceBlock>
+    </body>
+</page>

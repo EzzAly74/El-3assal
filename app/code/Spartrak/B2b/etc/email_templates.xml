@@ -32,6 +32,12 @@
               type="html"
               module="Spartrak_B2b"
               area="frontend"/>
+    <template id="spartrak_b2b_notifications_changes_template"
+              label="B2B Application Changes Requested"
+              file="application_changes.html"
+              type="html"
+              module="Spartrak_B2b"
+              area="frontend"/>
     <template id="spartrak_b2b_notifications_rejected_template"
               label="B2B Application Rejected"
               file="application_rejected.html"

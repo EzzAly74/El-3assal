@@ -1,0 +1,89 @@
+<?php
+/**
+ * "استلمنا طلبك" — Figma 1618:51998 (desktop) / 1618:53173 (mobile).
+ *
+ * The stepper shows every step completed, then the success glyph, the copy,
+ * the status box and the two actions. Everything shown is read from the saved
+ * application (ViewModel\Received), so a refresh shows the same page.
+ *
+ * "تابع حالة طلبك" goes to My Account. Phase 2 adds the account's business
+ * section (حساب الأعمال), which then becomes the link's destination.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/** @var \Spartrak\B2bStorefront\ViewModel\Received $received */
+$received = $block->getData('received');
+/** @var \Spartrak\B2bStorefront\ViewModel\Wizard $wizard */
+$wizard = $block->getData('wizard');
+?>
+<div class="spartrak-b2b spartrak-b2b--received">
+    <nav class="spartrak-b2b__stepper" aria-label="<?= $escaper->escapeHtmlAttr(__('Application steps')) ?>">
+        <ol class="spartrak-b2b__steps">
+            <?php $steps = $wizard->getSteps(); ?>
+            <?php $lastIndex = count($steps) - 1; ?>
+            <?php foreach ($steps as $index => $step): ?>
+                <li class="spartrak-b2b__step is-done<?= $index === $lastIndex ? ' spartrak-b2b__step--last' : '' ?>">
+                    <span class="spartrak-b2b__step-track" aria-hidden="true">
+                        <span class="spartrak-b2b__step-tile">
+                            <span class="spartrak-b2b__icon spartrak-b2b__icon--done"></span>
+                        </span>
+                        <span class="spartrak-b2b__step-line"></span>
+                    </span>
+                    <span class="spartrak-b2b__step-label"><?= $escaper->escapeHtml($step['label']) ?></span>
+                </li>
+            <?php endforeach; ?>
+        </ol>
+    </nav>
+
+    <div class="spartrak-b2b__main">
+        <section class="spartrak-b2b__section spartrak-b2b__done" aria-labelledby="spartrak-b2b-done-title">
+            <span class="spartrak-b2b__icon spartrak-b2b__icon--success" aria-hidden="true"></span>
+            <header class="spartrak-b2b__head">
+                <h1 class="spartrak-b2b__title" id="spartrak-b2b-done-title"><?= $escaper->escapeHtml(__('We received your request')) ?></h1>
+                <p class="spartrak-b2b__done-copy">
+                    <?= $escaper->escapeHtml(__('We will review your details within 2 to 4 working days and email you the result. Until your account is activated, you can keep shopping at retail prices.')) ?>
+                </p>
+            </header>
+
+            <dl class="spartrak-b2b__summary">
+                <div class="spartrak-b2b__summary-row">
+                    <dt><?= $escaper->escapeHtml(__('Account type')) ?></dt>
+                    <dd><?= $escaper->escapeHtml($received->getAccountTypeLabel()) ?></dd>
+                </div>
+                <div class="spartrak-b2b__summary-row">
+                    <dt><?= $escaper->escapeHtml(__('Business name')) ?></dt>
+                    <dd><?= $escaper->escapeHtml($received->getBusinessName()) ?></dd>
+                </div>
+                <?php $documents = $received->getDocumentsSummary(); ?>
+                <?php if ($documents !== ''): ?>
+                    <div class="spartrak-b2b__summary-row">
+                        <dt><?= $escaper->escapeHtml(__('Documents')) ?></dt>
+                        <dd><?= $escaper->escapeHtml($documents) ?></dd>
+                    </div>
+                <?php endif; ?>
+                <div class="spartrak-b2b__summary-row">
+                    <dt><?= $escaper->escapeHtml(__('Request status')) ?></dt>
+                    <dd>
+                        <span class="spartrak-b2b__pill spartrak-b2b__pill--pending">
+                            <span class="spartrak-b2b__icon spartrak-b2b__icon--clock" aria-hidden="true"></span>
+                            <?= $escaper->escapeHtml(__('Under review')) ?>
+                        </span>
+                    </dd>
+                </div>
+            </dl>
+
+            <div class="spartrak-b2b__actions spartrak-b2b__actions--stacked">
+                <a class="spartrak-b2b__button spartrak-b2b__button--primary"
+                   href="<?= $escaper->escapeUrl($block->getUrl('business/account')) ?>">
+                    <?= $escaper->escapeHtml(__('Follow your request')) ?>
+                </a>
+                <a class="spartrak-b2b__button spartrak-b2b__button--secondary"
+                   href="<?= $escaper->escapeUrl($block->getBaseUrl()) ?>">
+                    <?= $escaper->escapeHtml(__('Continue shopping')) ?>
+                </a>
+            </div>
+        </section>
+    </div>
+</div>

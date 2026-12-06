@@ -70,6 +70,34 @@ class DeriveCustomerGroupTest extends TestCase
         $this->observer->execute($this->observerFor($customer));
     }
 
+    /**
+     * The type was cleared on this record (a cancelled business account):
+     * the resolver decides whether the group it still sits in must go.
+     */
+    public function testAClearedAccountTypeAsksForTheRetailFallback(): void
+    {
+        $customer = $this->customer([Attributes::ACCOUNT_TYPE => '', 'group_id' => 5]);
+
+        $this->groupResolver->expects(self::once())->method('retailFallback')->with(5, 1)->willReturn(1);
+        $customer->expects(self::once())->method('setGroupId')->with(1);
+
+        $this->observer->execute($this->observerFor($customer));
+    }
+
+    /**
+     * A partial save that does not carry the type at all is not asked about:
+     * it must never demote anybody.
+     */
+    public function testAPartialSaveWithoutTheTypeIsNotAskedAboutTheFallback(): void
+    {
+        $customer = $this->customer(['group_id' => 5]);
+
+        $this->groupResolver->expects(self::never())->method('retailFallback');
+        $customer->expects(self::never())->method('setGroupId');
+
+        $this->observer->execute($this->observerFor($customer));
+    }
+
     public function testACustomerAlreadyInTheRightGroupIsNotRewritten(): void
     {
         $customer = $this->customer([
@@ -123,12 +151,15 @@ class DeriveCustomerGroupTest extends TestCase
         // be told to add them rather than replace them.
         $customer = $this->getMockBuilder(Customer::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getData', 'getId', 'getGroupId'])
+            ->onlyMethods(['getData', 'hasData', 'getId', 'getGroupId'])
             ->addMethods(['getStoreId', 'setGroupId'])
             ->getMock();
 
         $customer->method('getData')->willReturnCallback(
             static fn (string $key) => $data[$key] ?? null
+        );
+        $customer->method('hasData')->willReturnCallback(
+            static fn (string $key): bool => array_key_exists($key, $data)
         );
         $customer->method('getId')->willReturn(42);
         $customer->method('getStoreId')->willReturn(1);

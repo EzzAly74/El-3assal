@@ -1,0 +1,170 @@
+<?php
+/**
+ * Copyright © ElAssal for Trading & Supply. All rights reserved.
+ */
+
+declare(strict_types=1);
+
+namespace Spartrak\B2bPricing\Test\Unit\Model\Price;
+
+use Magento\Catalog\Model\Product;
+use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
+use PHPUnit\Framework\TestCase;
+use Spartrak\B2bPricing\Model\Price\AudienceGroups;
+use Spartrak\B2bPricing\Model\Price\Calculator;
+use Spartrak\B2bPricing\Model\Price\Projector;
+use Spartrak\B2bPricing\Model\Tier\Exclusions;
+
+/**
+ * Figma's B2B Prices frames, on a REAL catalog product:
+ *
+ *   retail                 896.25 struck, 849.99      (untouched)
+ *   company, no tier       810.00 alone               1605:115537
+ *   company, tier 10%      810.00 struck, 729.00      1606:124871
+ *
+ * @covers \Spartrak\B2bPricing\Model\Price\Projector
+ */
+class ProjectorTest extends TestCase
+{
+    private const RETAIL = 1;
+    private const COMPANY = 10;
+    private const COMPANY_GOLD = 11;
+
+    private Projector $projector;
+
+    protected function setUp(): void
+    {
+        $groups = $this->createMock(AudienceGroups::class);
+        $groups->method('forGroup')->willReturnCallback(static fn (int $id): ?array => match ($id) {
+            self::COMPANY => ['audience' => 'company', 'discount' => 0.0, 'tier_id' => null],
+            self::COMPANY_GOLD => ['audience' => 'company', 'discount' => 10.0, 'tier_id' => 7],
+            default => null,
+        });
+
+        $exclusions = $this->createMock(Exclusions::class);
+        $exclusions->method('excludedAmong')->willReturn([]);
+
+        $timezone = $this->createMock(TimezoneInterface::class);
+        $timezone->method('isScopeDateInInterval')->willReturn(true);
+
+        $this->projector = new Projector($groups, new Calculator(), $exclusions, $timezone);
+    }
+
+    public function testAnUntieredCompanySeesItsBusinessPriceAlone(): void
+    {
+        $product = $this->product(['b2b_company_price' => '810']);
+
+        $this->projector->projectAll([$product], self::COMPANY);
+
+        self::assertSame(810.0, (float) $product->getData('price'));
+        self::assertNull($product->getData('special_price'));
+    }
+
+    public function testATierStrikesTheBusinessPrice(): void
+    {
+        $product = $this->product(['b2b_company_price' => '810']);
+
+        $this->projector->projectAll([$product], self::COMPANY_GOLD);
+
+        self::assertSame(810.0, (float) $product->getData('price'));
+        self::assertSame(729.0, (float) $product->getData('special_price'));
+    }
+
+    public function testWithoutABusinessPriceTheShopperBuysOnRetailTerms(): void
+    {
+        $product = $this->product([]);
+
+        $this->projector->projectAll([$product], self::COMPANY_GOLD);
+
+        self::assertSame(896.25, (float) $product->getData('price'));
+        self::assertSame(round(849.99 * 0.9, 4), (float) $product->getData('special_price'));
+    }
+
+    /**
+     * The collection load and then the quote item both project the same
+     * object. The second pass must not discount the first one's output.
+     */
+    public function testProjectingTwiceDoesNotDiscountTwice(): void
+    {
+        $product = $this->product([]);
+
+        $this->projector->projectAll([$product], self::COMPANY_GOLD);
+        $this->projector->projectAll([$product], self::COMPANY_GOLD);
+        $this->projector->projectAll([$product], self::COMPANY);
+        $this->projector->projectAll([$product], self::COMPANY_GOLD);
+
+        self::assertSame(896.25, (float) $product->getData('price'));
+        self::assertSame(round(849.99 * 0.9, 4), (float) $product->getData('special_price'));
+    }
+
+    public function testARetailGroupGetsTheCatalogueValuesBack(): void
+    {
+        $product = $this->product(['b2b_company_price' => '810']);
+
+        $this->projector->projectAll([$product], self::COMPANY_GOLD);
+        $this->projector->projectAll([$product], self::RETAIL);
+
+        self::assertSame(896.25, (float) $product->getData('price'));
+        self::assertSame(849.99, (float) $product->getData('special_price'));
+        self::assertSame('2026-01-01', $product->getData('special_from_date'));
+        self::assertFalse($product->hasData(Projector::SOURCE_KEY));
+    }
+
+    public function testARetailShopperIsNeverTouched(): void
+    {
+        $product = $this->product(['b2b_company_price' => '810']);
+
+        $this->projector->projectAll([$product], self::RETAIL);
+
+        self::assertSame('896.25', $product->getData('price'));
+        self::assertSame('849.99', $product->getData('special_price'));
+    }
+
+    /**
+     * A product reloaded since its projection carries fresh catalogue values,
+     * which are read rather than the stale copy.
+     */
+    public function testAReloadedProductIsReadAfresh(): void
+    {
+        $product = $this->product(['b2b_company_price' => '810']);
+        $this->projector->projectAll([$product], self::COMPANY_GOLD);
+
+        $product->setData('price', '1000');
+        $product->setData('b2b_company_price', '900');
+        $this->projector->projectAll([$product], self::COMPANY_GOLD);
+
+        self::assertSame(900.0, (float) $product->getData('price'));
+        self::assertSame(810.0, (float) $product->getData('special_price'));
+    }
+
+    public function testACompositeProductIsLeftToItsChildren(): void
+    {
+        $product = $this->product(['b2b_company_price' => '810'], 'configurable');
+
+        $this->projector->projectAll([$product], self::COMPANY_GOLD);
+
+        self::assertSame('896.25', $product->getData('price'));
+    }
+
+    /**
+     * @param array<string, string> $data
+     */
+    private function product(array $data, string $type = 'simple'): Product
+    {
+        // The real class, built without its constructor: the data methods the
+        // projector uses need none of its injected services, and the generated
+        // factories its constructor asks for do not exist outside an install.
+        /** @var Product $product */
+        $product = (new \ReflectionClass(Product::class))->newInstanceWithoutConstructor();
+        $product->setData(array_merge([
+            'entity_id' => 42,
+            'type_id' => $type,
+            'price' => '896.25',
+            'special_price' => '849.99',
+            'special_from_date' => '2026-01-01',
+            'special_to_date' => null,
+        ], $data));
+
+        return $product;
+    }
+}

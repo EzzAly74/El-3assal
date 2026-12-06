@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!--
+  /business/* — the join wizard and its JSON endpoints.
+  Route id `spartrak_business` (layout handles: spartrak_business_join_index,
+  …); frontName `business`. sections.xml must use the FRONTNAME — see
+  Spartrak_CustomerAuth's sections.xml for that trap.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:App/etc/routes.xsd">
+    <router id="standard">
+        <route id="spartrak_business" frontName="business">
+            <module name="Spartrak_B2bStorefront"/>
+        </route>
+    </router>
+</config>

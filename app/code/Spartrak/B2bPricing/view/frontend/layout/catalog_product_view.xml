@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!--
+  The business quantity stepper (Figma B2B Prices 1605:115537): both blocks
+  that render the theme's addtocart.phtml get the view model, so the two never
+  disagree. The template falls back to the retail dropdown without it.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceBlock name="product.info.addtocart">
+            <arguments>
+                <argument name="business_quantity" xsi:type="object">Spartrak\B2bPricing\ViewModel\BusinessQuantity</argument>
+            </arguments>
+        </referenceBlock>
+        <referenceBlock name="product.info.addtocart.additional">
+            <arguments>
+                <argument name="business_quantity" xsi:type="object">Spartrak\B2bPricing\ViewModel\BusinessQuantity</argument>
+            </arguments>
+        </referenceBlock>
+    </body>
+</page>

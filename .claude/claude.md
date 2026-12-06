@@ -44,7 +44,6 @@ Magento/blank
 Porto stays installed. It is a **fallback**, not the design authority.
 
 **Never:**
-
 - Remove Porto.
 - Reparent Spartrak underneath a different base theme.
 - Modify `vendor/`.
@@ -56,12 +55,11 @@ Porto stays installed. It is a **fallback**, not the design authority.
 - **If Spartrak does not override a component:** Porto/Magento's native implementation is allowed to stand as-is.
 
 **Never:**
-
 - Customize Porto merely because it happens to exist in the codebase.
 - Let Porto styling leak into or override the Spartrak Design System.
 - Duplicate Porto functionality that already works.
 
-Use Magento native functionality wherever possible. Use Porto functionality where it's already required and compatible. Replace Porto's _presentation_ only where Figma specifies a different UI — don't touch Porto components Figma doesn't cover.
+Use Magento native functionality wherever possible. Use Porto functionality where it's already required and compatible. Replace Porto's *presentation* only where Figma specifies a different UI — don't touch Porto components Figma doesn't cover.
 
 ## Before implementing any component
 
@@ -239,7 +237,6 @@ If a requirement touches any of the following, implement the correct full-stack 
 - Layout XML / theme implementation
 
 **Never:**
-
 - Build a frontend workaround when the correct architecture requires backend functionality.
 - Hardcode data that belongs in Magento.
 - Fake dynamic functionality with static JSON or hardcoded arrays — even temporarily, even for a demo.
@@ -284,7 +281,6 @@ Admin manages **content**. Developers manage **presentation**. Admin must never 
 Strictly separate **content** from **presentation**.
 
 **Magento Admin controls:**
-
 - Images (desktop + mobile)
 - Text/content where applicable
 - Links
@@ -295,7 +291,6 @@ Strictly separate **content** from **presentation**.
 - Campaign/content metadata
 
 **Spartrak (theme/frontend) controls:**
-
 - Markup
 - Layout
 - Typography
@@ -342,7 +337,6 @@ If a custom module is required, build it properly using:
 - Secure input handling (escaping, sanitization, CSRF protection)
 
 **Never:**
-
 - Put business logic inside `.phtml` templates.
 - Query the database directly from templates.
 - Use procedural shortcuts where Magento already provides the proper mechanism.
@@ -354,7 +348,6 @@ If a custom module is required, build it properly using:
 Always use production-quality engineering practices. No "hacky" implementations, ever — including ones intended as temporary.
 
 **Do not:**
-
 - Hardcode dynamic business data
 - Duplicate business logic across components
 - Query the database from templates
@@ -372,7 +365,6 @@ Always use production-quality engineering practices. No "hacky" implementations,
 - Use fake/static data where real Magento data is required
 
 **Prefer:**
-
 - Clean ownership boundaries
 - Reusable components
 - Proper abstractions
@@ -429,7 +421,6 @@ Images are a major performance lever. Every image implementation must account fo
 - CLS prevention
 
 **Rules:**
-
 - Never load an unnecessarily large image for the rendered size.
 - Never lazy-load the primary LCP image just because "it's an image."
 - Never preload every image — preload is a scarce resource, reserved for the LCP asset.
@@ -552,3 +543,29 @@ Do not proceed based on assumptions or prior instructions if they conflict with 
 From this point forward, this file is the authoritative source for: Figma as the UI SSOT, the Spartrak/Porto/Magento ownership hierarchy, performance-first architecture, LCP/Core Web Vitals, full-stack (frontend + backend + admin + DB) ownership, admin-managed responsive banners, the project-wide loader, and zero-hacks engineering practice.
 
 If work already in progress complies with these rules, do not rebuild it from scratch on account of re-reading this file — audit it quickly against the rules above and continue.
+
+---
+
+# CURRENT ACTIVE TASK
+*(Task-specific — update or remove this section per sprint. Not a permanent rule.)*
+
+**Scope: HEADER ONLY.**
+
+1. Read `.claude/figma-links.md`.
+2. Inspect all Header-related Figma links.
+3. Implement the Header pixel-perfectly.
+
+The Header must:
+- Match Figma exactly.
+- Use Figma assets (Section 3).
+- Use Spartrak Design System tokens.
+- Use reusable Spartrak components.
+- Preserve Magento functionality.
+- Preserve Porto fallback functionality where the Header doesn't override it (Section 2).
+- Support desktop, mobile, and RTL.
+
+Also: replace Magento's default loading indicator with the lightweight Spartrak spinner (Section 10), using the Spartrak primary color token.
+
+Do not invent any visual asset. Do not use a Porto asset where Figma provides the correct one.
+
+**Do not implement other pages/components until the Header is complete and validated.**

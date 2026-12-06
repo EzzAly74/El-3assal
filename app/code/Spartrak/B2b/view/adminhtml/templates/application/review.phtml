@@ -1,0 +1,208 @@
+<?php
+/**
+ * B2B › Applications › Review.
+ *
+ * Left: the application exactly as the applicant sees it on My Account
+ * (Model\Application\Summary) plus the documents. Right of each row: an
+ * optional note. The notes and the reasons post together as "Request
+ * changes"; the applicant then edits the application in place, with each
+ * note shown on its field or document (Figma 1598:81094).
+ *
+ * Plain admin markup and classes, no UI component: one form, posted once,
+ * with nothing to load asynchronously.
+ *
+ * @var \Spartrak\B2b\Block\Adminhtml\Application\Review $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$customer = $block->getCustomer();
+if ($customer === null) {
+    return;
+}
+$canDecide = $block->canDecide();
+$flags = $block->getFlags();
+$documents = $block->getDocuments();
+$timeline = $block->getTimeline();
+$reason = $block->getRejectionReason();
+?>
+<section class="admin__page-section spartrak-b2b-review">
+    <div class="admin__page-section-title">
+        <span class="title"><?= $escaper->escapeHtml($block->getCustomerName()) ?></span>
+        <a class="spartrak-b2b-review__customer" href="<?= $escaper->escapeUrl($block->getCustomerEditUrl()) ?>">
+            <?= $escaper->escapeHtml(__('Open the customer')) ?>
+        </a>
+    </div>
+
+    <table class="admin__table-secondary spartrak-b2b-review__facts">
+        <tbody>
+            <tr>
+                <th scope="row"><?= $escaper->escapeHtml(__('Account type')) ?></th>
+                <td><?= $escaper->escapeHtml($block->getAccountTypeLabel()) ?></td>
+            </tr>
+            <tr>
+                <th scope="row"><?= $escaper->escapeHtml(__('Status')) ?></th>
+                <td><?= $escaper->escapeHtml($block->getStatusLabel()) ?></td>
+            </tr>
+            <?php if ($timeline !== []): ?>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml(__('History')) ?></th>
+                    <td>
+                        <?php foreach ($timeline as $index => $step): ?>
+                            <?= $index > 0 ? ' · ' : '' ?><?= $escaper->escapeHtml($step['label'] . ' ' . $step['date']) ?>
+                        <?php endforeach; ?>
+                    </td>
+                </tr>
+            <?php endif; ?>
+            <?php if ($reason !== ''): ?>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml(__('Last requested changes')) ?></th>
+                    <td><?= /* @noEscape */ nl2br($escaper->escapeHtml($reason)) ?></td>
+                </tr>
+            <?php endif; ?>
+        </tbody>
+    </table>
+</section>
+
+<form class="spartrak-b2b-review__form" method="post" action="<?= $escaper->escapeUrl($block->getRejectUrl()) ?>"
+      id="spartrak-b2b-review-reject">
+    <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+    <input type="hidden" name="customer_id" value="<?= (int) $block->getCustomerId() ?>"/>
+
+    <section class="admin__page-section">
+        <div class="admin__page-section-title">
+            <span class="title"><?= $escaper->escapeHtml(__('Business details')) ?></span>
+        </div>
+        <table class="admin__table-secondary">
+            <thead>
+                <tr>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Field')) ?></th>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Value')) ?></th>
+                    <?php if ($canDecide): ?>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Note to the applicant (optional)')) ?></th>
+                    <?php endif; ?>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($block->getRows() as $row): ?>
+                    <tr>
+                        <th scope="row"><?= $escaper->escapeHtml($row['label']) ?></th>
+                        <td><?= $escaper->escapeHtml($row['value']) ?></td>
+                        <?php if ($canDecide): ?>
+                            <td>
+                                <input class="admin__control-text" type="text" maxlength="512"
+                                       name="field_notes[<?= $escaper->escapeHtmlAttr($row['field']) ?>]"
+                                       aria-label="<?= $escaper->escapeHtmlAttr(__('Note about %1', $row['label'])) ?>"/>
+                            </td>
+                        <?php endif; ?>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="admin__page-section">
+        <div class="admin__page-section-title">
+            <span class="title"><?= $escaper->escapeHtml(__('Documents')) ?></span>
+        </div>
+        <?php if ($documents === []): ?>
+            <p><?= $escaper->escapeHtml(__('This customer has not uploaded any business documents.')) ?></p>
+        <?php else: ?>
+            <table class="admin__table-secondary">
+                <thead>
+                    <tr>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Document')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('File')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Uploaded')) ?></th>
+                        <?php if ($canDecide): ?>
+                            <th scope="col"><?= $escaper->escapeHtml(__('Note to the applicant (optional)')) ?></th>
+                        <?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($documents as $document): ?>
+                        <?php $code = $document->getTypeCode(); ?>
+                        <tr>
+                            <th scope="row"><?= $escaper->escapeHtml($block->getTypeLabel($document)) ?></th>
+                            <td>
+                                <a href="<?= $escaper->escapeUrl($block->getDownloadUrl($document)) ?>">
+                                    <?= $escaper->escapeHtml($document->getOriginalName()) ?>
+                                </a>
+                                (<?= $escaper->escapeHtml($block->formatSize($document)) ?>)
+                            </td>
+                            <td><?= $escaper->escapeHtml($block->formatUploadedAt($document)) ?></td>
+                            <?php if ($canDecide): ?>
+                                <td>
+                                    <input class="admin__control-text" type="text" maxlength="512"
+                                           name="document_notes[<?= $escaper->escapeHtmlAttr($code) ?>]"
+                                           aria-label="<?= $escaper->escapeHtmlAttr(__('Note about %1', $block->getTypeLabel($document))) ?>"/>
+                                </td>
+                            <?php endif; ?>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+    </section>
+
+    <?php if ($canDecide): ?>
+        <section class="admin__page-section">
+            <div class="admin__page-section-title">
+                <span class="title"><?= $escaper->escapeHtml(__('Decision')) ?></span>
+            </div>
+            <p class="admin__field-note">
+                <?= $escaper->escapeHtml(__(
+                    'Request changes: write a note on each field or document above that needs changing. '
+                    . 'The applicant sees each note on its field and receives them by email.'
+                )) ?>
+            </p>
+            <div class="spartrak-b2b-review__actions">
+                <button type="submit" class="action-secondary">
+                    <span><?= $escaper->escapeHtml(__('Request changes')) ?></span>
+                </button>
+                <button type="submit" class="action-primary" form="spartrak-b2b-review-approve">
+                    <span><?= $escaper->escapeHtml(__('Approve B2B Account')) ?></span>
+                </button>
+            </div>
+        </section>
+    <?php endif; ?>
+</form>
+
+<?php if ($canDecide): ?>
+    <form method="post" action="<?= $escaper->escapeUrl($block->getApproveUrl()) ?>" id="spartrak-b2b-review-approve">
+        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+        <input type="hidden" name="customer_id" value="<?= (int) $block->getCustomerId() ?>"/>
+    </form>
+<?php endif; ?>
+
+<?php if ($block->canDecline()): ?>
+    <?php /* "Reject": refused for good. Its own form, so the reason is required
+             here only, never for "Request changes". */ ?>
+    <form method="post" action="<?= $escaper->escapeUrl($block->getDeclineUrl()) ?>" id="spartrak-b2b-review-decline"
+          data-mage-init='{"validation": {}}'>
+        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+        <input type="hidden" name="customer_id" value="<?= (int) $block->getCustomerId() ?>"/>
+        <section class="admin__page-section">
+            <div class="admin__page-section-title">
+                <span class="title"><?= $escaper->escapeHtml(__('Reject the application')) ?></span>
+            </div>
+            <div class="admin__field _required">
+                <label class="admin__field-label" for="spartrak-b2b-decline-reason">
+                    <span><?= $escaper->escapeHtml(__('Reason for rejecting')) ?></span>
+                </label>
+                <div class="admin__field-control">
+                    <textarea class="admin__control-textarea required-entry" id="spartrak-b2b-decline-reason"
+                              name="decline_reason" rows="4" maxlength="2000" required></textarea>
+                    <div class="admin__field-note">
+                        <?= $escaper->escapeHtml(__(
+                            'Required. The applicant receives it by email. The application is closed and cannot be edited; the customer keeps shopping at retail prices.'
+                        )) ?>
+                    </div>
+                </div>
+            </div>
+            <div class="spartrak-b2b-review__actions">
+                <button type="submit" class="action-secondary spartrak-b2b-review__decline">
+                    <span><?= $escaper->escapeHtml(__('Reject application')) ?></span>
+                </button>
+            </div>
+        </section>
+    </form>
+<?php endif; ?>

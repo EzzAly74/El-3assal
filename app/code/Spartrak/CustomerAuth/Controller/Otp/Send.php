@@ -11,13 +11,13 @@ use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\Result\JsonFactory;
-use Magento\Framework\Exception\State\InputMismatchException;
 use Magento\Framework\HTTP\PhpEnvironment\RemoteAddress;
 use Magento\Store\Model\StoreManagerInterface;
 use Psr\Log\LoggerInterface;
 use Spartrak\CustomerAuth\Controller\AbstractJsonAction;
 use Spartrak\CustomerAuth\Exception\FieldValidationException;
 use Spartrak\CustomerAuth\Exception\OtpVerificationException;
+use Spartrak\CustomerAuth\Exception\PhoneAlreadyRegisteredException;
 use Spartrak\CustomerAuth\Model\Customer\PhoneLocator;
 use Spartrak\CustomerAuth\Model\Otp\Purpose;
 use Spartrak\CustomerAuth\Model\Otp\Service as OtpService;
@@ -81,9 +81,7 @@ class Send extends AbstractJsonAction implements HttpPostActionInterface
         $isRegistered = $this->phoneLocator->isPhoneRegistered($phone);
 
         if ($purpose === Purpose::SIGNUP && $isRegistered) {
-            throw new InputMismatchException(
-                __('An account already exists for this phone number. Please sign in instead.')
-            );
+            throw new PhoneAlreadyRegisteredException();
         }
 
         if ($purpose === Purpose::PHONE_CHANGE) {

@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="328" height="74" viewBox="0 0 328 74" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="Ticket shape">
+<use xlink:href="#stroke0_0_4" fill="#F9F9F9"/>
+<mask id="stroke1_0_4" fill="white">
+<use xlink:href="#stroke0_0_4"/>
+</mask>
+<path d="M98 0C98 4.41828 101.582 8 106 8C110.418 8 114 4.41828 114 0H316C322.627 4.38095e-06 328 5.37259 328 12V62C328 68.6274 322.627 74 316 74H114C114 69.5817 110.418 66 106 66C101.582 66 98 69.5817 98 74H12C5.37259 74 0 68.6274 0 62V12C9.01988e-07 5.37258 5.37258 0 12 0H98Z" stroke-width="2" stroke="#E4E3E5" mask="url(#stroke1_0_4)"/>
+</g>
+<defs>
+<path id="stroke0_0_4" d="M98 0C98 4.41828 101.582 8 106 8C110.418 8 114 4.41828 114 0H316C322.627 4.38095e-06 328 5.37259 328 12V62C328 68.6274 322.627 74 316 74H114C114 69.5817 110.418 66 106 66C101.582 66 98 69.5817 98 74H12C5.37259 74 0 68.6274 0 62V12C9.01988e-07 5.37258 5.37258 0 12 0H98Z"/>
+</defs>
+</svg>

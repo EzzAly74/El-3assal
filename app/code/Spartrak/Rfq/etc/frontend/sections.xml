@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!--
+  Accepting a quotation fills the cart, and requesting a better price or
+  declining one changes nothing the customer-data sections hold. The header's
+  cart count and the mini cart must show the new lines after accept.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Customer:etc/sections.xsd">
+    <action name="rfq/quote/accept">
+        <section name="cart"/>
+        <section name="checkout-data"/>
+    </action>
+</config>

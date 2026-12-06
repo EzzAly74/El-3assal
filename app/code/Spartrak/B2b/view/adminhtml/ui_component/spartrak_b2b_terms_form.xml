@@ -1,0 +1,183 @@
+<?xml version="1.0"?>
+<!--
+  B2B › TERMS AND CONDITIONS
+  ===========================================================================
+  Client rules 3 and 4 (2026-12-02): the terms are edited here, in a rich-text
+  editor, and are ALSO the account type's policy — the storefront shows the
+  same text in Step 1 ("سياسة حساب الشركة") and in Step 4's terms popup.
+  Never CMS (the client's instruction).
+
+  One fieldset per account type, Arabic first (the storefront is
+  Arabic-first), each language its own editor. Saved as one form so the two
+  types' texts are edited side by side.
+
+  `templates/form/collapsible`: an untabbed form needs it or the spinner never
+  stops — see Spartrak_B2bPricing's tier form for the full note.
+-->
+<form xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <argument name="data" xsi:type="array">
+        <item name="js_config" xsi:type="array">
+            <item name="provider" xsi:type="string">spartrak_b2b_terms_form.spartrak_b2b_terms_form_data_source</item>
+        </item>
+        <item name="label" xsi:type="string" translate="true">Terms and Conditions</item>
+        <item name="template" xsi:type="string">templates/form/collapsible</item>
+    </argument>
+    <settings>
+        <buttons>
+            <button name="save" class="Magento\Backend\Block\Widget\Button">
+                <label translate="true">Save Terms</label>
+                <class>primary</class>
+                <data_attribute>
+                    <item name="mage-init" xsi:type="array">
+                        <item name="buttonAdapter" xsi:type="array">
+                            <item name="actions" xsi:type="array">
+                                <item name="0" xsi:type="array">
+                                    <item name="targetName" xsi:type="string">${ $.name }</item>
+                                    <item name="actionName" xsi:type="string">save</item>
+                                </item>
+                            </item>
+                        </item>
+                    </item>
+                </data_attribute>
+            </button>
+        </buttons>
+        <namespace>spartrak_b2b_terms_form</namespace>
+        <dataScope>data</dataScope>
+        <deps>
+            <dep>spartrak_b2b_terms_form.spartrak_b2b_terms_form_data_source</dep>
+        </deps>
+    </settings>
+    <dataSource name="spartrak_b2b_terms_form_data_source">
+        <argument name="data" xsi:type="array">
+            <item name="js_config" xsi:type="array">
+                <item name="component" xsi:type="string">Magento_Ui/js/form/provider</item>
+            </item>
+        </argument>
+        <settings>
+            <submitUrl path="spartrak_b2b/terms/save"/>
+        </settings>
+        <aclResource>Spartrak_B2b::terms</aclResource>
+        <dataProvider class="Spartrak\B2b\Model\Terms\DataProvider" name="spartrak_b2b_terms_form_data_source">
+            <settings>
+                <requestFieldName>account_type</requestFieldName>
+                <primaryFieldName>account_type</primaryFieldName>
+            </settings>
+        </dataProvider>
+    </dataSource>
+
+    <fieldset name="company" sortOrder="10">
+        <settings>
+            <label translate="true">Company Accounts</label>
+            <collapsible>true</collapsible>
+            <opened>true</opened>
+        </settings>
+        <field name="company_content_ar" formElement="wysiwyg" sortOrder="10">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="wysiwygConfigData" xsi:type="array">
+                        <!-- Plain rich text: Page Builder rows/columns are not terms. -->
+                        <item name="add_variables" xsi:type="boolean">false</item>
+                        <item name="add_widgets" xsi:type="boolean">false</item>
+                        <item name="add_images" xsi:type="boolean">false</item>
+                        <item name="height" xsi:type="string">320px</item>
+                    </item>
+                </item>
+            </argument>
+            <settings>
+                <label translate="true">Arabic Text</label>
+                <dataScope>company_content_ar</dataScope>
+                <notice translate="true">Shown on Arabic store views as the company account policy (first step) and the terms popup (before submitting). Use a heading and a paragraph per clause.</notice>
+            </settings>
+            <formElements>
+                <wysiwyg>
+                    <settings>
+                        <rows>12</rows>
+                        <wysiwyg>true</wysiwyg>
+                    </settings>
+                </wysiwyg>
+            </formElements>
+        </field>
+        <field name="company_content_en" formElement="wysiwyg" sortOrder="20">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="wysiwygConfigData" xsi:type="array">
+                        <item name="add_variables" xsi:type="boolean">false</item>
+                        <item name="add_widgets" xsi:type="boolean">false</item>
+                        <item name="add_images" xsi:type="boolean">false</item>
+                        <item name="height" xsi:type="string">320px</item>
+                    </item>
+                </item>
+            </argument>
+            <settings>
+                <label translate="true">English Text</label>
+                <dataScope>company_content_en</dataScope>
+            </settings>
+            <formElements>
+                <wysiwyg>
+                    <settings>
+                        <rows>12</rows>
+                        <wysiwyg>true</wysiwyg>
+                    </settings>
+                </wysiwyg>
+            </formElements>
+        </field>
+    </fieldset>
+
+    <fieldset name="distributor" sortOrder="20">
+        <settings>
+            <label translate="true">Distributor Accounts</label>
+            <collapsible>true</collapsible>
+            <opened>true</opened>
+        </settings>
+        <field name="distributor_content_ar" formElement="wysiwyg" sortOrder="10">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="wysiwygConfigData" xsi:type="array">
+                        <!-- Plain rich text: Page Builder rows/columns are not terms. -->
+                        <item name="add_variables" xsi:type="boolean">false</item>
+                        <item name="add_widgets" xsi:type="boolean">false</item>
+                        <item name="add_images" xsi:type="boolean">false</item>
+                        <item name="height" xsi:type="string">320px</item>
+                    </item>
+                </item>
+            </argument>
+            <settings>
+                <label translate="true">Arabic Text</label>
+                <dataScope>distributor_content_ar</dataScope>
+                <notice translate="true">Shown on Arabic store views as the distributor account policy (first step) and the terms popup (before submitting).</notice>
+            </settings>
+            <formElements>
+                <wysiwyg>
+                    <settings>
+                        <rows>12</rows>
+                        <wysiwyg>true</wysiwyg>
+                    </settings>
+                </wysiwyg>
+            </formElements>
+        </field>
+        <field name="distributor_content_en" formElement="wysiwyg" sortOrder="20">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="wysiwygConfigData" xsi:type="array">
+                        <item name="add_variables" xsi:type="boolean">false</item>
+                        <item name="add_widgets" xsi:type="boolean">false</item>
+                        <item name="add_images" xsi:type="boolean">false</item>
+                        <item name="height" xsi:type="string">320px</item>
+                    </item>
+                </item>
+            </argument>
+            <settings>
+                <label translate="true">English Text</label>
+                <dataScope>distributor_content_en</dataScope>
+            </settings>
+            <formElements>
+                <wysiwyg>
+                    <settings>
+                        <rows>12</rows>
+                        <wysiwyg>true</wysiwyg>
+                    </settings>
+                </wysiwyg>
+            </formElements>
+        </field>
+    </fieldset>
+</form>

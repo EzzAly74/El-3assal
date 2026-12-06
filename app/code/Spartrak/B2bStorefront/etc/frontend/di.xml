@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!--
+      Plugin\ApplicationStateContext: the HTTP-context flag the cached header
+      varies on. Frontend only — the admin has no page cache to vary.
+    -->
+    <type name="Magento\Framework\App\ActionInterface">
+        <plugin name="spartrak_b2b_application_state_context"
+                type="Spartrak\B2bStorefront\Plugin\ApplicationStateContext"/>
+    </type>
+
+    <!--
+      The mobile drawer carries the Join button; its block cache must vary on
+      the same flag (only Topmenu blocks that opt in through layout).
+    -->
+    <type name="Magento\Theme\Block\Html\Topmenu">
+        <plugin name="spartrak_b2b_topmenu_application_state_cache_key"
+                type="Spartrak\B2bStorefront\Plugin\TopmenuApplicationStateCacheKey"/>
+    </type>
+</config>

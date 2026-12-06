@@ -64,10 +64,19 @@ class PostLoginDestinations implements ArgumentInterface
      */
     public const ORDERS = 'orders';
 
+    /**
+     * A wizard visitor whose number already has an account (B2B Figma
+     * 1618:54085, "سجّل دخول وقدّم على حساب الأعمال من صفحة حسابك"): sign in,
+     * then continue the business application in its signed-in, three-step
+     * form (Spartrak_B2bStorefront, route business/join).
+     */
+    public const BUSINESS = 'business';
+
     /** key => route path */
     private const ROUTES = [
         self::CHECKOUT => 'checkout',
         self::ORDERS => 'sales/order/history',
+        self::BUSINESS => 'business/join',
     ];
 
     public function __construct(

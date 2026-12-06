@@ -21,6 +21,13 @@
             <!-- Approval / rejection notices are Magento email templates. -->
             <module name="Magento_Email"/>
             <!--
+              `b2b_governorate` stores a region id and is edited through
+              Spartrak\CustomerAddress\Model\Source\Governorate, the store's one
+              definition of the governorate list. A real data dependency, unlike
+              the one ruled out below.
+            -->
+            <module name="Spartrak_CustomerAddress"/>
+            <!--
               Spartrak_CustomerAuth is DELIBERATELY NOT sequenced here.
 
               It looks related — it owns phone sign-in and the customer

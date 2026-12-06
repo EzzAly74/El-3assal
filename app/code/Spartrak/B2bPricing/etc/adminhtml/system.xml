@@ -38,6 +38,15 @@
                     <comment>Default 0 3 * * * — every night at 03:00. Customers can also be re-sorted on demand from the Recalculate button on the tier grid.</comment>
                 </field>
             </group>
+
+            <group id="storefront_pricing" translate="label" sortOrder="25" showInDefault="1" showInWebsite="1">
+                <label>Business Prices on the Storefront</label>
+                <field id="default_qty" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" canRestore="1">
+                    <label>Starting Quantity on the Product Page</label>
+                    <validate>required-entry validate-digits validate-greater-than-zero</validate>
+                    <comment>The quantity an approved business account's product page starts at. A starting value, not a minimum: to enforce a minimum, use Catalog &gt; Inventory &gt; Product Stock Options &gt; Minimum Qty Allowed in Shopping Cart for the B2B customer groups.</comment>
+                </field>
+            </group>
         </section>
     </system>
 </config>

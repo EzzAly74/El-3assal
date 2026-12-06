@@ -1,0 +1,29 @@
+<?php
+/**
+ * The header's "Business Button" — Figma 1618:51482 (181x40 pill: label, then
+ * a 28px bg/brand-subtle circle holding Briefcase 16). Desktop header only:
+ * Figma's mobile header (1669:121678) has no such button; mobile reaches the
+ * wizard from the Join link in the sign-in and sign-up popups.
+ *
+ * Server-rendered from the HTTP context (ViewModel\JoinEntry), so it is right
+ * in the cached header with no script and no layout shift.
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/** @var \Spartrak\B2bStorefront\ViewModel\JoinEntry $joinEntry */
+$joinEntry = $block->getData('join_entry');
+/* "drawer": the same button inside the mobile menu drawer (default.xml). */
+$modifier = (string) $block->getData('modifier');
+?>
+<?php if ($joinEntry->isVisible()): ?>
+    <?php /* Circle first: in RTL it sits at the start, beside the 6px padding (Figma pr-6 / pl-14). */ ?>
+    <a class="spartrak-header__business<?= $modifier !== '' ? ' spartrak-header__business--' . $escaper->escapeHtmlAttr($modifier) : '' ?>"
+       href="<?= $escaper->escapeUrl($joinEntry->getUrl()) ?>">
+        <span class="spartrak-header__business-avatar" aria-hidden="true">
+            <span class="spartrak-header__business-icon"></span>
+        </span>
+        <span class="spartrak-header__business-label"><?= $escaper->escapeHtml(__('Join as a distributor or company')) ?></span>
+    </a>
+<?php endif; ?>

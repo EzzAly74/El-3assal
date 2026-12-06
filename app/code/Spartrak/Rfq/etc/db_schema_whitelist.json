@@ -1,0 +1,110 @@
+{
+    "spartrak_rfq_request": {
+        "column": {
+            "entity_id": true,
+            "increment_id": true,
+            "customer_id": true,
+            "store_id": true,
+            "status": true,
+            "customer_note": true,
+            "sales_note": true,
+            "decline_reason": true,
+            "negotiation_used": true,
+            "negotiation_outcome": true,
+            "free_shipping": true,
+            "coupon_rule_id": true,
+            "coupon_code": true,
+            "coupon_percent": true,
+            "coupon_expires_at": true,
+            "coupon_applied": true,
+            "subtotal_original": true,
+            "discount_amount": true,
+            "grand_total": true,
+            "items_count": true,
+            "submitted_at": true,
+            "priced_at": true,
+            "accepted_at": true,
+            "declined_at": true,
+            "negotiation_requested_at": true,
+            "negotiation_answered_at": true,
+            "created_at": true,
+            "updated_at": true
+        },
+        "index": {
+            "SPARTRAK_RFQ_REQUEST_CUSTOMER_ID_CREATED_AT": true,
+            "SPARTRAK_RFQ_REQUEST_STATUS": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_RFQ_REQUEST_INCREMENT_ID": true,
+            "SPARTRAK_RFQ_REQUEST_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID": true
+        }
+    },
+    "spartrak_rfq_item": {
+        "column": {
+            "item_id": true,
+            "request_id": true,
+            "product_id": true,
+            "part_number": true,
+            "sku": true,
+            "name": true,
+            "qty": true,
+            "original_price": true,
+            "discount_percent": true,
+            "unit_price": true,
+            "row_total": true,
+            "is_available": true,
+            "sort_order": true
+        },
+        "index": {
+            "SPARTRAK_RFQ_ITEM_REQUEST_ID_SORT_ORDER": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_RFQ_ITEM_REQUEST_ID_SPARTRAK_RFQ_REQUEST_ENTITY_ID": true,
+            "SPARTRAK_RFQ_ITEM_PRODUCT_ID_CATALOG_PRODUCT_ENTITY_ENTITY_ID": true
+        }
+    },
+    "spartrak_rfq_file": {
+        "column": {
+            "file_id": true,
+            "request_id": true,
+            "type": true,
+            "original_name": true,
+            "file_path": true,
+            "mime_type": true,
+            "file_size": true,
+            "created_at": true
+        },
+        "index": {
+            "SPARTRAK_RFQ_FILE_REQUEST_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_RFQ_FILE_REQUEST_ID_SPARTRAK_RFQ_REQUEST_ENTITY_ID": true
+        }
+    },
+    "spartrak_rfq_message": {
+        "column": {
+            "message_id": true,
+            "request_id": true,
+            "author": true,
+            "kind": true,
+            "body": true,
+            "created_at": true
+        },
+        "index": {
+            "SPARTRAK_RFQ_MESSAGE_REQUEST_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "SPARTRAK_RFQ_MESSAGE_REQUEST_ID_SPARTRAK_RFQ_REQUEST_ENTITY_ID": true
+        }
+    },
+    "quote_item": {
+        "column": {
+            "spartrak_rfq_item_id": true,
+            "spartrak_rfq_request_id": true
+        }
+    }
+}

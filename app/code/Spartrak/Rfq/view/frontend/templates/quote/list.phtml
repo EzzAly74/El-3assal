@@ -1,0 +1,72 @@
+<?php
+/**
+ * «عروض الأسعار» — Figma B1 (1667:65938) and the empty B1·e (1667:67549),
+ * inside the account card. Each row is one link to its quotation; the page
+ * size and the caption come from configuration («عرض 1–4 من 16 طلب»).
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/** @var \Spartrak\Rfq\ViewModel\QuoteList $quotes */
+$quotes = $block->getData('quotes');
+$items = $quotes->getItems();
+$pager = $quotes->getPager();
+$isEmpty = $pager['total'] === 0;
+?>
+<div class="spartrak-account-card spartrak-rfq spartrak-rfq--list">
+    <div class="spartrak-account-card__header spartrak-rfq-list__header">
+        <div class="spartrak-account-card__heading">
+            <span class="spartrak-rfq-pill spartrak-rfq-pill--business">
+                <span class="spartrak-rfq-pill__icon" aria-hidden="true"></span>
+                <?= $escaper->escapeHtml(__('Business account')) ?>
+            </span>
+            <h1 class="spartrak-account-card__title"><?= $escaper->escapeHtml(__('Quotations')) ?></h1>
+            <p class="spartrak-account-card__subtitle"><?= $escaper->escapeHtml(__('All the quotation requests you sent, and the quotations we prepared for you.')) ?></p>
+        </div>
+        <?php if (!$isEmpty): ?>
+            <a class="spartrak-rfq-button spartrak-rfq-button--primary spartrak-rfq-list__new" href="<?= $escaper->escapeUrl($quotes->getCreateUrl()) ?>">
+                <?= $escaper->escapeHtml(__('New quotation request')) ?>
+            </a>
+        <?php endif; ?>
+    </div>
+
+    <?php if ($isEmpty): ?>
+        <div class="spartrak-rfq-empty">
+            <img class="spartrak-rfq-empty__art"
+                 src="<?= $escaper->escapeUrl($block->getViewFileUrl('images/illustrations/rfq-files-folders.svg')) ?>"
+                 width="140" height="140" alt="" loading="lazy" decoding="async"/>
+            <h2 class="spartrak-rfq-empty__title"><?= $escaper->escapeHtml(__('No quotations yet')) ?></h2>
+            <p class="spartrak-rfq-empty__body"><?= $escaper->escapeHtml(__('Upload an Excel file with the parts you need, and we will send you a quotation.')) ?></p>
+            <a class="spartrak-rfq-button spartrak-rfq-button--primary spartrak-rfq-empty__cta" href="<?= $escaper->escapeUrl($quotes->getCreateUrl()) ?>">
+                <?= $escaper->escapeHtml(__('New quotation request')) ?>
+            </a>
+        </div>
+    <?php else: ?>
+        <ul class="spartrak-rfq-list">
+            <?php foreach ($items as $item): ?>
+                <li>
+                    <a class="spartrak-rfq-list__row" href="<?= $escaper->escapeUrl($item['url']) ?>">
+                        <span class="spartrak-rfq-list__tile" aria-hidden="true"><span class="spartrak-rfq-list__icon"></span></span>
+                        <span class="spartrak-rfq-list__number"><?= $escaper->escapeHtml(__('Request %1', $item['number'])) ?></span>
+                        <span class="spartrak-rfq-list__total">
+                            <?php if ($item['amount'] !== ''): ?>
+                                <span class="spartrak-rfq-list__amount"><?= $escaper->escapeHtml($item['amount']) ?></span>
+                            <?php endif; ?>
+                            <span class="spartrak-rfq-list__date"><?= $escaper->escapeHtml($item['line']) ?></span>
+                        </span>
+                        <span class="spartrak-rfq-pill spartrak-rfq-pill--<?= $escaper->escapeHtmlAttr($item['pill']['modifier']) ?>"><?= $escaper->escapeHtml($item['pill']['label']) ?></span>
+                        <span class="spartrak-rfq-list__chevron" aria-hidden="true"></span>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+
+        <?= /* @noEscape */ $block->getChildBlock('pager')
+            ?->setData('state', $pager)
+            ->setData('numbers', $quotes->getPageNumbers())
+            ->setData('urls', $quotes->getPageUrls())
+            ->setData('caption', (string) __('Showing %1–%2 of %3 requests', $pager['from'], $pager['to'], $pager['total']))
+            ->toHtml() ?>
+    <?php endif; ?>
+</div>

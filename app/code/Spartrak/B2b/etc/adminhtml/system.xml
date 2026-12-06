@@ -29,7 +29,27 @@
                     <source_model>Magento\Config\Model\Config\Source\Email\Template</source_model>
                     <depends><field id="enabled">1</field></depends>
                 </field>
+                <field id="changes_template" translate="label" type="select" sortOrder="50" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Changes Requested Template</label>
+                    <source_model>Magento\Config\Model\Config\Source\Email\Template</source_model>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
             </group>
+
+            <!--
+              The registration numbers (client rule 1) and the documents (rule 2)
+              are NOT configuration: each has its own screen, B2B › Application
+              Fields and B2B › Application Documents (client, 2026-12-03).
+            -->
+            <group id="documents" translate="label" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="0">
+                <label>Application Documents</label>
+                <field id="max_size_mb" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="0" canRestore="1">
+                    <label>Maximum File Size (MB)</label>
+                    <validate>required-entry validate-digits validate-digits-range digits-range-1-20</validate>
+                    <comment>Per file. PDF, JPG and PNG only. Which documents each account type uploads is managed under B2B › Application Documents.</comment>
+                </field>
+            </group>
+
         </section>
     </system>
 </config>

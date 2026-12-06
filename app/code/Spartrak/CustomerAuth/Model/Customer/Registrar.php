@@ -33,6 +33,9 @@ use Spartrak\CustomerAuth\Model\Otp\Service as OtpService;
  */
 class Registrar
 {
+    /** Set only from the verified phone number, never through $customAttributes. */
+    private const IDENTITY_ATTRIBUTES = ['phone_number', 'phone_verified_at'];
+
     public function __construct(
         private readonly OtpService $otpService,
         private readonly PhoneLocator $phoneLocator,
@@ -53,6 +56,13 @@ class Registrar
      * @param string $firstName  As typed by the shopper.
      * @param string $lastName   As typed by the shopper.
      * @param string $password   Plain text; validated and hashed downstream.
+     * @param array<string, string> $customAttributes Extra custom attributes the
+     *        CALLER has already validated, written in the same createAccount()
+     *        save. Used by the B2B join wizard (Spartrak_B2bStorefront) so the
+     *        account is born as a business draft: one save, so the customer
+     *        group observer sees the account type on the very first write, and
+     *        no window exists in which the account is retail-only. B2C signup
+     *        passes nothing. Identity attributes cannot be set through it.
      *
      * There is deliberately NO $email parameter. The designed registration step
      * collects a phone number, two name fields and a password — never an email —
@@ -69,7 +79,8 @@ class Registrar
         string $proofToken,
         string $firstName,
         string $lastName,
-        string $password
+        string $password,
+        array $customAttributes = []
     ): CustomerInterface {
         /*
          * AUTHORIZE FIRST, SPEND LAST.
@@ -111,6 +122,14 @@ class Registrar
         $customer->setEmail($this->placeholderEmail->generate($phoneE164, $storeId));
         $customer->setStoreId($storeId);
         $customer->setWebsiteId($websiteId);
+        foreach ($customAttributes as $code => $value) {
+            // The identity attributes are this method's to set, from the proven
+            // number — never from a caller.
+            if (!in_array($code, self::IDENTITY_ATTRIBUTES, true)) {
+                $customer->setCustomAttribute($code, $value);
+            }
+        }
+
         $customer->setCustomAttribute('phone_number', $phoneE164);
         $customer->setCustomAttribute('phone_verified_at', $this->dateTime->gmtDate('Y-m-d H:i:s'));
 

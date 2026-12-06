@@ -1,0 +1,2089 @@
+// Spartrak B2B join wizard — entry point.
+//
+// Compiled as its own stylesheet and enqueued ONLY on /business/join and
+// /business/join/received (Spartrak_B2bStorefront's layouts). Same reasoning
+// as spartrak-account.less: spartrak-components.css is render-blocking on
+// every route, and none of these rules match anything outside /business.
+//
+// SOURCE: Figma "B2B/Wizard F" (desktop 1618:51416, mobile 1650:62403); every
+// value below is from .claude/b2b-figma/01-join-wizard.md (§3-§8), which
+// records the node each one was read from. Colours are the theme's semantic
+// tokens (foundations/_semantic.less), which mirror the Figma variables by
+// name; the ONE raw value is the success note's border, which Figma itself
+// leaves untokenised (#c6ebd0, frame 2g).
+//
+// Icons are the exported Figma SVGs (web/images/icons/b2b-*.svg, map in
+// .claude/b2b-figma/assets-map.md) drawn through .spartrak-icon(), the
+// theme's mask mixin, so their colour stays a token.
+//
+// RTL: logical properties throughout; the Next arrow is the only glyph that
+// mirrors (Figma mirrors it inside the button).
+
+@import "source/foundations/_breakpoints.less";
+@import "source/foundations/_icons.less";
+@import "source/foundations/_a11y.less";
+
+// Figma 2g "Account created" note border — untokenised in Figma (see above).
+@b2b-success-note-border: #c6ebd0;
+
+// ---------------------------------------------------------------------------
+// Page frame — full-bleed below the header (Figma Main Container is 1440 wide)
+// ---------------------------------------------------------------------------
+.spartrak_business-join-index,
+.spartrak_business-join-received {
+    .page-main {
+        max-width: none;
+        padding: 0;
+        margin: 0;
+    }
+
+    .page-wrapper {
+        background: var(--color-bg-page);
+    }
+}
+
+.spartrak-b2b {
+    // Figma: 6px of page tint between the header and the stepper.
+    margin-block-start: 6px;
+    font-family: var(--font-arabic);
+    color: var(--color-text-primary);
+
+    // Two classes deep, so `hidden` outranks every single-class display rule
+    // in this bundle without !important.
+    [hidden] {
+        display: none;
+    }
+}
+
+// Account-type switching, with no script per element: the root carries
+// data-b2b-type, each type-specific element lists the types it belongs to.
+.spartrak-b2b[data-b2b-type="company"] [data-b2b-for]:not([data-b2b-for~="company"]),
+.spartrak-b2b[data-b2b-type="distributor"] [data-b2b-for]:not([data-b2b-for~="distributor"]) {
+    display: none;
+}
+
+// "*" for required, "(اختياري)" for optional, per the selected type.
+.spartrak-b2b__required {
+    color: var(--color-feedback-danger);
+}
+
+.spartrak-b2b__optional {
+    color: var(--color-text-muted);
+    font-weight: 400;
+}
+
+.spartrak-b2b__upload .spartrak-b2b__required,
+.spartrak-b2b__dynamic .spartrak-b2b__required,
+.spartrak-b2b__upload .spartrak-b2b__optional,
+.spartrak-b2b__dynamic .spartrak-b2b__optional {
+    display: none;
+}
+
+// "*" when required for the selected type, "(اختياري)" when optional — on the
+// uploads (Figma Step 4) and on Step 3's admin-configured registration
+// numbers. Figma 1618:51607 drew no "*" on the numbers; the client asked for
+// every mandatory field to carry one (2026-12-03).
+.spartrak-b2b[data-b2b-type="company"] [data-b2b-req-company="required"] .spartrak-b2b__required,
+.spartrak-b2b[data-b2b-type="distributor"] [data-b2b-req-distributor="required"] .spartrak-b2b__required,
+.spartrak-b2b[data-b2b-type="company"] [data-b2b-req-company="optional"] .spartrak-b2b__optional,
+.spartrak-b2b[data-b2b-type="distributor"] [data-b2b-req-distributor="optional"] .spartrak-b2b__optional {
+    display: inline;
+}
+
+// ---------------------------------------------------------------------------
+// Icons (Figma exports; sizes per the asset map)
+// ---------------------------------------------------------------------------
+.spartrak-b2b__icon {
+    display: inline-block;
+
+    &--store { .spartrak-icon('b2b-store-20.svg'; 20px); }
+    &--user { .spartrak-icon('b2b-user-profile-20.svg'; 20px); }
+    &--details { .spartrak-icon('b2b-document-text-20.svg'; 20px); }
+    &--documents { .spartrak-icon('b2b-file-20.svg'; 20px); }
+    &--done { .spartrak-icon('b2b-check-circle.svg'; 20px); }
+    &--back { .spartrak-icon('b2b-stepper-back-arrow.svg'; 29px); }
+    &--chevron { .spartrak-icon('chevron-up-20.svg'; 20px); }
+    &--next { .spartrak-icon('b2b-arrow-next-20.svg'; 20px); }
+    &--eye { .spartrak-icon('password-eye.svg'; 20px); }
+    &--info { .spartrak-icon('error-warning-line.svg'; 16px); }
+    &--check-circle { .spartrak-icon('b2b-check-circle.svg'; 16px); }
+    &--upload { .spartrak-icon('b2b-upload-arrow-24.svg'; 24px); }
+    &--upload-small { .spartrak-icon('b2b-upload-arrow-18.svg'; 18px); }
+    &--camera { .spartrak-icon('b2b-camera-18.svg'; 18px); }
+    &--file { .spartrak-icon('b2b-file-pdf-24.svg'; 24px); }
+    &--file-warning { .spartrak-icon('b2b-file-warning-24.svg'; 24px); }
+    &--close { .spartrak-icon('b2b-close-20.svg'; 20px); }
+    &--retry { .spartrak-icon('b2b-rotate-retry-16.svg'; 16px); }
+    &--headphones { .spartrak-icon('b2b-headphones-18.svg'; 18px); }
+    &--success { .spartrak-icon('b2b-check-circle.svg'; 80px; var(--color-text-success)); }
+    &--clock { .spartrak-icon('b2b-timer-clock-12.svg'; 12px); }
+}
+
+// The Next arrow is exported pointing right; Figma mirrors it in the RTL
+// button so it points the way the flow moves.
+[dir="rtl"] .spartrak-b2b__icon--next {
+    transform: scaleX(-1);
+}
+
+// ---------------------------------------------------------------------------
+// Stepper (Figma "Progress bar", 1618:51548)
+// ---------------------------------------------------------------------------
+.spartrak-b2b__stepper {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    padding: 16px 48px;
+    background: var(--color-bg-surface);
+    border-block-end: 1px solid var(--color-border-default);
+}
+
+.spartrak-b2b__back {
+    position: absolute;
+    inset-inline-start: 48px;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-primary);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.spartrak-b2b__back-circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-pill);
+    background: var(--color-bg-surface);
+    color: var(--color-icon-default);
+}
+
+.spartrak-b2b__steps {
+    display: flex;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.spartrak-b2b__step {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+}
+
+.spartrak-b2b__step-track {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.spartrak-b2b__step-tile {
+    display: inline-flex;
+    flex: 0 0 auto;
+    padding: 4px;
+    border-radius: 28px;
+    background: var(--color-bg-surface-subtle);
+    color: var(--color-icon-muted);
+
+    .spartrak-b2b__icon--done {
+        display: none;
+    }
+}
+
+.spartrak-b2b__step-line {
+    width: 148px;
+    height: 4px;
+    background: var(--color-border-default);
+}
+
+.spartrak-b2b__step--last .spartrak-b2b__step-line {
+    display: none;
+}
+
+.spartrak-b2b__step-label {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--color-text-muted);
+}
+
+.spartrak-b2b__step.is-current,
+.spartrak-b2b__step.is-done {
+    .spartrak-b2b__step-tile {
+        background: var(--color-action-primary);
+        color: var(--color-action-primary-text);
+    }
+
+    .spartrak-b2b__step-label {
+        color: var(--color-text-primary);
+    }
+}
+
+.spartrak-b2b__step.is-done {
+    .spartrak-b2b__step-tile .spartrak-b2b__icon {
+        display: none;
+    }
+
+    .spartrak-b2b__step-tile .spartrak-b2b__icon--done {
+        display: inline-block;
+    }
+
+    .spartrak-b2b__step-line {
+        background: var(--color-action-primary);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Form section (Figma "Main Container" / "Form section")
+// ---------------------------------------------------------------------------
+.spartrak-b2b__main {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    padding: 48px 16px 80px;
+    background: var(--color-bg-surface);
+
+    > * {
+        width: 100%;
+        max-width: 720px;
+        margin-inline: auto;
+    }
+}
+
+.spartrak-b2b__section {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+
+.spartrak-b2b__head {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+}
+
+.spartrak-b2b__title {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--color-text-primary);
+
+    &:focus {
+        outline: none;
+    }
+}
+
+.spartrak-b2b__lede {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+}
+
+.spartrak-b2b__body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px 12px;
+    background: var(--color-bg-surface-subtle);
+}
+
+// Section = heading + body, 24 apart; body to actions, 32 (the section gap).
+.spartrak-b2b__head + .spartrak-b2b__body {
+    margin-block-start: -8px;
+}
+
+.spartrak-b2b__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.spartrak-b2b__grid-full {
+    grid-column: 1 / -1;
+}
+
+.spartrak-b2b__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+// ---------------------------------------------------------------------------
+// Step 1 — account-type cards and policy (Account Type Card 1584:44300)
+// ---------------------------------------------------------------------------
+.spartrak-b2b__cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.spartrak-b2b__card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-16);
+    background: var(--color-bg-surface);
+    cursor: pointer;
+
+    &:has(:checked) {
+        padding: 19px;
+        border: 2px solid var(--color-border-focus);
+        background: var(--color-bg-brand-subtle);
+    }
+
+    &:has(:focus-visible) {
+        outline: 2px solid var(--color-border-focus);
+        outline-offset: 2px;
+    }
+}
+
+.spartrak-b2b__card-input {
+    .spartrak-visually-hidden();
+}
+
+.spartrak-b2b__card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.spartrak-b2b__card-tile {
+    display: inline-flex;
+    padding: 12px;
+    border-radius: var(--radius-12);
+    background: var(--color-bg-surface-subtle);
+    color: var(--color-icon-default);
+
+    .spartrak-b2b__icon--store { .spartrak-icon('b2b-store-24.svg'; 24px); }
+    .spartrak-b2b__icon--warehouse { .spartrak-icon('b2b-warehouse-24.svg'; 24px); }
+}
+
+.spartrak-b2b__card:has(:checked) .spartrak-b2b__card-tile {
+    background: var(--color-action-primary);
+    color: var(--color-action-primary-text);
+}
+
+// Drawn primitive in Figma (22px; 1.5px border/strong, or action/primary with
+// an 8px white dot), not an exported asset.
+.spartrak-b2b__radio {
+    position: relative;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid var(--color-border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--color-bg-surface);
+}
+
+.spartrak-b2b__card:has(:checked) .spartrak-b2b__radio {
+    border-color: var(--color-action-primary);
+    background: var(--color-action-primary);
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 50% auto auto 50%;
+        width: 8px;
+        height: 8px;
+        border-radius: var(--radius-pill);
+        background: var(--color-bg-surface);
+        transform: translate(-50%, -50%);
+    }
+}
+
+.spartrak-b2b__card-label {
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.spartrak-b2b__policy {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px 24px;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-12);
+    background: var(--color-bg-surface);
+}
+
+.spartrak-b2b__policy-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 16px;
+    font-weight: 500;
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+        display: none;
+    }
+
+    .spartrak-b2b__icon--chevron {
+        color: var(--color-text-secondary);
+        transition: transform 0.2s ease;
+    }
+}
+
+.spartrak-b2b__policy:not([open]) .spartrak-b2b__icon--chevron {
+    transform: rotate(180deg);
+}
+
+// The admin's terms HTML (B2B › Terms and Conditions) — a heading and a
+// paragraph per clause, or a bullet list; both are laid out here.
+.spartrak-b2b__rich {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--color-text-secondary);
+
+    section {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    h2,
+    h3,
+    h4 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.3;
+        color: var(--color-text-primary);
+    }
+
+    p,
+    ul,
+    ol {
+        margin: 0;
+    }
+
+    ul,
+    ol {
+        padding-inline-start: 21px;
+    }
+
+    a {
+        color: var(--color-text-link);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Inputs (Text Input 734:23630 and its states)
+// ---------------------------------------------------------------------------
+.spartrak-b2b__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.spartrak-b2b__label {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--color-text-primary);
+}
+
+.spartrak-b2b__input,
+.spartrak-b2b__control {
+    box-sizing: border-box;
+    width: 100%;
+    height: 48px;
+    border: 1px solid var(--color-border-default);
+    border-radius: 0;
+    background: var(--color-bg-surface);
+    box-shadow: var(--shadow-input);
+}
+
+.spartrak-b2b__input {
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 16px;
+    color: var(--color-text-primary);
+
+    &::placeholder {
+        color: var(--color-text-muted);
+    }
+
+    &:focus {
+        border-color: var(--color-border-focus);
+        outline: none;
+    }
+
+    &:disabled,
+    &[readonly] {
+        background: var(--color-bg-field);
+        color: var(--color-text-disabled);
+    }
+}
+
+.spartrak-b2b__select {
+    padding-inline-end: 36px;
+    appearance: none;
+    background-image: url('../images/icons/b2b-chevron-down-16.svg');
+    background-repeat: no-repeat;
+    background-position: left 12px center;
+    background-size: 16px;
+}
+
+[dir="ltr"] .spartrak-b2b__select {
+    background-position: right 12px center;
+}
+
+.spartrak-b2b__control {
+    display: flex;
+    align-items: stretch;
+
+    .spartrak-b2b__input {
+        flex: 1 1 auto;
+        height: auto;
+        border: 0;
+        box-shadow: none;
+    }
+
+    &:focus-within {
+        border-color: var(--color-border-focus);
+    }
+}
+
+.spartrak-b2b__reveal {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: var(--color-text-primary);
+    cursor: pointer;
+}
+
+.spartrak-b2b__country {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    padding-block: 8px;
+    padding-inline: 14px 12px;
+    border-inline-start: 1px solid var(--color-border-default);
+    font-size: 16px;
+    font-weight: 500;
+    direction: ltr;
+}
+
+.spartrak-b2b__flag {
+    display: block;
+    width: 20px;
+    height: 20px;
+}
+
+.is-invalid .spartrak-b2b__input,
+.is-invalid .spartrak-b2b__control,
+.is-invalid.spartrak-b2b__field .spartrak-b2b__input {
+    border-color: var(--color-feedback-danger);
+}
+
+.is-invalid .spartrak-b2b__control .spartrak-b2b__input {
+    border: 0;
+}
+
+.spartrak-b2b__error {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--color-feedback-danger);
+
+    &::before {
+        content: '';
+        .spartrak-icon('b2b-warning-16.svg'; 16px);
+    }
+}
+
+.spartrak-b2b__hint,
+.spartrak-b2b__verified {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+}
+
+.spartrak-b2b__verified {
+    font-weight: 500;
+    color: var(--color-text-success);
+}
+
+// ---------------------------------------------------------------------------
+// Step 2 — phone row, info box, account-created note
+// ---------------------------------------------------------------------------
+.spartrak-b2b__phone-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+
+    .spartrak-b2b__field {
+        flex: 1 1 auto;
+    }
+}
+
+// Aligned to the input, not the label (Figma: wrapper padding-top 27).
+.spartrak-b2b__send {
+    flex: 0 0 160px;
+    margin-block-start: 27px;
+}
+
+.spartrak-b2b__info {
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: var(--color-bg-brand-subtle);
+}
+
+.spartrak-b2b__info-link {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-text-link);
+}
+
+.spartrak-b2b__note--success {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid @b2b-success-note-border;
+    border-radius: 8px;
+    background: var(--color-bg-success-wash);
+
+    > .spartrak-b2b__icon {
+        .spartrak-icon('b2b-check-circle.svg'; 20px; var(--color-text-success));
+    }
+}
+
+.spartrak-b2b__note-title {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.spartrak-b2b__note-body {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.6;
+    color: var(--color-text-secondary);
+}
+
+// ---------------------------------------------------------------------------
+// Buttons (Primary Buttons 734:21518 / Secondary 734:21550)
+// ---------------------------------------------------------------------------
+.spartrak-b2b__actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+
+    .spartrak-b2b__button--primary {
+        flex: 0 0 240px;
+    }
+
+    .spartrak-b2b__button--secondary {
+        flex: 0 0 160px;
+    }
+
+    &--single .spartrak-b2b__button--primary {
+        flex: 1 1 auto;
+    }
+
+    &--stacked {
+        flex-direction: column;
+
+        .spartrak-b2b__button--primary,
+        .spartrak-b2b__button--secondary {
+            flex: 0 0 auto;
+        }
+    }
+}
+
+// Primary sits at the inline-end: the secondary is first in the DOM.
+.spartrak-b2b__actions:not(.spartrak-b2b__actions--stacked) .spartrak-b2b__button--primary {
+    order: 2;
+}
+
+.spartrak-b2b__button {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 48px;
+    padding: 0 24px;
+    border: 1px solid transparent;
+    border-radius: 0;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.5;
+    text-decoration: none;
+    cursor: pointer;
+
+    // Core's `button:focus, button:active { background: #e2e2e2; color:
+    // #0c0a20 }` is (0,1,1) and beats these (0,1,0) fills, so a clicked
+    // "التالي" turned grey. Each state is restated at (0,2,0); :disabled
+    // below comes later at the same weight and still wins.
+    &--primary {
+        background: var(--color-action-primary);
+        color: var(--color-action-primary-text);
+
+        &:focus,
+        &:active {
+            background: var(--color-action-primary);
+            color: var(--color-action-primary-text);
+        }
+
+        &:hover {
+            background: var(--color-action-primary-hover);
+            color: var(--color-action-primary-text);
+        }
+    }
+
+    &--secondary {
+        border-color: var(--color-border-default);
+        background: var(--color-action-secondary);
+        color: var(--color-text-primary);
+
+        &:hover,
+        &:focus,
+        &:active {
+            border-color: var(--color-border-default);
+            background: var(--color-action-secondary);
+            color: var(--color-text-primary);
+        }
+    }
+
+    &:disabled {
+        background: var(--color-action-primary-disabled);
+        color: var(--color-action-primary-text);
+        cursor: not-allowed;
+    }
+
+    &--secondary:disabled {
+        background: var(--color-action-secondary);
+        color: var(--color-text-disabled);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-border-focus);
+        outline-offset: 2px;
+    }
+}
+
+// Link-buttons ("تابع حالة الطلب", "كمّل تسوّق" on the received page, the
+// account CTA). Porto's global `a:hover { color: #044776; underline }` and
+// `a:visited` are (0,1,1) and beat the (0,1,0) colours above, so the primary
+// label went navy on the navy hover fill and vanished (reported 2026-12-03).
+// These (0,2,1) rules restate each variant's label in every link state; the
+// same fix the homepage CTA carries (_homepage-sections.less).
+a.spartrak-b2b__button:hover,
+a.spartrak-b2b__button:focus,
+a.spartrak-b2b__button:active,
+a.spartrak-b2b__button:visited {
+    text-decoration: none;
+}
+
+a.spartrak-b2b__button--primary:hover,
+a.spartrak-b2b__button--primary:focus,
+a.spartrak-b2b__button--primary:active,
+a.spartrak-b2b__button--primary:visited {
+    color: var(--color-action-primary-text);
+}
+
+a.spartrak-b2b__button--primary:hover,
+a.spartrak-b2b__button--primary:active {
+    background: var(--color-action-primary-hover);
+}
+
+a.spartrak-b2b__button--secondary:hover,
+a.spartrak-b2b__button--secondary:focus,
+a.spartrak-b2b__button--secondary:active,
+a.spartrak-b2b__button--secondary:visited {
+    color: var(--color-text-primary);
+}
+
+// ---------------------------------------------------------------------------
+// Step 4 — upload slots (Upload Field 1580:35036 / 35078 / 35100)
+// ---------------------------------------------------------------------------
+.spartrak-b2b__upload {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    > .spartrak-b2b__label {
+        font-size: 12px;
+        line-height: 1.3;
+    }
+}
+
+.spartrak-b2b__file {
+    .spartrak-visually-hidden();
+}
+
+.spartrak-b2b__drop,
+.spartrak-b2b__chip {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 8px;
+}
+
+.spartrak-b2b__drop {
+    border: 1px dashed var(--color-border-strong);
+    background: var(--color-bg-surface-subtle);
+    cursor: pointer;
+
+    &.is-dragging,
+    &:focus-within {
+        border-color: var(--color-border-focus);
+    }
+}
+
+.spartrak-b2b__drop-tile,
+.spartrak-b2b__chip-tile {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: var(--color-bg-brand-subtle);
+    color: var(--color-text-brand);
+}
+
+.spartrak-b2b__drop-text,
+.spartrak-b2b__chip-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.spartrak-b2b__drop-title,
+.spartrak-b2b__chip-name {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--color-text-primary);
+}
+
+.spartrak-b2b__chip-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.spartrak-b2b__drop-title--mobile {
+    display: none;
+}
+
+.spartrak-b2b__drop-help,
+.spartrak-b2b__chip-meta {
+    display: flex;
+    gap: 4px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+}
+
+.spartrak-b2b__drop-button,
+.spartrak-b2b__camera {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-6);
+    background: var(--color-bg-surface);
+    color: var(--color-text-primary);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+
+    .spartrak-b2b__icon {
+        color: var(--color-icon-default);
+    }
+}
+
+.spartrak-b2b__camera {
+    display: none;
+    cursor: pointer;
+
+    .spartrak-b2b__icon {
+        color: var(--color-text-brand);
+    }
+}
+
+.spartrak-b2b__chip {
+    display: none;
+    border: 1px solid var(--color-border-default);
+    background: var(--color-bg-surface);
+
+    .spartrak-b2b__icon--file-warning,
+    .spartrak-b2b__chip-retry,
+    .spartrak-b2b__chip-failure {
+        display: none;
+    }
+}
+
+.spartrak-b2b__chip-view {
+    color: inherit;
+}
+
+.spartrak-b2b__chip-remove,
+.spartrak-b2b__chip-retry {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.spartrak-b2b__chip-remove {
+    color: var(--color-icon-muted);
+}
+
+.spartrak-b2b__chip-retry {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--color-text-link);
+}
+
+.spartrak-b2b__upload.is-filled,
+.spartrak-b2b__upload.is-failed {
+    .spartrak-b2b__drop,
+    .spartrak-b2b__camera {
+        display: none;
+    }
+
+    .spartrak-b2b__chip {
+        display: flex;
+    }
+}
+
+.spartrak-b2b__upload.is-failed .spartrak-b2b__chip {
+    border-color: var(--color-feedback-danger);
+    background: var(--color-action-danger-subtle);
+
+    .spartrak-b2b__chip-tile {
+        background: var(--color-bg-surface);
+        color: var(--color-feedback-danger);
+    }
+
+    .spartrak-b2b__icon--file,
+    .spartrak-b2b__chip-meta,
+    .spartrak-b2b__chip-remove {
+        display: none;
+    }
+
+    .spartrak-b2b__icon--file-warning,
+    .spartrak-b2b__chip-retry {
+        display: inline-flex;
+    }
+
+    .spartrak-b2b__chip-failure {
+        display: block;
+        font-size: 12px;
+        color: var(--color-feedback-danger);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Terms checkbox (Checkbox 549:5245 / 549:5249 — round, 20px)
+// ---------------------------------------------------------------------------
+.spartrak-b2b__terms {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+
+    .spartrak-b2b__error {
+        flex: 1 0 100%;
+    }
+}
+
+.spartrak-b2b__check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+
+    input {
+        .spartrak-visually-hidden();
+    }
+}
+
+.spartrak-b2b__check-box {
+    position: relative;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--color-bg-surface);
+    box-shadow: var(--shadow-input);
+}
+
+.spartrak-b2b__check input:checked + .spartrak-b2b__check-box {
+    border-color: var(--color-action-primary);
+    background: var(--color-action-primary);
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        .spartrak-icon('check-12.svg'; 12px; var(--color-action-primary-text));
+    }
+}
+
+.spartrak-b2b__check input:focus-visible + .spartrak-b2b__check-box {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+}
+
+.spartrak-b2b__terms-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--color-text-link);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+// ---------------------------------------------------------------------------
+// Help line (every step)
+// ---------------------------------------------------------------------------
+.spartrak-b2b__help {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+    text-align: center;
+
+    .spartrak-b2b__icon {
+        color: var(--color-icon-muted);
+    }
+
+    a {
+        color: var(--color-text-link);
+        text-decoration: underline;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Terms popup (1669:117643) — a native <dialog>
+// ---------------------------------------------------------------------------
+.spartrak-b2b__dialog {
+    box-sizing: border-box;
+    width: min(640px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    padding: 40px 24px 24px;
+    border: 0;
+    border-radius: 0;
+    background: var(--color-bg-surface);
+    box-shadow: var(--shadow-container);
+    color: var(--color-text-primary);
+
+    &[open] {
+        display: flex;
+        flex-direction: column;
+        gap: 32px;
+    }
+
+    &::backdrop {
+        background: var(--color-scrim);
+        backdrop-filter: blur(12px);
+    }
+}
+
+.spartrak-b2b__dialog-head {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+}
+
+.spartrak-b2b__dialog-title {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.spartrak-b2b__dialog-lede {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+}
+
+.spartrak-b2b__dialog-scroll {
+    max-height: 360px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.spartrak-b2b__dialog-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+// ---------------------------------------------------------------------------
+// Received (1618:51998)
+// ---------------------------------------------------------------------------
+.spartrak-b2b__done {
+    align-items: center;
+    padding-block-start: 16px;
+    text-align: center;
+}
+
+.spartrak-b2b__done-copy {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+}
+
+.spartrak-b2b__summary {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    margin: 0;
+    padding: 16px;
+    border-radius: 8px;
+    background: var(--color-bg-surface-subtle);
+}
+
+.spartrak-b2b__summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+
+    dt {
+        font-size: 14px;
+        color: var(--color-text-secondary);
+    }
+
+    dd {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--color-text-primary);
+        text-align: end;
+    }
+}
+
+.spartrak-b2b__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+
+    &--pending {
+        background: var(--color-bg-warning-subtle);
+        color: var(--color-text-warning);
+    }
+}
+
+.spartrak-b2b--received .spartrak-b2b__actions--stacked {
+    width: 100%;
+}
+
+// ---------------------------------------------------------------------------
+// Mobile (Figma 440 frames, 1650:62403)
+// ---------------------------------------------------------------------------
+@media (max-width: @breakpoint-header-collapse) {
+    .spartrak-b2b__stepper {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding: 12px 16px;
+    }
+
+    .spartrak-b2b__back {
+        position: static;
+        transform: none;
+        align-self: flex-start;
+        font-size: 16px;
+        line-height: 1.5;
+        color: var(--color-text-link);
+    }
+
+    .spartrak-b2b__back-circle {
+        width: 24px;
+        height: 24px;
+        color: var(--color-text-brand);
+
+        .spartrak-b2b__icon--back {
+            width: 17.4px;
+            height: 17.4px;
+        }
+    }
+
+    .spartrak-b2b__steps {
+        justify-content: center;
+        padding-inline: 16px;
+    }
+
+    .spartrak-b2b__step-line {
+        width: 48px;
+    }
+
+    .spartrak-b2b__main {
+        gap: 24px;
+        padding: 24px 16px 32px;
+    }
+
+    .spartrak-b2b__section {
+        gap: 24px;
+    }
+
+    .spartrak-b2b__head + .spartrak-b2b__body {
+        margin-block-start: -4px;
+    }
+
+    .spartrak-b2b__title {
+        font-size: 18px;
+    }
+
+    .spartrak-b2b__grid,
+    .spartrak-b2b__row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .spartrak-b2b__cards {
+        gap: 12px;
+    }
+
+    .spartrak-b2b__card {
+        gap: 8px;
+        padding: 16px;
+
+        &:has(:checked) {
+            padding: 15px;
+        }
+    }
+
+    .spartrak-b2b__card-tile {
+        padding: 8px;
+
+        .spartrak-b2b__icon--store { .spartrak-icon('b2b-store-20.svg'; 20px); }
+        .spartrak-b2b__icon--warehouse { .spartrak-icon('b2b-warehouse-20.svg'; 20px); }
+    }
+
+    .spartrak-b2b__card-label {
+        font-size: 16px;
+        font-weight: 700;
+    }
+
+    .spartrak-b2b__send {
+        flex-basis: 120px;
+    }
+
+    // Side by side, no arrows (Figma mobile, every step).
+    .spartrak-b2b__actions .spartrak-b2b__button--primary,
+    .spartrak-b2b__actions .spartrak-b2b__button--secondary {
+        flex: 1 1 0;
+    }
+
+    .spartrak-b2b__actions--stacked {
+        flex-direction: row;
+    }
+
+    .spartrak-b2b__icon--next {
+        display: none;
+    }
+
+    // Mobile dropzone: "اضغط لاختيار ملف" + the camera button.
+    .spartrak-b2b__drop-title--desktop,
+    .spartrak-b2b__drop-button {
+        display: none;
+    }
+
+    .spartrak-b2b__drop-title--mobile {
+        display: inline;
+    }
+
+    .spartrak-b2b__upload:not(.is-filled):not(.is-failed) .spartrak-b2b__camera {
+        display: inline-flex;
+        align-self: flex-start;
+    }
+
+    .spartrak-b2b__dialog {
+        width: calc(100% - 32px);
+        padding: 40px 20px 24px;
+    }
+
+    .spartrak-b2b__dialog-title {
+        font-size: 18px;
+    }
+
+    .spartrak-b2b__dialog-scroll {
+        max-height: 440px;
+    }
+
+    .spartrak-b2b__dialog-actions {
+        flex-direction: row;
+
+        .spartrak-b2b__button {
+            flex: 1 1 0;
+        }
+    }
+
+    .spartrak-b2b__icon--success {
+        width: 64px;
+        height: 64px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spartrak-b2b__policy-head .spartrak-b2b__icon--chevron {
+        transition: none;
+    }
+}
+
+// ===========================================================================
+// UPLOAD SLOT — "flagged by the admin" (Figma 1604:87524, rejected form)
+// ===========================================================================
+// The same red chip as a failed upload, carrying the admin's note instead of
+// an upload error, and "تغيير الملف" (a label around a file input) instead of
+// "إعادة المحاولة". Replacing the file drops the class (js/application-form.js).
+.spartrak-b2b__chip-change {
+    display: none;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--text-10);
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: 0.5px;
+    color: var(--color-text-link);
+    cursor: pointer;
+}
+
+.spartrak-b2b__upload.is-flagged .spartrak-b2b__chip {
+    border-color: var(--color-feedback-danger);
+    background: var(--color-action-danger-subtle);
+
+    .spartrak-b2b__chip-tile {
+        background: var(--color-bg-surface);
+        color: var(--color-feedback-danger);
+    }
+
+    .spartrak-b2b__icon--file,
+    .spartrak-b2b__chip-meta,
+    .spartrak-b2b__chip-remove {
+        display: none;
+    }
+
+    .spartrak-b2b__icon--file-warning,
+    .spartrak-b2b__chip-change {
+        display: inline-flex;
+    }
+
+    .spartrak-b2b__chip-failure {
+        display: block;
+        font-size: var(--text-12);
+        line-height: 1.5;
+        color: var(--color-feedback-danger);
+    }
+}
+
+// The "تغيير الملف" input is visually hidden; keep keyboard focus visible.
+.spartrak-b2b__chip-change:focus-within {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+}
+
+// ===========================================================================
+// MY ACCOUNT › "حساب الأعمال" (Figma 1597:78295 desktop, 1650:62406 mobile)
+// ===========================================================================
+// The card frame, header, title and subtitle are the account section's own
+// (.spartrak-account-card, spartrak-account.css). What follows is what only
+// this page draws. Readings: .claude/b2b-figma/02-account-and-prices.md A/B.
+.spartrak-b2b--account {
+    margin-block-start: 0;
+}
+
+.spartrak-b2b-account__title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+// Status pill (Label 734:30xxx): h24, px10, radius pill, gap 4, Label/Base.
+.spartrak-b2b-account__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-12);
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+
+    &--warning {
+        background: var(--color-bg-warning-subtle);
+        color: var(--color-text-warning);
+
+        .spartrak-b2b-account__pill-icon {
+            .spartrak-icon('b2b-timer-clock-12.svg'; 12px);
+        }
+    }
+
+    &--brand {
+        background: var(--color-bg-brand-subtle);
+        color: var(--color-text-link);
+
+        .spartrak-b2b-account__pill-icon {
+            .spartrak-icon('b2b-briefcase-12.svg'; 12px);
+        }
+    }
+
+    &--danger {
+        background: var(--color-action-danger-subtle);
+        color: var(--color-action-danger-hover);
+
+        // Figma insets this glyph by -4.17% (the export is 13px for a 12px
+        // slot): 13px, pulled back by half a pixel on each side.
+        .spartrak-b2b-account__pill-icon {
+            .spartrak-icon('b2b-file-checklist-12.svg'; 13px);
+            margin: -0.5px;
+        }
+    }
+}
+
+// Status band: px24 py16, gap 16, tint fading to the surface, hairline below.
+.spartrak-b2b-account__band {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 24px;
+    border-block-end: 1px solid var(--color-border-default);
+    background-color: var(--color-bg-surface);
+
+    &--warning {
+        background-image: linear-gradient(180deg, var(--color-bg-warning-subtle) 0%, transparent 100%);
+    }
+
+    &--danger {
+        background-image: linear-gradient(180deg, var(--color-action-danger-subtle) 0%, transparent 100%);
+    }
+
+    &--success {
+        background-image: linear-gradient(180deg, var(--color-bg-success-wash) 0%, transparent 100%);
+    }
+}
+
+.spartrak-b2b-account__band-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.spartrak-b2b-account__band-art {
+    flex: 0 0 auto;
+    width: 75px;
+    height: 75px;
+}
+
+.spartrak-b2b-account__band-title {
+    margin: 0;
+    font-size: var(--text-20);
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--color-text-primary);
+}
+
+.spartrak-b2b-account__band-body {
+    margin: 0;
+    font-size: var(--text-16);
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+}
+
+.spartrak-b2b-account__history {
+    margin: 0;
+    font-size: var(--text-14);
+    line-height: 1.5;
+    color: var(--color-text-muted);
+}
+
+// Reasons box (1598:81476): surface, radius 8, px16 py12, gap 8.
+.spartrak-b2b-account__reasons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: var(--color-bg-surface);
+}
+
+.spartrak-b2b-account__reasons-title {
+    margin: 0;
+    font-size: var(--text-16);
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.spartrak-b2b-account__reasons-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin: 0;
+        font-size: var(--text-16);
+        line-height: 1.5;
+        color: var(--color-text-secondary);
+
+        // "Dot wrap" 6px (1601:81846), centred on the first 24px line.
+        &::before {
+            content: '';
+            margin-block-start: 9px;
+            .spartrak-icon('b2b-dot-6.svg'; 6px);
+        }
+    }
+}
+
+// Content (Account Content): p24, gap 24.
+.spartrak-b2b-account__content {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 24px;
+}
+
+.spartrak-b2b-account__section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.spartrak-b2b-account__section-title {
+    margin: 0;
+    font-size: var(--text-16);
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+// Details table: subtle border, radius 12, zebra rows, label column 200.
+.spartrak-b2b-account__table {
+    margin: 0;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.spartrak-b2b-account__table-row {
+    display: flex;
+    gap: 24px;
+    padding: 12px 16px;
+    font-size: var(--text-16);
+    line-height: 1.5;
+
+    &:nth-child(odd) {
+        background: var(--color-bg-surface-subtle);
+    }
+
+    dt {
+        flex: 0 0 200px;
+        font-weight: 400;
+        color: var(--color-text-secondary);
+    }
+
+    dd {
+        flex: 1 1 auto;
+        min-width: 0;
+        margin: 0;
+        font-weight: 500;
+        color: var(--color-text-primary);
+        overflow-wrap: anywhere;
+    }
+}
+
+// Documents: rows of tile / label + name / "عرض".
+.spartrak-b2b-account__documents {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    &--grouped {
+        gap: 16px;
+    }
+}
+
+.spartrak-b2b-account__document-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+}
+
+.spartrak-b2b-account__document {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 8px;
+}
+
+.spartrak-b2b-account__document-tile {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: var(--color-bg-brand-subtle);
+    color: var(--color-text-link);
+}
+
+.spartrak-b2b-account__document-icon {
+    .spartrak-icon('b2b-file-text-20.svg'; 20px);
+}
+
+.spartrak-b2b-account__document-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.spartrak-b2b-account__document-label {
+    font-size: var(--text-14);
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+}
+
+// Pending draws the label inside the row; approved (desktop) above it.
+.spartrak-b2b-account__document-label--outside {
+    display: none;
+}
+
+.spartrak-b2b-account__documents--grouped {
+    .spartrak-b2b-account__document-label--outside {
+        display: block;
+    }
+
+    .spartrak-b2b-account__document-label--inside {
+        display: none;
+    }
+}
+
+.spartrak-b2b-account__document-name {
+    overflow: hidden;
+    font-size: var(--text-16);
+    font-weight: 500;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.spartrak-b2b-account__document-view,
+.spartrak-b2b-account__document-view:visited {
+    flex: 0 0 auto;
+    font-size: var(--text-14);
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--color-text-link);
+    text-decoration: underline;
+}
+
+// Hotline note: headphones 16, Regular 14 muted, underlined links.
+.spartrak-b2b-account__note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: var(--text-14);
+    line-height: 1.5;
+    color: var(--color-text-muted);
+
+    a,
+    a:visited {
+        color: var(--color-text-link);
+        text-decoration: underline;
+    }
+}
+
+.spartrak-b2b-account__note-icon {
+    .spartrak-icon('b2b-headphones-16.svg'; 16px; var(--color-icon-muted));
+}
+
+// Empty state (not joined / draft): px24 py48, gap 16, centred.
+.spartrak-b2b-account__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 48px 24px;
+    text-align: center;
+}
+
+.spartrak-b2b-account__empty-art {
+    width: 140px;
+    height: 140px;
+}
+
+.spartrak-b2b-account__empty-title {
+    margin: 0;
+    font-size: var(--text-20);
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.spartrak-b2b-account__empty-body {
+    max-width: 420px;
+    margin: 0;
+    font-size: var(--text-14);
+    line-height: 1.5;
+    color: var(--color-text-muted);
+}
+
+.spartrak-b2b-account__cta {
+    width: 240px;
+}
+
+// Rejected form groups (1604:87504): title Display/Lead, subtle body.
+.spartrak-b2b-account__group {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.spartrak-b2b-account__group-title {
+    margin: 0;
+    font-size: var(--text-20);
+    font-weight: 400;
+    line-height: 1;
+}
+
+.spartrak-b2b-account__group-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px 12px;
+    background: var(--color-bg-surface-subtle);
+}
+
+// Two columns on desktop; the business name spans both.
+.spartrak-b2b-account__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+}
+
+.spartrak-b2b-account__field--wide {
+    grid-column: 1 / -1;
+}
+
+.spartrak-b2b-account__resubmit {
+    width: 100%;
+}
+
+// Cancel section (1680:86747): hairline above, p24, text then button.
+.spartrak-b2b-account__cancel {
+    display: flex;
+    align-items: stretch;
+    gap: 24px;
+    padding: 24px;
+    border-block-start: 1px solid var(--color-border-subtle);
+}
+
+.spartrak-b2b-account__cancel-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+}
+
+.spartrak-b2b-account__cancel-title {
+    margin: 0;
+    font-size: var(--text-16);
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.spartrak-b2b-account__cancel-body {
+    margin: 0;
+    font-size: var(--text-14);
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+}
+
+.spartrak-b2b-account__cancel-button {
+    flex: 0 0 auto;
+    padding: 0 24px;
+    border: 0;
+    background: var(--color-action-secondary);
+    font: inherit;
+    font-size: var(--text-16);
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--color-feedback-danger);
+    cursor: pointer;
+
+    // Core's grey `button:focus, button:active` (see .spartrak-b2b__button).
+    &:hover,
+    &:focus,
+    &:active {
+        border: 0;
+        background: var(--color-action-secondary);
+        color: var(--color-feedback-danger);
+    }
+}
+
+// Confirm and success dialogs (1605:110524 / 1605:113611): 480 wide, no
+// radius, Container shadow, pt40 px24 pb24, gap 32, centred copy.
+.spartrak-b2b-account__dialog {
+    box-sizing: border-box;
+    width: min(480px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    padding: 40px 24px 24px;
+    border: 0;
+    border-radius: 0;
+    background: var(--color-bg-surface);
+    box-shadow: var(--shadow-container);
+    color: var(--color-text-primary);
+    text-align: center;
+
+    &[open] {
+        display: flex;
+        flex-direction: column;
+        gap: 32px;
+    }
+
+    // OVerlay/Popup: scrim + BACKGROUND_BLUR radius 12 (= CSS blur 6px).
+    &::backdrop {
+        background: var(--color-scrim);
+        backdrop-filter: blur(6px);
+    }
+}
+
+.spartrak-b2b-account__dialog-art {
+    align-self: center;
+    width: 120px;
+    height: 120px;
+}
+
+.spartrak-b2b-account__dialog-title {
+    margin: 0;
+    font-size: var(--text-28);
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+// Title and description are one 12px-gap block in Figma, inside the 32px flow.
+.spartrak-b2b-account__dialog-title + .spartrak-b2b-account__dialog-lede {
+    margin-block-start: -20px;
+}
+
+.spartrak-b2b-account__dialog-lede {
+    margin: 0;
+    font-size: var(--text-16);
+    line-height: 1.5;
+    color: var(--color-text-muted);
+}
+
+.spartrak-b2b-account__loss {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    border-radius: 8px;
+    background: var(--color-action-danger-subtle);
+    font-size: var(--text-14);
+    line-height: 1.5;
+    text-align: start;
+}
+
+.spartrak-b2b-account__loss-title {
+    margin: 0;
+    font-weight: 500;
+}
+
+.spartrak-b2b-account__loss-list {
+    margin: 0;
+    padding-inline-start: 16px;
+    color: var(--color-text-secondary);
+
+    li {
+        margin: 0;
+    }
+}
+
+.spartrak-b2b-account__dialog-note {
+    margin: 0;
+    font-size: var(--text-14);
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+    text-align: start;
+}
+
+.spartrak-b2b-account__dialog-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .spartrak-b2b__button {
+        width: 100%;
+    }
+}
+
+.spartrak-b2b-account__danger-button {
+    height: 48px;
+    padding: 0 24px;
+    border: 0;
+    background: var(--color-feedback-danger);
+    font: inherit;
+    font-size: var(--text-16);
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--color-text-inverse);
+    cursor: pointer;
+
+    &:hover,
+    &:focus,
+    &:active {
+        border: 0;
+        background: var(--color-feedback-danger);
+        color: var(--color-text-inverse);
+    }
+}
+
+// Mobile (Figma 1650:62406): band illustration hidden, titles 18, stacked
+// table rows, one-column form, cancel stacked, dialogs 408 wide at top 200.
+@media (max-width: @breakpoint-header-collapse) {
+    .spartrak-b2b-account__band-art {
+        display: none;
+    }
+
+    .spartrak-b2b-account__band-title {
+        font-size: var(--text-18);
+    }
+
+    .spartrak-b2b-account__table-row {
+        flex-direction: column;
+        gap: 4px;
+
+        dt {
+            flex-basis: auto;
+        }
+    }
+
+    .spartrak-b2b-account__documents--grouped {
+        gap: 8px;
+
+        .spartrak-b2b-account__document-label--outside {
+            display: none;
+        }
+
+        .spartrak-b2b-account__document-label--inside {
+            display: block;
+        }
+    }
+
+    .spartrak-b2b-account__fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .spartrak-b2b-account__group-title {
+        font-size: var(--text-16);
+        line-height: 1.3;
+    }
+
+    .spartrak-b2b-account__cancel {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+        padding: 24px 16px;
+    }
+
+    .spartrak-b2b-account__cancel-button {
+        height: 48px;
+    }
+
+    .spartrak-b2b-account__cta {
+        width: 100%;
+    }
+
+    .spartrak-b2b-account__dialog {
+        width: calc(100% - 32px);
+        max-width: 408px;
+        margin-block-start: 200px;
+        padding: 40px 20px 24px;
+    }
+
+    .spartrak-b2b-account__dialog-title {
+        font-size: var(--text-20);
+    }
+}
