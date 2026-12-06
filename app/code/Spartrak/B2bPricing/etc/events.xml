@@ -14,6 +14,22 @@
                   instance="Spartrak\B2bPricing\Observer\InvalidatePricing"/>
     </event>
     <!--
+      The B2B group map (Model\Price\AudienceGroups) is keyed by customer
+      group id and cached until it is flushed. A customer group created,
+      renamed or deleted outside a tier save — a base group recreated by
+      Spartrak_B2b's GroupResolver, an admin edit — would otherwise leave
+      business accounts in a group the storefront does not recognise, buying
+      at retail prices until someone flushed the cache by hand.
+    -->
+    <event name="customer_group_save_after">
+        <observer name="spartrak_b2bpricing_invalidate_on_group_save"
+                  instance="Spartrak\B2bPricing\Observer\InvalidatePricing"/>
+    </event>
+    <event name="customer_group_delete_after">
+        <observer name="spartrak_b2bpricing_invalidate_on_group_delete"
+                  instance="Spartrak\B2bPricing\Observer\InvalidatePricing"/>
+    </event>
+    <!--
       Every area: the cart is re-totalled through REST, where the frontend
       projection does not run. See Observer\ProjectQuoteItemPrice.
     -->

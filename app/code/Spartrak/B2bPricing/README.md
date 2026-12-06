@@ -216,6 +216,29 @@ retail until their first add-to-cart. `Spartrak_B2bStorefront`'s
 `Plugin\SyncCustomerGroup` syncs the session group (and re-prices the cart)
 on the next request of any method, before the HTTP context is built.
 
+One limit remains, and it is Magento's: a page already in the full-page
+cache is served before any controller runs, chosen by the group recorded in
+the shopper's `X-Magento-Vary` cookie. Until a request that does reach a
+controller (the customer-data refresh, an add-to-cart, any form) rewrites that
+cookie, a cached page can still show the old group's prices. Signing out and
+in always settles it.
+
+### When a price looks wrong
+
+```
+bin/magento spartrak:b2b:explain-price <customer id or email> <sku>
+```
+
+Walks the chain the storefront uses and marks the first broken link with
+`!!`: account type and status → the group the account should be in → the group
+it is in → whether that group is in the cached B2B group map → the product's
+list and audience prices and type → what the group pays
+(`Projector::figuresFor`) → the price index row for that group and website.
+Exits non-zero when anything is wrong. `--flush-group-map` rebuilds the
+cached map first, to tell a stale cache from wrong data. The map is also
+dropped automatically whenever a tier or a customer group is saved or
+deleted.
+
 ## Who is in a tier
 
 Two ways in, and they do not fight.

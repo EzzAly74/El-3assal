@@ -85,4 +85,21 @@
             <argument name="resourceModel" xsi:type="string">Spartrak\B2bPricing\Model\ResourceModel\Tier</argument>
         </arguments>
     </virtualType>
+
+    <!--
+      Support tooling: `bin/magento spartrak:b2b:explain-price`. The service
+      is proxied because bin/magento constructs every command on every run.
+    -->
+    <type name="Magento\Framework\Console\CommandListInterface">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="spartrak_b2b_explain_price" xsi:type="object">Spartrak\B2bPricing\Console\Command\ExplainPrice</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Spartrak\B2bPricing\Console\Command\ExplainPrice">
+        <arguments>
+            <argument name="explanation" xsi:type="object">Spartrak\B2bPricing\Model\Diagnostics\PriceExplanation\Proxy</argument>
+        </arguments>
+    </type>
 </config>

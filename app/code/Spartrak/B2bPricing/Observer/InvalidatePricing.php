@@ -17,6 +17,10 @@ use Spartrak\B2bPricing\Model\Price\AudienceGroups;
  * A saved or deleted tier changes what a whole customer group pays, so two
  * things have to go: the cached group map, and the price index.
  *
+ * Also bound to customer group saves and deletes (etc/events.xml): the map is
+ * keyed by group id, so a group created, renamed or removed outside a tier
+ * save would otherwise go unrecognised until the cache was flushed by hand.
+ *
  * WHY THE PRICE INDEX IS INVALIDATED AND NOT REINDEXED
  * ====================================================
  * Reindexing 8,908 products across every customer group inside an admin save
