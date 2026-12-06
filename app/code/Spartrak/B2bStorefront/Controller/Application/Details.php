@@ -18,6 +18,7 @@ use Spartrak\B2b\Model\Application\DetailsValidator;
 use Spartrak\B2b\Model\Application\Draft;
 use Spartrak\B2b\Model\Form\RegistrationField;
 use Spartrak\B2bStorefront\Controller\AbstractApplicationAction;
+use Spartrak\B2bStorefront\Model\AccountEmail;
 
 /**
  * POST /business/application/details — Step 3 "بيانات النشاط".
@@ -35,7 +36,8 @@ class Details extends AbstractApplicationAction implements HttpPostActionInterfa
         CustomerSession $customerSession,
         CustomerRepositoryInterface $customerRepository,
         LoggerInterface $logger,
-        private readonly Draft $draft
+        private readonly Draft $draft,
+        private readonly AccountEmail $accountEmail
     ) {
         parent::__construct($context, $jsonFactory, $customerSession, $customerRepository, $logger);
     }
@@ -61,6 +63,9 @@ class Details extends AbstractApplicationAction implements HttpPostActionInterfa
             $input[$field] = $this->postString($field);
         }
 
+        // A phone-created account takes the business email as its own, in the
+        // same save (Model\AccountEmail).
+        $this->accountEmail->adopt($customer, $input[DetailsValidator::BUSINESS_EMAIL]);
         $this->draft->saveDetails($customer, $input);
 
         return [];

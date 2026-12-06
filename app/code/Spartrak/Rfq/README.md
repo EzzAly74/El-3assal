@@ -16,6 +16,7 @@ keeping the price.
 | ------- | -------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A1–A3   | customer | `/rfq/request/create`                        | Excel (xlsx/xls, size from config) + optional note → request `in_review`, emails to the customer and the sales team, the one-time «تم إرسال طلبك» dialog |
 | —       | sales    | B2B › Quotations › edit                      | lines (part number, SKU, description, qty, original price, discount %), sales note, free shipping, optional PDF → «Save and send» = `ready` + email      |
+| —       | sales    | same, «Import parts from Excel»              | an uploaded .xlsx or the customer's own file → rows in the table, priced for the account (see below); nothing saved until «Save»                         |
 | B1      | customer | `/rfq/quote` (account rail «عروض الأسعار»)   | paged list, pill per status                                                                                                                              |
 | B3 / D1 | customer | `/rfq/quote/view/id/N`                       | table (scrolls sideways), summary, accept / ask for a better price (once) / decline                                                                      |
 | D2 → D3 | customer | same                                         | `negotiating`, yellow band, timeline                                                                                                                     |
@@ -59,6 +60,25 @@ A cancelled business account cancels its open requests
   the quotation's SKUs. `Plugin\SalesRule\CustomerCouponGuard` limits it to
   the quotation's customer («لحسابك بس»).
 
+## Importing parts from Excel
+
+`Controller\Adminhtml\Request\Import` (ACL `::price`) → `Model\Admin\SheetImport`:
+
+- Reads the first sheet of an .xlsx (Spartrak_DataTransfer's reader; .xls must
+  be re-saved as .xlsx). The header row is found, not assumed: a quantity
+  column plus a SKU or part-number column, Arabic or English; description
+  optional; any price column in the sheet is ignored.
+- Prices every part with **the requesting account's price list** — its
+  company/distributor price, tier percentage and tier exclusions against the
+  one list price — through Spartrak_B2bPricing's `GroupPriceList`, i.e. the
+  same `Projector` rule the cart uses. One collection query per sheet.
+- A line gets `original_price` = list price and the discount percentage from
+  `QuoteMath::discountFor()`, which reproduces the account price to the
+  piastre when Pricing recalculates on save (exact for any original up to
+  10,000 per unit; above that the line carries a note).
+- Unknown SKUs and unpriced products come in as *not available* with a note;
+  bad quantities are skipped and listed. The admin reviews, edits and saves.
+
 ## Configuration
 
 Stores › Configuration › Customers › B2B Accounts › Requests for Quotation
@@ -77,8 +97,8 @@ ACL: `Spartrak_Rfq::requests`, `::price`, `::negotiate`.
 
 Uploads are stored under `var/spartrak_rfq/<request id>/` with random names.
 Excel is checked by extension and by sniffed content (`Model\File\UploadValidator`).
-The quotation PDF is uploaded by the sales team, not generated. Files are
-never parsed. Downloads are ownership-checked (`Controller\File\Download`) or
+The quotation PDF is uploaded by the sales team, not generated. The only file
+that is parsed is a sheet the sales team imports (below). Downloads are ownership-checked (`Controller\File\Download`) or
 ACL-checked in the admin.
 
 ## Front end

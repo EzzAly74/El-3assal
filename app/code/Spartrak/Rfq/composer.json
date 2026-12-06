@@ -18,7 +18,9 @@
         "magento/module-store": "*",
         "magento/module-ui": "*",
         "spartrak/module-b2b": "*",
+        "spartrak/module-b2b-pricing": "*",
         "spartrak/module-b2b-storefront": "*",
+        "spartrak/module-data-transfer": "*",
         "spartrak/module-checkout": "*",
         "spartrak/module-shipping": "*"
     },

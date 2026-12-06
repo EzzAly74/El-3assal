@@ -230,6 +230,25 @@ class Edit extends Template
         return $this->getUrl('spartrak_rfq/request/save', ['id' => (int) $this->getRequest()->getParam('id')]);
     }
 
+    /**
+     * «Import parts from Excel» (Controller\Adminhtml\Request\Import).
+     */
+    public function getImportUrl(): string
+    {
+        return $this->getUrl('spartrak_rfq/request/import', ['id' => (int) $this->getRequest()->getParam('id')]);
+    }
+
+    /**
+     * Whether the customer's own request file can be imported as it is: only
+     * an .xlsx is readable (an .xls has to be re-saved first).
+     */
+    public function canImportCustomerFile(): bool
+    {
+        $name = (string) ($this->getFiles()[FileResource::TYPE_REQUEST]['name'] ?? '');
+
+        return $this->canPrice() && str_ends_with(strtolower($name), '.xlsx');
+    }
+
     public function getAnswerUrl(): string
     {
         return $this->getUrl('spartrak_rfq/request/answer', ['id' => (int) $this->getRequest()->getParam('id')]);

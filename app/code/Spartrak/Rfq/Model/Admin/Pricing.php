@@ -14,6 +14,7 @@ use Spartrak\Rfq\Model\Config;
 use Spartrak\Rfq\Model\File\Storage;
 use Spartrak\Rfq\Model\File\UploadValidator;
 use Spartrak\Rfq\Model\Notifier;
+use Spartrak\Rfq\Model\Number;
 use Spartrak\Rfq\Model\QuoteMath;
 use Spartrak\Rfq\Model\Request;
 use Spartrak\Rfq\Model\RequestRepository;
@@ -51,7 +52,8 @@ class Pricing
         private readonly Storage $storage,
         private readonly Notifier $notifier,
         private readonly Config $config,
-        private readonly DateTime $dateTime
+        private readonly DateTime $dateTime,
+        private readonly Number $number
     ) {
     }
 
@@ -238,29 +240,9 @@ class Pricing
         return false;
     }
 
-    /**
-     * A decimal typed by the sales team: English or Arabic-Indic digits, a
-     * dot or the Arabic decimal sign, thousands separators ignored.
-     */
     private function number(mixed $value): ?float
     {
-        $value = trim((string) $value);
-
-        if ($value === '') {
-            return null;
-        }
-
-        $value = strtr($value, [
-            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
-            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
-            '٫' => '.', '٬' => '', ',' => '', ' ' => '',
-        ]);
-
-        if (!preg_match('/^\d+(\.\d+)?$/', $value)) {
-            throw new LocalizedException(__('"%1" is not a number.', $value));
-        }
-
-        return round((float) $value, 4);
+        return $this->number->parse($value);
     }
 
     private function text(mixed $value, int $limit): string

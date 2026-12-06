@@ -29,6 +29,39 @@
         color: @field-error-control__border-color;
     }
 
+    // «Import parts from Excel», above the table.
+    &__import {
+        margin-bottom: 1.5rem;
+
+        .admin__field-control {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .admin__field-note {
+            flex-basis: 100%;
+        }
+    }
+
+    &__import-status {
+        flex-basis: 100%;
+
+        &:empty {
+            display: none;
+        }
+
+        &.is-error {
+            color: @field-error-control__border-color;
+        }
+
+        p,
+        ul {
+            margin: 0;
+        }
+    }
+
     &__actions {
         display: flex;
         gap: 1rem;

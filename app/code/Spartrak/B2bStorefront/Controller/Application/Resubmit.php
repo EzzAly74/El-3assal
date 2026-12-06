@@ -16,6 +16,7 @@ use Magento\Framework\Controller\Result\JsonFactory;
 use Psr\Log\LoggerInterface;
 use Spartrak\B2b\Model\Application\Draft;
 use Spartrak\B2bStorefront\Controller\AbstractApplicationAction;
+use Spartrak\B2bStorefront\Model\AccountEmail;
 
 /**
  * "أعد إرسال الطلب" on the rejected business account page (Figma 1598:81094).
@@ -44,7 +45,8 @@ class Resubmit extends AbstractApplicationAction implements HttpPostActionInterf
         CustomerSession $customerSession,
         CustomerRepositoryInterface $customerRepository,
         LoggerInterface $logger,
-        private readonly Draft $draft
+        private readonly Draft $draft,
+        private readonly AccountEmail $accountEmail
     ) {
         parent::__construct($context, $jsonFactory, $customerSession, $customerRepository, $logger);
     }
@@ -57,6 +59,7 @@ class Resubmit extends AbstractApplicationAction implements HttpPostActionInterf
             $input[$field] = $this->postString($field);
         }
 
+        $this->accountEmail->adopt($customer, $input['business_email']);
         $this->draft->resubmit($customer, $input);
 
         return ['redirect' => $this->_url->getUrl('business/account', ['_secure' => true])];

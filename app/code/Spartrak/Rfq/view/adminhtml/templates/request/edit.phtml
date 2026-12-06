@@ -102,6 +102,32 @@ $row = static function (?\Spartrak\Rfq\Model\Item $line, string $index) use ($bl
             <span class="title"><?= $escaper->escapeHtml(__('Quoted parts')) ?></span>
         </div>
         <p class="admin__field-note"><?= $escaper->escapeHtml(__('Original price: the catalogue price the customer sees, struck through in the cart. The net price and the totals are calculated on save. Only parts whose SKU matches a catalogue product go to the cart when the customer accepts.')) ?></p>
+        <?php if ($canPrice): ?>
+            <?php /* The file input has no name on purpose: it is read by the
+                     import script and never travels with «Save». */ ?>
+            <div class="spartrak-rfq-admin__import" data-rfq-import-panel
+                 data-url="<?= $escaper->escapeUrl($block->getImportUrl()) ?>"
+                 data-message-empty="<?= $escaper->escapeHtmlAttr(__('Choose an Excel (.xlsx) file to import.')) ?>"
+                 data-message-failed="<?= $escaper->escapeHtmlAttr(__('The sheet could not be read. Check the error log.')) ?>">
+                <div class="admin__field">
+                    <label class="admin__field-label" for="spartrak-rfq-sheet"><span><?= $escaper->escapeHtml(__('Import parts from Excel (.xlsx)')) ?></span></label>
+                    <div class="admin__field-control">
+                        <input type="file" id="spartrak-rfq-sheet" data-rfq-sheet
+                               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+                        <button type="button" class="action-secondary" data-rfq-import="upload"><span><?= $escaper->escapeHtml(__('Import')) ?></span></button>
+                        <?php if ($block->canImportCustomerFile()): ?>
+                            <button type="button" class="action-secondary" data-rfq-import="customer"><span><?= $escaper->escapeHtml(__('Import the customer\'s file')) ?></span></button>
+                        <?php endif; ?>
+                        <div class="admin__field-option">
+                            <input type="checkbox" class="admin__control-checkbox" id="spartrak-rfq-replace" data-rfq-replace checked/>
+                            <label class="admin__field-label" for="spartrak-rfq-replace"><?= $escaper->escapeHtml(__('Replace the parts already in the table')) ?></label>
+                        </div>
+                        <p class="admin__field-note"><?= $escaper->escapeHtml(__('Columns: SKU or part number, quantity, and optionally a description, in Arabic or English. Prices come from this account\'s own price list (its company or distributor price and its tier), never from the sheet. Nothing is saved until you press Save.')) ?></p>
+                        <div class="spartrak-rfq-admin__import-status" data-rfq-import-status role="status" aria-live="polite"></div>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
         <table class="data-grid spartrak-rfq-admin__lines">
             <thead>
                 <tr>

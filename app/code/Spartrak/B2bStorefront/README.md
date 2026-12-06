@@ -21,6 +21,11 @@ signed in:  نوع الحساب →                 بيانات النشاط �
   (OTP remains the only way to create an account). The same save opens the
   business **draft**: `Controller\Account\CreatePost` extends the B2C sign-up
   controller and adds only the draft attributes.
+* Step 3's business email becomes the **account email** when the account
+  still has CustomerAuth's synthesized `phone-…@…invalid` address
+  (`Model\AccountEmail`, same save as the details; an address another
+  account owns is refused on the field). A real email is never replaced.
+  `Setup\Patch\Data\AdoptBusinessEmails` applies it to existing accounts.
 * A draft resumes at Step 3 or 4, whichever is still incomplete. That step is
   derived, never stored.
 * Submit moves draft → **pending**; then the admin reviews (B2B ›
@@ -68,6 +73,14 @@ session, none per request). The cached header varies on it, so the Join button
 is rendered server-side and hides itself once an application is in, with no
 JavaScript and no layout shift. The default `0` keeps guests and ordinary
 shoppers on their existing cache entries.
+
+## Session group after an approval
+
+`Plugin\SyncCustomerGroup` (ActionInterface, sortOrder 5): when the admin or
+cron changed a signed-in customer's group, the session follows on the next
+request — GET included, unlike core's POST-only refresh — and the cart is
+re-priced through `Model\GroupChangeSync`. One cache `test()` per signed-in
+request; nothing for guests.
 
 ## Front end
 

@@ -104,6 +104,17 @@ class Storage
     }
 
     /**
+     * Where the stored file is on disk, for readers that stream from a path
+     * (the admin's "import the customer's sheet").
+     *
+     * @param array<string, mixed> $file
+     */
+    public function absolutePath(array $file): string
+    {
+        return $this->varDirectory()->getAbsolutePath((string) $file['file_path']);
+    }
+
+    /**
      * @param array<string, mixed> $file
      */
     public function exists(array $file): bool

@@ -132,8 +132,9 @@ Phase 2 (My Account › حساب الأعمال) adds:
 | No account type but still in a B2B group → the default group | `GroupResolver::retailFallback()`, asked only when the save carries a cleared type |
 
 No CMS blocks are involved anywhere (client instruction). Decision emails go
-to the application's business email; an account created by phone has only a
-synthesized address.
+to the application's business email. An account created by phone in the
+wizard starts with a synthesized address and takes the business email as its
+own at Step 3 (`Spartrak_B2bStorefront`'s `Model\AccountEmail`).
 
 ## Extending it
 

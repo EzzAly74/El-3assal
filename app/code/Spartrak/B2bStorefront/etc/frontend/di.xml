@@ -7,6 +7,15 @@
     <type name="Magento\Framework\App\ActionInterface">
         <plugin name="spartrak_b2b_application_state_context"
                 type="Spartrak\B2bStorefront\Plugin\ApplicationStateContext"/>
+        <!--
+          Plugin\SyncCustomerGroup: an approval, tier move or recalculation made
+          in the admin/cron reaches the shopper's session on their next request,
+          GET included (core refreshes on POST only). sortOrder 5 runs it before
+          Magento_Customer's ContextPlugin (10), so the HTTP context and the
+          vary cookie of this very response already carry the new group.
+        -->
+        <plugin name="spartrak_b2b_sync_customer_group"
+                type="Spartrak\B2bStorefront\Plugin\SyncCustomerGroup" sortOrder="5"/>
     </type>
 
     <!--

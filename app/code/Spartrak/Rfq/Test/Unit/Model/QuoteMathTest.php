@@ -87,4 +87,56 @@ class QuoteMathTest extends TestCase
 
         return ['qty' => $qty, 'original_price' => $price, 'unit_price' => $line['unit_price'], 'is_available' => true];
     }
+
+    public function testDiscountForReproducesTheClientExample(): void
+    {
+        $result = $this->math->discountFor(500.0, 350.0);
+
+        self::assertSame(30.0, $result['percent']);
+        self::assertTrue($result['exact']);
+    }
+
+    public function testDiscountForAnAwkwardPairIsStillExact(): void
+    {
+        $result = $this->math->discountFor(1234.5, 987.65);
+        $line = $this->math->line([
+            'qty' => 1.0,
+            'original_price' => 1234.5,
+            'discount_percent' => $result['percent'],
+            'is_available' => true,
+        ]);
+
+        self::assertTrue($result['exact']);
+        self::assertSame(987.65, $line['unit_price']);
+    }
+
+    public function testDiscountForNoReductionIsZero(): void
+    {
+        self::assertSame(['percent' => 0.0, 'exact' => true], $this->math->discountFor(500.0, 500.0));
+    }
+
+    /**
+     * Every net from a deterministic sweep of originals up to 10,000 is
+     * reproduced to the piastre by line() — the import's accuracy promise.
+     */
+    public function testDiscountForIsExactAcrossASweep(): void
+    {
+        mt_srand(20261206);
+
+        for ($i = 0; $i < 3000; $i++) {
+            $original = (float) (mt_rand(100, 1000000) / 100);
+            $net = (float) (mt_rand(1, (int) ($original * 100) - 1) / 100);
+
+            $result = $this->math->discountFor($original, $net);
+            $line = $this->math->line([
+                'qty' => 1.0,
+                'original_price' => $original,
+                'discount_percent' => $result['percent'],
+                'is_available' => true,
+            ]);
+
+            self::assertTrue($result['exact'], sprintf('%s → %s', $original, $net));
+            self::assertSame($net, $line['unit_price'], sprintf('%s → %s', $original, $net));
+        }
+    }
 }

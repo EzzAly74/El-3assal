@@ -232,31 +232,19 @@ class B2bPriceModifier implements PriceModifierInterface
             Audience::priceAttribute($accountType)
         );
         $retailPrice = (string) $this->joinAttributeProcessor->process($select, 'price');
-        $retailSpecial = $this->activeRetailSpecial($select);
 
         $original = (string) $connection->getIfNullSql($retailPrice, 0);
 
-        // THE REFERENCE, for the index's original-price column: the audience
-        // price when the product has one below the list price, otherwise the
-        // list price — what Model\Price\Projector writes into `price` at
-        // runtime (Calculator::reference()). Figma's B2B frames strike the
-        // business price under a tier and show it alone without one, so the
-        // list price is not this audience's regular price.
-        $reference = (string) $connection->getCheckSql(
-            sprintf('%1$s IS NOT NULL AND %1$s > 0 AND %1$s < %2$s', $b2bPrice, $original),
-            $b2bPrice,
-            $original
-        );
-
-        // AN AUDIENCE PRICE *IS* THAT AUDIENCE'S SPECIAL, and it REPLACES the
-        // retail offer rather than competing with it: a price negotiated with
-        // a distributor must not be moved by a promotion aimed at the public.
-        // With no audience price the business account simply shops on retail
-        // terms, special included.
+        // A B2B AUDIENCE NEVER GETS THE RETAIL OFFER (client rule,
+        // 2026-12-06): its special is its own audience price, and without one
+        // it falls back to the ORIGINAL list price — the retail special is a
+        // promotion aimed at the public and is not read here at all. A stored
+        // 0 is a blank, not a free product. Model\Price\Projector::figures()
+        // applies the same rule in PHP.
         $special = (string) $connection->getCheckSql(
-            $b2bPrice . ' IS NOT NULL',
+            sprintf('%1$s IS NOT NULL AND %1$s > 0', $b2bPrice),
             $b2bPrice,
-            $retailSpecial
+            self::NO_VALUE
         );
 
         // LEAST rather than "take the special": an audience price ABOVE the
@@ -299,7 +287,10 @@ class B2bPriceModifier implements PriceModifierInterface
         }
 
         $select->columns([
-            $priceTable->getOriginalPriceField() => $reference,
+            // The ONE list price for every audience: what is shown struck
+            // («قبل الخصم») beside what this group pays (client rule,
+            // 2026-12-06; Model\Price\Calculator's header).
+            $priceTable->getOriginalPriceField() => $original,
             $priceTable->getFinalPriceField() => $final,
             $priceTable->getMinPriceField() => $final,
             $priceTable->getMaxPriceField() => $final,
@@ -307,43 +298,6 @@ class B2bPriceModifier implements PriceModifierInterface
 
         $connection->query(
             $connection->updateFromSelect($select, ['i' => $priceTable->getTableName()])
-        );
-    }
-
-    /**
-     * The RETAIL special price when its window is open, or "no value" when it
-     * is not — so LEAST() falls through to the list price.
-     *
-     * Only the retail special has a window. A B2B price is a negotiated net
-     * figure with no schedule, which is the whole reason this feature carries
-     * two extra attributes rather than eight; see Model\Price\Audience.
-     *
-     * The window is compared against cwd.website_date rather than NOW(): the
-     * index is built once for a website whose timezone may not be the
-     * server's, and Magento's own BaseFinalPrice compares the same way.
-     */
-    private function activeRetailSpecial(Select $select): string
-    {
-        $connection = $this->connection();
-
-        $special = (string) $this->joinAttributeProcessor->process($select, 'special_price');
-        $from = (string) $this->joinAttributeProcessor->process($select, 'special_from_date');
-        $to = (string) $this->joinAttributeProcessor->process($select, 'special_to_date');
-
-        $fromDate = $connection->getDatePartSql($from);
-        $toDate = $connection->getDatePartSql($to);
-
-        return (string) $connection->getCheckSql(
-            sprintf(
-                '%s IS NOT NULL AND (%s IS NULL OR %s <= cwd.website_date) AND (%s IS NULL OR %s >= cwd.website_date)',
-                $special,
-                $from,
-                $fromDate,
-                $to,
-                $toDate
-            ),
-            $special,
-            self::NO_VALUE
         );
     }
 

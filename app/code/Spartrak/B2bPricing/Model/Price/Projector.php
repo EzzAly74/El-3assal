@@ -15,27 +15,26 @@ use Spartrak\B2bPricing\Model\Tier\Exclusions;
  * Puts a customer group's own prices onto loaded products, so every
  * price-rendering surface downstream is unmodified Magento.
  *
- * WHAT IT WRITES (Figma, B2B Prices frames)
- * =========================================
+ * WHAT IT WRITES
+ * ==============
  *
- *   price          ← the REFERENCE: the business price when the product has
- *                    one for this audience, otherwise the list price
+ *   price          ← left as the ONE list price, the same for every shopper
  *   special_price  ← what this shopper pays, when it is lower than that
  *
- * So an approved company with no tier sees one price, its business price —
- * no struck list price, no badge (1605:115537). A company in a tier sees the
- * business price struck and the tier price beside it, and the image badge
- * reads the tier percentage (1606:124871). Both fall out of Magento's own
- * RegularPrice / SpecialPrice / FinalPrice, the cart's original price and the
- * theme's badge arithmetic, with nothing overridden:
+ * Client rule (2026-12-06): every audience sees the list price struck
+ * («قبل الخصم») and its own price beside it («بعد الخصم»). A distributor on a
+ * 500 list price with a 350 distributor price sees 500 struck and 350; in a
+ * 10% tier, 500 struck and 315. That falls out of Magento's own RegularPrice /
+ * SpecialPrice / FinalPrice, the cart's original price and the theme's badge
+ * arithmetic, with nothing overridden:
  *
  *   RegularPrice::getValue()        reads $product->getPrice()
  *   SpecialPrice::getSpecialPrice() reads $product->getSpecialPrice()
  *   Quote\Address\Total\Subtotal    original price = $product->getPrice()
  *
- * The earlier projection left `price` as the list price and put the business
- * price in `special_price`, which drew the list price struck through for every
- * business account — the opposite of the design.
+ * (An earlier reading of the Figma B2B frames wrote the business price into
+ * `price`, so an untiered business account saw its price alone with nothing
+ * struck. The client has withdrawn that: there is one original price.)
  *
  * WHY A SERVICE AND TWO CALLERS
  * =============================
@@ -130,9 +129,9 @@ class Projector
     private function project(Product $product, string $accountType, float $discountPercent, int $groupId): void
     {
         $source = $this->source($product);
-        $original = $this->floatOrNull($source['price']);
+        $figures = $this->figures($product, $source, $accountType, $discountPercent);
 
-        if ($original === null || $original <= 0.0) {
+        if ($figures === null) {
             // No usable list price. Inventing 0 would make the product free,
             // so it is left exactly as the catalogue has it.
             $this->restore($product);
@@ -140,25 +139,101 @@ class Projector
             return;
         }
 
-        $audiencePrice = $this->floatOrNull($product->getData(Audience::priceAttribute($accountType)));
+        ['original' => $original, 'final' => $final] = $figures;
 
-        // AN AUDIENCE PRICE REPLACES THE RETAIL OFFER rather than competing
-        // with it: a negotiated price must not be moved by a promotion aimed
-        // at the public. With none, the shopper buys on retail terms.
-        $special = $audiencePrice ?? $this->activeRetailSpecial($source);
-
-        $reference = $this->calculator->reference($original, $audiencePrice);
-        $final = $this->calculator->finalPrice($original, $special, $discountPercent);
-
-        $product->setData('price', $reference);
+        $product->setData('price', $original);
         // The window has been evaluated already, in this store's timezone.
         // Clearing the dates tells Magento's SpecialPrice that the figure is
         // in force; the retail special's dates no longer describe it.
-        $product->setData('special_price', $final < $reference ? $final : null);
+        $product->setData('special_price', $final < $original ? $final : null);
         $product->setData('special_from_date', null);
         $product->setData('special_to_date', null);
 
-        $product->setData(self::SOURCE_KEY, $source + ['group_id' => $groupId, 'projected' => $reference]);
+        $product->setData(self::SOURCE_KEY, $source + ['group_id' => $groupId, 'projected' => $original]);
+    }
+
+    /**
+     * The list price and what this customer group pays, per product, WITHOUT
+     * touching the products — for callers outside the storefront that need
+     * the figures rather than a priced object (Spartrak_Rfq's sheet import
+     * prices a quotation for the requesting account with exactly the rule the
+     * cart will apply when the quotation is accepted).
+     *
+     * A retail group gets the retail figures: the list price, and the retail
+     * special while its window is open. Products without a usable list price
+     * are left out rather than priced at zero.
+     *
+     * @param iterable<mixed> $products loaded with price, special_price,
+     *        special_from_date, special_to_date and both b2b_*_price attributes
+     * @return array<int, array{original: float, final: float}> keyed by product id
+     */
+    public function figuresFor(iterable $products, int $customerGroupId): array
+    {
+        $audience = $this->audienceGroups->forGroup($customerGroupId);
+        $priced = [];
+
+        foreach ($products as $product) {
+            if ($product instanceof Product && PricedProductTypes::includes($product->getTypeId())) {
+                $priced[] = $product;
+            }
+        }
+
+        $excluded = $audience === null ? [] : $this->excludedIds($audience, $priced);
+        $figures = [];
+
+        foreach ($priced as $product) {
+            $productId = (int) $product->getId();
+            $resolved = $this->figures(
+                $product,
+                $this->source($product),
+                $audience['audience'] ?? null,
+                $audience === null || isset($excluded[$productId]) ? 0.0 : $audience['discount']
+            );
+
+            if ($resolved !== null) {
+                $figures[$productId] = $resolved;
+            }
+        }
+
+        return $figures;
+    }
+
+    /**
+     * THE RULE, applied to one product's catalogue values.
+     *
+     * @param array<string, mixed> $source
+     * @param string|null $accountType null for a retail group
+     * @return array{original: float, final: float}|null null without a usable list price
+     */
+    private function figures(Product $product, array $source, ?string $accountType, float $discountPercent): ?array
+    {
+        $original = $this->floatOrNull($source['price']);
+
+        if ($original === null || $original <= 0.0) {
+            return null;
+        }
+
+        $audiencePrice = $accountType === null
+            ? null
+            : $this->floatOrNull($product->getData(Audience::priceAttribute($accountType)));
+
+        // An audience price at or below zero is a blank keyed as 0, not a
+        // free product: it is treated as "no audience price".
+        if ($audiencePrice !== null && $audiencePrice <= 0.0) {
+            $audiencePrice = null;
+        }
+
+        // A B2B AUDIENCE NEVER GETS THE RETAIL OFFER (client rule,
+        // 2026-12-06): its special is its own audience price, and without one
+        // it falls back to the ORIGINAL list price — not to the retail
+        // special, which is a promotion aimed at the public. Only a retail
+        // group (no account type) buys at the retail special.
+        $special = $accountType === null ? $this->activeRetailSpecial($source) : $audiencePrice;
+
+        return [
+            'original' => $original,
+            'final' => $this->calculator->finalPrice($original, $special, $discountPercent),
+        ];
     }
 
     /**

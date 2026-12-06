@@ -71,11 +71,13 @@ Two product attributes, beside Magento's own two:
 | distributor price | `b2b_distributor_price` | approved distributors |
 
 A business price is a **negotiated net figure, not a scheduled campaign**, so
-it carries no window of its own. For that audience it **is** the product's
-price (Phase 3, Figma B2B Prices): an untiered company sees its business
-price alone, with no struck list price and no badge; a company in a tier
-sees its business price struck and the tier price beside it, and the badge
-reads the tier percentage.
+it carries no window of its own. It is that audience's **special against the
+one list price** — client rule, 2026-12-06: *one original price, three
+specials (retail, company, distributor)*. Every shopper sees the list price
+struck through («قبل الخصم») and what they pay beside it («بعد الخصم»): list
+500, distributor 350 → **500 struck, 350**; in a 10% tier → **500 struck,
+315**. (The earlier reading — an untiered company sees its business price
+alone, nothing struck — is withdrawn.)
 
 The first design gave each audience an original, a special and a from/to
 window — eight attributes, six prices. The client does not run time-limited
@@ -99,22 +101,24 @@ setting is copied from native `price`, including `SCOPE_WEBSITE` and the
 
 ```
 original  = price, the one list price
-special   = this audience's own price when it has one,
-            otherwise the retail special while its window is open
+special   = B2B audience: its own price, or none
+            retail shopper: the retail special while its window is open
 effective = special when it is actually lower, otherwise original
 final     = effective − tier %
-reference = this audience's own price when it is below the list price,
-            otherwise the list price — what is shown struck, and the
-            index's original-price column
+struck    = original, for every audience (the index's original-price column)
 ```
+
+A stored audience price of **0** is a blank, not a free product, in both the
+SQL and the PHP — the shopper falls back to the original price.
 
 The tier percentage is **last**, so it compounds rather than competing:
 list 100 → distributor 80 → gold 20% → **64**.
 
-**An audience price replaces the retail offer; it does not compete with it.**
-No distributor price means that distributor shops on retail terms, special
-included. A distributor price means the retail special does not reach them —
-a promotion aimed at the public must not move a negotiated price.
+**The retail offer never reaches a B2B audience** (client rule, 2026-12-06).
+No distributor price means that distributor falls back to the **original list
+price** (less their tier percentage, if they are in a tier) — not the retail
+special, which is a promotion aimed at the public. The index therefore does
+not read `special_price` or its window for B2B groups at all.
 
 **An audience price above the list price is ignored, not charged.** "Special"
 means a reduction, and a mis-keyed figure must never make a business account
@@ -139,7 +143,10 @@ products and groups is the only thing standing between us and silent drift.
 ### How the storefront gets them
 
 `Model\Price\Projector` writes the resolved figures onto the product
-(`price` ← reference, `special_price` ← final when it is lower). Everything
+(`price` stays the list price, `special_price` ← final when it is lower).
+`Projector::figuresFor()` returns the same figures without touching the
+products, and `Model\Price\GroupPriceList` uses it to price a SKU list for one
+customer group in one query (Spartrak_Rfq's sheet import). Everything
 downstream is then unmodified Magento: `RegularPrice` reads
 `$product->getPrice()`, `SpecialPrice` reads `$product->getSpecialPrice()`,
 the quote item's original price is `$product->getPrice()`, and the final
@@ -162,11 +169,11 @@ product. No query, no calculation.
 
 ### What the storefront draws (Phase 3)
 
-| | retail / pending | company, no tier | company in a tier |
+| | retail / pending | company / distributor, no tier | in a tier |
 |---|---|---|---|
-| product page, cards | list struck, special | business price alone, no badge | business struck, tier price, badge = tier % |
-| cart line | as today | business price alone | business struck, tier price |
-| cart / checkout summary | as today | as today | subtotal at business prices, **وفرت** row, total |
+| product page, cards | list struck, special | list struck, business price, badge | list struck, business − tier %, badge |
+| cart line | as today | list struck, business price | list struck, tier price |
+| cart / checkout summary | as today | subtotal at list prices, **وفرت** row, total | same |
 | product page quantity | the "1" dropdown | +/− stepper from 25 | +/− stepper from 25 |
 
 * **وفرت** is `Model\Quote\Total\Savings` (`spartrak_b2b_savings`, after the
@@ -199,6 +206,15 @@ product. No query, no calculation.
   repriced, and Magento indexes every non-composite type first
   (`Product\Type::getTypesByPriority()`). Discounting the parent too would
   apply the tier percentage twice.
+
+### When an approval reaches the shopper
+
+An approval, a tier move or the nightly recalculation changes the customer's
+group in the admin or cron. Magento flags the session for refresh but only
+consumes the flag on a **POST**, so an approved distributor kept browsing at
+retail until their first add-to-cart. `Spartrak_B2bStorefront`'s
+`Plugin\SyncCustomerGroup` syncs the session group (and re-prices the cart)
+on the next request of any method, before the HTTP context is built.
 
 ## Who is in a tier
 

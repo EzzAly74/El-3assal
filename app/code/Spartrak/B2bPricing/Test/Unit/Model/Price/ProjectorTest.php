@@ -16,11 +16,12 @@ use Spartrak\B2bPricing\Model\Price\Projector;
 use Spartrak\B2bPricing\Model\Tier\Exclusions;
 
 /**
- * Figma's B2B Prices frames, on a REAL catalog product:
+ * One list price struck for everybody (client rule, 2026-12-06), on a REAL
+ * catalog product:
  *
  *   retail                 896.25 struck, 849.99      (untouched)
- *   company, no tier       810.00 alone               1605:115537
- *   company, tier 10%      810.00 struck, 729.00      1606:124871
+ *   company, no tier       896.25 struck, 810.00
+ *   company, tier 10%      896.25 struck, 729.00
  *
  * @covers \Spartrak\B2bPricing\Model\Price\Projector
  */
@@ -50,34 +51,91 @@ class ProjectorTest extends TestCase
         $this->projector = new Projector($groups, new Calculator(), $exclusions, $timezone);
     }
 
-    public function testAnUntieredCompanySeesItsBusinessPriceAlone(): void
+    public function testAnUntieredCompanySeesTheListPriceStruckAndItsBusinessPrice(): void
     {
         $product = $this->product(['b2b_company_price' => '810']);
 
         $this->projector->projectAll([$product], self::COMPANY);
 
-        self::assertSame(810.0, (float) $product->getData('price'));
-        self::assertNull($product->getData('special_price'));
+        self::assertSame(896.25, (float) $product->getData('price'));
+        self::assertSame(810.0, (float) $product->getData('special_price'));
     }
 
-    public function testATierStrikesTheBusinessPrice(): void
+    public function testATierDiscountsTheBusinessPriceAgainstTheSameListPrice(): void
     {
         $product = $this->product(['b2b_company_price' => '810']);
 
         $this->projector->projectAll([$product], self::COMPANY_GOLD);
 
-        self::assertSame(810.0, (float) $product->getData('price'));
+        self::assertSame(896.25, (float) $product->getData('price'));
         self::assertSame(729.0, (float) $product->getData('special_price'));
     }
 
-    public function testWithoutABusinessPriceTheShopperBuysOnRetailTerms(): void
+    /**
+     * The client's own example: list 500, distributor/company 350.
+     */
+    public function testTheClientExampleShowsFiveHundredStruckAndThreeHundredFifty(): void
+    {
+        $product = $this->product(['price' => '500', 'special_price' => null, 'b2b_company_price' => '350']);
+
+        $this->projector->projectAll([$product], self::COMPANY);
+
+        self::assertSame(500.0, (float) $product->getData('price'));
+        self::assertSame(350.0, (float) $product->getData('special_price'));
+    }
+
+    public function testAZeroAudiencePriceFallsBackToTheOriginalNotAFreeProduct(): void
+    {
+        $product = $this->product(['b2b_company_price' => '0']);
+
+        $this->projector->projectAll([$product], self::COMPANY);
+
+        self::assertSame(896.25, (float) $product->getData('price'));
+        self::assertNull($product->getData('special_price'));
+    }
+
+    public function testFiguresForLeavesTheProductUntouched(): void
+    {
+        $product = $this->product(['b2b_company_price' => '810']);
+
+        $figures = $this->projector->figuresFor([$product], self::COMPANY_GOLD);
+
+        self::assertSame(['original' => 896.25, 'final' => 729.0], $figures[(int) $product->getId()]);
+        self::assertSame('896.25', $product->getData('price'));
+        self::assertFalse($product->hasData(Projector::SOURCE_KEY));
+    }
+
+    public function testFiguresForARetailGroupAreTheRetailOnes(): void
+    {
+        $product = $this->product(['b2b_company_price' => '810']);
+
+        $figures = $this->projector->figuresFor([$product], self::RETAIL);
+
+        self::assertSame(['original' => 896.25, 'final' => 849.99], $figures[(int) $product->getId()]);
+    }
+
+    /**
+     * No business price: the B2B shopper falls back to the ORIGINAL price,
+     * never the retail special (849.99 here). The tier still applies.
+     */
+    public function testWithoutABusinessPriceATieredShopperGetsTheTierOffTheOriginal(): void
     {
         $product = $this->product([]);
 
         $this->projector->projectAll([$product], self::COMPANY_GOLD);
 
         self::assertSame(896.25, (float) $product->getData('price'));
-        self::assertSame(round(849.99 * 0.9, 4), (float) $product->getData('special_price'));
+        self::assertSame(round(896.25 * 0.9, 4), (float) $product->getData('special_price'));
+    }
+
+    public function testWithoutABusinessPriceAnUntieredShopperPaysTheOriginal(): void
+    {
+        $product = $this->product([]);
+
+        $this->projector->projectAll([$product], self::COMPANY);
+
+        self::assertSame(896.25, (float) $product->getData('price'));
+        self::assertNull($product->getData('special_price'));
     }
 
     /**
@@ -94,7 +152,7 @@ class ProjectorTest extends TestCase
         $this->projector->projectAll([$product], self::COMPANY_GOLD);
 
         self::assertSame(896.25, (float) $product->getData('price'));
-        self::assertSame(round(849.99 * 0.9, 4), (float) $product->getData('special_price'));
+        self::assertSame(round(896.25 * 0.9, 4), (float) $product->getData('special_price'));
     }
 
     public function testARetailGroupGetsTheCatalogueValuesBack(): void
@@ -133,7 +191,7 @@ class ProjectorTest extends TestCase
         $product->setData('b2b_company_price', '900');
         $this->projector->projectAll([$product], self::COMPANY_GOLD);
 
-        self::assertSame(900.0, (float) $product->getData('price'));
+        self::assertSame(1000.0, (float) $product->getData('price'));
         self::assertSame(810.0, (float) $product->getData('special_price'));
     }
 

@@ -10,6 +10,10 @@
             <module name="Spartrak_Checkout"/>
             <!-- The carrier that now honours the free-shipping flag a quotation sets. -->
             <module name="Spartrak_Shipping"/>
+            <!-- The sheet import prices lines with the account's own price list (Model\Price\GroupPriceList). -->
+            <module name="Spartrak_B2bPricing"/>
+            <!-- The sheet import reads .xlsx with its dependency-free reader (Model\Xlsx\Reader). -->
+            <module name="Spartrak_DataTransfer"/>
             <module name="Magento_Customer"/>
             <module name="Magento_Catalog"/>
             <module name="Magento_Quote"/>

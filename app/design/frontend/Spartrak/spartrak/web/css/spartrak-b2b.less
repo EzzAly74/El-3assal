@@ -505,7 +505,24 @@
     color: var(--color-text-primary);
 }
 
-.spartrak-b2b__input,
+// ---------------------------------------------------------------------------
+// Text Input (Figma 734:23630 / phone 734:23716)
+// ---------------------------------------------------------------------------
+// FIELD-SCOPED ON PURPOSE — (0,2,0) IS THE POINT OF THESE SELECTORS.
+// Magento/blank's element reset (inherited through Porto) paints
+//
+//   input[type="text"], input[type="password"], input[type="tel"], …
+//   { background: #f3f3f4; height: 38px; padding: 10px; font-size: …; }
+//
+// at (0,1,1), which outranks a bare `.spartrak-b2b__input` (0,1,0). The name
+// fields only escaped because they carry no `type` attribute; the phone and
+// both password inputs (type="tel" / "password") rendered as grey 38px boxes
+// with small placeholder text inside the white 48px control — the reported
+// "phone and password inputs are different from the name inputs". An input
+// only ever exists inside its field, so qualifying by the field is a real
+// containment, not a specificity hack (no !important, no [type] coupling;
+// CLAUDE.md §9). Same fix as _account.less's band-scoped input.
+.spartrak-b2b__field .spartrak-b2b__input,
 .spartrak-b2b__control {
     box-sizing: border-box;
     width: 100%;
@@ -516,14 +533,17 @@
     box-shadow: var(--shadow-input);
 }
 
-.spartrak-b2b__input {
+.spartrak-b2b__field .spartrak-b2b__input {
+    margin: 0;
     padding: 8px 12px;
     font: inherit;
     font-size: 16px;
+    line-height: 1.5;
     color: var(--color-text-primary);
 
     &::placeholder {
         color: var(--color-text-muted);
+        opacity: 1;
     }
 
     &:focus {
@@ -538,7 +558,7 @@
     }
 }
 
-.spartrak-b2b__select {
+.spartrak-b2b__field .spartrak-b2b__select {
     padding-inline-end: 36px;
     appearance: none;
     background-image: url('../images/icons/b2b-chevron-down-16.svg');
@@ -547,7 +567,7 @@
     background-size: 16px;
 }
 
-[dir="ltr"] .spartrak-b2b__select {
+[dir="ltr"] .spartrak-b2b__field .spartrak-b2b__select {
     background-position: right 12px center;
 }
 
@@ -555,8 +575,12 @@
     display: flex;
     align-items: stretch;
 
+    // (0,2,0), declared after the field rule above, so it wins the tie: the
+    // control draws the border, shadow and focus ring; the input inside it is
+    // a bare text area of the same type size.
     .spartrak-b2b__input {
         flex: 1 1 auto;
+        min-width: 0;
         height: auto;
         border: 0;
         box-shadow: none;
@@ -596,13 +620,15 @@
     height: 20px;
 }
 
-.is-invalid .spartrak-b2b__input,
+// (0,3,0) and later than the field rule's :focus, so an invalid field keeps
+// its danger border while focused, as before the field scoping.
 .is-invalid .spartrak-b2b__control,
-.is-invalid.spartrak-b2b__field .spartrak-b2b__input {
+.spartrak-b2b__field.is-invalid .spartrak-b2b__input,
+.spartrak-b2b__field.is-invalid .spartrak-b2b__input:focus {
     border-color: var(--color-feedback-danger);
 }
 
-.is-invalid .spartrak-b2b__control .spartrak-b2b__input {
+.spartrak-b2b__field.is-invalid .spartrak-b2b__control .spartrak-b2b__input {
     border: 0;
 }
 
@@ -651,9 +677,12 @@
 }
 
 // Aligned to the input, not the label (Figma: wrapper padding-top 27).
+// One line, always: a two-line «ابعت الكود» in a 48px button is what broke
+// the row on narrow phones.
 .spartrak-b2b__send {
     flex: 0 0 160px;
     margin-block-start: 27px;
+    white-space: nowrap;
 }
 
 .spartrak-b2b__info {
@@ -1325,8 +1354,18 @@ a.spartrak-b2b__button--secondary:visited {
         font-weight: 700;
     }
 
+    // Figma mobile: button 120 beside a 248 input in a 408 content box. On
+    // phones narrower than the 440 frame the button keeps its one-line label
+    // (grows past 120 only if the label needs it) and the input gives way,
+    // instead of the label wrapping and the row breaking.
+    .spartrak-b2b__phone-row {
+        gap: 12px;
+    }
+
     .spartrak-b2b__send {
-        flex-basis: 120px;
+        flex: 0 0 auto;
+        min-width: 120px;
+        padding-inline: 16px;
     }
 
     // Side by side, no arrows (Figma mobile, every step).
@@ -1382,6 +1421,16 @@ a.spartrak-b2b__button--secondary:visited {
     .spartrak-b2b__icon--success {
         width: 64px;
         height: 64px;
+    }
+}
+
+// Phones narrower than Figma's 440 frame: the country segment gives back a
+// few pixels of its 14/12 padding so an 11-digit number still fits beside the
+// one-line «ابعت الكود» button.
+@media (max-width: 399px) {
+    .spartrak-b2b__country {
+        gap: 6px;
+        padding-inline: 10px 8px;
     }
 }
 

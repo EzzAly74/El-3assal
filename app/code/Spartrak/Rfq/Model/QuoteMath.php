@@ -66,6 +66,59 @@ class QuoteMath
         ];
     }
 
+    /**
+     * The discount percentage that makes line() charge exactly `$net` per
+     * unit on `$original` — the inverse of line(), for a quotation line priced
+     * from the customer's own price list (Model\Admin\SheetImport).
+     *
+     * A line stores an original price and a percentage, and line() rounds the
+     * net to two decimals. A percentage rounded naively to the column's four
+     * decimals can land the net one piastre off (list 1,234.50, net 987.65).
+     * So the closest four-decimal percentage is tried first and then nudged a
+     * ten-thousandth at a time until line() reproduces the net exactly.
+     *
+     * Exact whenever one ten-thousandth of a percent of the original is at most
+     * a piastre, i.e. for any original up to 10,000 per unit. Above that the
+     * closest reachable net is returned and `exact` says so, so the caller can
+     * tell the sales team rather than quote a different figure silently.
+     *
+     * @return array{percent: float, exact: bool}
+     */
+    public function discountFor(float $original, float $net): array
+    {
+        $target = round($net, 2);
+
+        if ($original <= 0.0 || $target >= round($original, 2)) {
+            return ['percent' => 0.0, 'exact' => $target === round($original, 2) || $original <= 0.0];
+        }
+
+        $unit = static fn (float $percent): float => round($original * (1 - $percent / 100), 2);
+        $start = round((1 - $target / $original) * 100, 4);
+        $best = $start;
+        $bestGap = abs($unit($start) - $target);
+
+        // 200 steps either way covers ±0.02% — far beyond the rounding error
+        // of the starting guess, which is at most half a step.
+        for ($step = 1; $step <= 200 && $bestGap >= 0.005; $step++) {
+            foreach ([$start + $step / 10000, $start - $step / 10000] as $candidate) {
+                $candidate = round($candidate, 4);
+
+                if ($candidate < 0.0 || $candidate >= 100.0) {
+                    continue;
+                }
+
+                $gap = abs($unit($candidate) - $target);
+
+                if ($gap < $bestGap - 1e-9) {
+                    $best = $candidate;
+                    $bestGap = $gap;
+                }
+            }
+        }
+
+        return ['percent' => $best, 'exact' => $bestGap < 0.005];
+    }
+
     public function couponAmount(float $grandTotal, float $percent): float
     {
         return round($grandTotal * min(100.0, max(0.0, $percent)) / 100, 2);
